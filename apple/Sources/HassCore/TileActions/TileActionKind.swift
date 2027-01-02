@@ -12,8 +12,6 @@ public enum TileActionKind: String, Equatable, Sendable, CaseIterable {
     case bathroomFan
     /// ``VacuumActions``.
     case vacuum
-    /// ``MediaTransportActions``: Power while off, transport while playing.
-    case mediaRemote
     /// A single config-defined command with no dedicated provider yet.
     case command
     /// ``CommandActions``: one momentary service or script call (Admin's power recovery).
@@ -29,7 +27,7 @@ public enum TileActionKind: String, Equatable, Sendable, CaseIterable {
     public var restingActionCount: Int {
         switch self {
         case .none: 0
-        case .lock, .garageDoor, .mediaRemote, .command, .momentaryCommand, .bedSidePower, .hotFlash, .sprinkler: 1
+        case .lock, .garageDoor, .command, .momentaryCommand, .bedSidePower, .hotFlash, .sprinkler: 1
         case .bathroomFan, .vacuum: 2
         }
     }

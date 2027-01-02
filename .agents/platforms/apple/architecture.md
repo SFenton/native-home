@@ -42,7 +42,7 @@ The app compiles in no house data. Every house value (entity ids, rooms, people,
 A facade is a computed `static var` returning `HouseConfigSource.active.read { $0.<section>.<value> } ?? <empty>`:
 
 1. With a document it answers the document's value. `read` projects inside the lock, so it never copies the whole document.
-2. With **no document** it answers an empty value: an empty string, list or map, a zero, or a placeholder with no entities (`MediaRemotes.sourceSelectRemote` answers `MediaRemoteConfig.unconfigured`, an unknown chores page an empty `Page`). Never house data. A page that depends on the layout then draws the `HouseLayoutState` skeleton or message ([house-config-states](../../design/house-config-states.md)); there is no built-in fallback.
+2. With **no document** it answers an empty value: an empty string, list or map, a zero, or a placeholder with no entities (an unknown chores page an empty `Page`). Never house data. A page that depends on the layout then draws the `HouseLayoutState` skeleton or message ([house-config-states](../../design/house-config-states.md)); there is no built-in fallback.
 3. Call sites do not change. A list is read with `.first` or a lookup, never an index; a set of parallel values the code reads by name (garage doors, source roles) is a role-keyed map (`garageDoors["left"]`) that `HouseConfig.validateRoles()` checks at decode.
 
 Rules:

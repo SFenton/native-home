@@ -25,7 +25,7 @@ The 99% Studio rule: compose and configure generic ServerUI primitives; hardcode
 
 > **Superseded — do not extend; delete when domain migrates to Studio.**
 
-[bedroom-devices](bedroom-devices.md), [room-device-sheets](room-device-sheets.md), [room-overview-sheet](room-overview-sheet.md), [vacuum-sheet](vacuum-sheet.md), [valetudo-map](valetudo-map.md), [vacuum-lowering](vacuum-lowering.md), [media-remote](media-remote.md), [weather](weather.md).
+[bedroom-devices](bedroom-devices.md), [room-device-sheets](room-device-sheets.md), [room-overview-sheet](room-overview-sheet.md), [vacuum-sheet](vacuum-sheet.md), [valetudo-map](valetudo-map.md), [vacuum-lowering](vacuum-lowering.md), [weather](weather.md).
 
 ## Pattern Registry
 
@@ -53,7 +53,6 @@ The 99% Studio rule: compose and configure generic ServerUI primitives; hardcode
 | [page-base.md](page-base.md) | `HassUI/UIKitPort/App/Page/UKPageBody.swift`, `HassUI/UIKitPort/App/Page/UKPageViewController.swift` | none yet |
 | [header-edge-fade.md](header-edge-fade.md) (pages and modals use the system soft scroll-edge effect, `headerSoftEdge()`; mask fallback before iOS 26, R10) | `HassDesign/HeaderEdgeFade.swift` | `src/hooks/ui/useScrollMask.ts` (FestivalNativeApps `ModalTopEdgeFade`) |
 | [page-backdrop.md](page-backdrop.md) | `HassUI/Common/HouseBackdrop.swift` | `src/components/shell/AppShell.module.css` `.backdrop` |
-| [media-remote.md](media-remote.md) | `HassUI/Features/MediaRemote/MediaRemoteControls.swift` | `src/components/hass/MediaRemoteModalContent.tsx` |
 | [floating-actions.md](floating-actions.md) | `HassDesign/FloatingActionBar.swift`, `HassUI/UIKitPort/Design/UKForm.swift` | `src/components/core/FloatingActionButton.tsx`, `src/components/shell/DashboardFloatingAction.tsx` |
 | [image-card.md](image-card.md) | `HassDesign/ImageCard.swift` | `src/components/hass/recipes/RecipeCard.tsx` |
 | [vacuum-sheet.md](vacuum-sheet.md) | `HassUI/UIKitPort/ServerUI/UKServerUIVacuumView.swift` | `src/components/hass/VacuumCard.tsx` |

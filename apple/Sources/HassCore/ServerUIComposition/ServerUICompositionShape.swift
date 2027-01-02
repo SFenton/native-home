@@ -411,10 +411,8 @@ enum ServerUICompositionShape {
                 "bathroom-fan@1": roomDeviceSource("bathroom-fan@1"),
                 "grill@1": roomDeviceSource("grill@1"),
                 "bedroom-provider@1": bedroomSource,
-                "media-remote-config@1": deviceProviderSource("media-remote-config@1"),
                 "bedroom-config@1": deviceProviderSource("bedroom-config@1"),
                 "sprinkler-controller@1": deviceProviderSource("sprinkler-controller@1"),
-                "media-remote@1": remoteSource,
                 "vacuum@1": object([
                     "id": id, "kind": fixed("model"), "model": fixed("vacuum@1"), "inputs": vacuumDescriptor
                 ]),
@@ -655,9 +653,6 @@ enum ServerUICompositionShape {
                     "title": .optional(textValue(.text(200, blank: true))), "message": textValue(.text(2_000, blank: true)),
                     "actionLabel": .optional(label)])
             ]),
-            "remote-control": node("remote-control", [
-                "binding": object(["sourceId": id]), "props": remoteControl, "feedback": remoteFeedback
-            ]),
             "vacuum-control": node("vacuum-control", [
                 "props": object(["sourceId": id, "primitive": vacuumPrimitive])
             ]),
@@ -745,7 +740,6 @@ enum ServerUICompositionShape {
                     "icon": symbol, "binding": wakeFaceBinding, "action": navigationAction,
                     "props": object(["providerFeedback": object(["label": title, "unavailableText": title])])
                 ])),
-            "room-app-launch": .unsupported("sh.room-app-launch@1"),
             "bedroom-control": node("bedroom-control", ["props": bedroomControl]),
             "sprinkler-control": deviceControlNode(base: base, domain: .sprinkler),
             "section-sides": .unsupported("sh.section-sides@1"),

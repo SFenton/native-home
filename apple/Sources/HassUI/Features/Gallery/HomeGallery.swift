@@ -16,7 +16,7 @@ enum HomeFixtures {
     static func states(environment: [String: String] = ProcessInfo.processInfo.environment) -> [EntityState] {
         var byId: [String: EntityState] = [:]
         func add(_ states: [EntityState]) { for state in states { byId[state.entityId] = state } }
-        add(MediaRemoteFixtures.states)
+        add([EntityState(entityId: "media_player.demo_speaker", state: "playing", attributes: ["volume_level": .number(0.32)])])
         add(WeatherFixtures.states(
             condition: environment["FENTON_GALLERY_WEATHER_CONDITION"] ?? "rainy", night: environment["FENTON_GALLERY_WEATHER_NIGHT"] == "1",
             airQuality: environment["FENTON_GALLERY_WEATHER_NOAQI"] != "1"))

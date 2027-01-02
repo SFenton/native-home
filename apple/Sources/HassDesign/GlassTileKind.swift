@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What tapping the tile does (web `ControlSemantics`).
+/// What tapping the tile does.
 public enum GlassTileKind: Equatable, Sendable {
     /// An on/off switch: `.isToggle`, value On/Off.
     case toggle

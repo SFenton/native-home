@@ -62,8 +62,15 @@ class DocumentTests(unittest.TestCase):
 
 
 class FreeTextTests(unittest.TestCase):
+    @staticmethod
+    def kinds(path):
+        path.write_text(json.dumps({"kinds": [{"id": "room-power", "domain": "switch", "state_sets": [],
+            "variants": [{"selector": "default", "attributes": {}}], "free_text": "demo_power_status"}]}))
+        return path
+
     def test_observed_values_become_free_text_rows_and_empty_is_one_too(self):
-        doc = gen.document(KINDS, HA, OBSERVED)
+        with tempfile.TemporaryDirectory() as tmp:
+            doc = gen.document(self.kinds(Path(tmp) / "kinds.json"), HA, OBSERVED)
         rows = [r for r in doc["rows"] if r["kind"] == "room-power" and r["selector"] == "helper"]
         self.assertEqual({r["class"] for r in rows}, {"free-text", "unavailable", "unknown"})
         self.assertIn("room-power.helper.empty", {r["id"] for r in rows})
@@ -72,7 +79,7 @@ class FreeTextTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             observed = Path(tmp) / "observed.json"
             observed.write_text(json.dumps({"schema": 1, "helpers": {"demo_power_status": {"values": ["Alpha", "Beta..."], "unreviewed": ["Beta..."]}}}))
-            doc = gen.document(KINDS, HA, observed)
+            doc = gen.document(self.kinds(Path(tmp) / "kinds.json"), HA, observed)
         rows = {r["id"]: r for r in doc["rows"]}
         self.assertTrue(rows["room-power.helper.alpha"]["reviewed"])
         self.assertFalse(rows["room-power.helper.beta"]["reviewed"])
@@ -83,7 +90,7 @@ class FreeTextTests(unittest.TestCase):
             observed = Path(tmp) / "observed.json"
             observed.write_text(json.dumps({"helpers": {"demo_power_status": {"values": ["a b", "a-b"]}}}))
             with self.assertRaises(SystemExit):
-                gen.document(KINDS, HA, observed)
+                gen.document(self.kinds(Path(tmp) / "kinds.json"), HA, observed)
 
     def test_the_checked_in_observed_file_holds_placeholders_only(self):
         data = json.loads(OBSERVED.read_text(encoding="utf-8"))

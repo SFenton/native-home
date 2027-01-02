@@ -7,8 +7,7 @@ Both repositories carry the same envelope fixtures, index and pending list byte 
 - `reject/*.json`: ordinary cases must fail with the recorded first issue, sorted by pointer then code.
   Pending cases record the released reader's refusal in `issue` and Studio's result in `studioIssue` (absent for acceptance).
   The files are raw bytes; some (duplicate keys) are not producible by `JSON.stringify`.
-- `index.json`: every file once, its expected outcome and a note. A few older entries still carry a `houseScripts` list;
-  it is ignored now that the app accepts any script (no house document is needed).
+- `index.json`: every file once, its expected outcome and a note. Generic script calls no longer need a house document.
 - `capabilities.pending.json`: Studio-owned, sorted. Capabilities Studio compiles but does not publish to the supported release yet.
   Shipped and pending are disjoint; Studio's supported list is their union. Once the compatible reader ships, update the shipped
   list, drop the promoted IDs from the pending list, and update the affected `pending-*` cases to reflect the reader's actual outcome.
@@ -28,17 +27,14 @@ Both repositories carry the same envelope fixtures, index and pending list byte 
   capability, plus hand-authored provider documents (`device-*`), `family-modal-handoff` and the `collection-pull-to-refresh-*` pair.
 
 Origin of the reject cases: the five bedroom fields the app removed (`tonightScript`, `outsideScheduleScript`,
-`scheduleSetTopic`, `hotFlashBrokerScript`, `householdAwayScript`), remote commands outside the per-slot service
-vocabulary (`ServerUIServiceVocabulary.swift`), keys that are equal only after Unicode NFC normalisation, an unknown
+`scheduleSetTopic`, `hotFlashBrokerScript`, `householdAwayScript`), keys that are equal only after Unicode NFC normalisation, an unknown
 capability, a capability manifest that does not match the document, schema 1 envelopes, the reserved `__proto__`
 key, Home-node actions that try `replace`, and a non-boolean `pullToRefresh`.
 
 The `grammar-*` files (17 accept, 43 reject) cover the generic grammar of native-home commit 7154723: `call-service`
 actions, bound controls (toggle, stepper, slider, choice, button), the operand and predicate language, `visibleWhen`
 on nodes and tabs with `whenUnknown`, and `selectedWhen` on local tabs. They are written by
-`scripts/generate-grammar-corpus.ts` from the shared first-slice fixture; do not edit them by hand. The eight remote
-vocabulary rejects became accepts when the per-slot service tables and the house-script check were removed
-(native-home 4237c97).
+`scripts/generate-grammar-corpus.ts` from the shared first-slice fixture; do not edit them by hand.
 
 The `todo-collection-*` files (5 accept, 18 reject) cover the `todo-collection@1` source, the record page that house
 configuration's `chores.pages` used to define: lists with an optional user-id rule and completion script, what Add creates,

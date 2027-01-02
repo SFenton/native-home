@@ -24,7 +24,7 @@ public enum SymbolMap {
         "mdi:account-multiple": "person.2",
         "mdi:airplane": "airplane",
         "mdi:car-estate": "car.side",
-        // Media remote (`MediaRemotes`, `.agents/patterns/media-remote.md`)
+        // Media controls
         "mdi:power": "power",
         "mdi:chevron-up": "chevron.up",
         "mdi:chevron-down": "chevron.down",

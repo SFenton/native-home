@@ -479,7 +479,10 @@ final class UKServerUILocalControl: UKServerUIFittingView {
         (content as? UKSurfaceStyled)?.surface = surface
         let raw = binding.value()
         let value = (binding as? UKServerUIBoundBinding)?.control.kind == .colorPicker && raw != nil ? .string("") : sliderValue(raw.flatMap(D.LocalValue.init(json:)))
-        let available = (binding as? UKServerUIBoundBinding).flatMap { $0.control.kind == .colorPicker ? $0.isColorAvailable : nil } ?? (value != nil)
+        let available = (binding as? UKServerUIBoundBinding).flatMap {
+            if $0.control.kind == .textSubmit && $0.control.value == nil { return true }
+            return $0.control.kind == .colorPicker ? $0.isColorAvailable : nil
+        } ?? (value != nil)
         if let bound = binding as? UKServerUIBoundBinding, bound.control.kind == .colorPicker, let picker = control as? UKColorPickerControl {
             show = { [weak picker] _ in
                 guard let picker else { return }

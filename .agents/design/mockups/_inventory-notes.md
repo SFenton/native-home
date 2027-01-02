@@ -17,7 +17,7 @@
 | room-overview (8, 18) | Five chip overview sheets, group detail, overview and light tiles | Common/RoomOverview |
 | devices-vacuums (14, 23.5) | Fan, purifier, grill sheets; Vacuums page, sheet, area editor, report, map | Features/RoomDevices, Features/Vacuums |
 | bedroom-motion (18, 24) | Wake light, bed side sheets and pushes; spinner, gate, motion tokens, edge fade, icons, images | Features/Bedroom, HassDesign/{Loading,Motion,Images} |
-| media-lights-cameras (13, 23.5) | Media page and remotes, brightness tile, camera tile, viewer, controls | Features/{Media,MediaRemote,Cameras} |
+| media-lights-cameras (13, 23.5) | Media page and remotes, brightness tile, camera tile, viewer, controls | Features/{Media,Cameras} |
 | chores (14, 22) | Chores root plus five list pages, task, grocery, admin to-do sheets, row, badge | Features/Chores |
 | vacation-sprinklers (13, 23) | Vacation chooser, mode, Solo Trip and sheets; Sprinklers page, controller sheet, pushes | Features/{Vacation,Sprinklers} |
 | household-forms (15, 22.5) | Four household pages, presence and auto-reset sheets; form controls, buttons, date fields, empty states | Features/Settings/Household, HassDesign forms |

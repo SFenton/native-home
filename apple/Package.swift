@@ -71,7 +71,7 @@ let package = Package(
                 "ContractCorpus", "GlobalChromeCorpus", "StateGolden", "ContractCorpusDepartures.txt",
                 "ServerUICompositionFixture.json", "ServerUIDeviceProvidersFixture.json",
                 "ServerUIHomeDomainsFixture.json", "ServerUIHomeFixture.json", "ServerUIPresentationFixture.json",
-                "ServerUIRecordsFixture.json", "ServerUIRemoteFixture.json", "ServerUIRoomsFixture.json",
+                "ServerUIRecordsFixture.json", "ServerUIRoomsFixture.json",
                 "ServerUIShellAtomsFixture.json", "ServerUIShellFixture.json",
                 "ServerUITodoP003Publication.json", "ServerUIVacuumDescriptorFixture.json",
             ]

@@ -18,6 +18,7 @@ final class UKTileActionDisc: UIControl {
     private var family: ColorFamily?
     private var surface: TileSurface
     private var tileTitle: String
+    private var hasArtworkFill = false
     private let glyph = UIImageView()
     private let pressOverlay = UIView()
     private var spinner: UKArcSpinnerView?
@@ -36,12 +37,14 @@ final class UKTileActionDisc: UIControl {
     /// "Unlock Front Door", or the item's own whole label ("Turn Off TV") (`TileActionDisc.label(for:title:)`).
     private var defaultLabel: String { item.label ?? "\(item.verb) \(tileTitle)" }
 
-    init(item: TileActionItem, face: TileActionFace, family: ColorFamily?, surface: TileSurface, title: String, identifier: String?) {
+    init(item: TileActionItem, face: TileActionFace, family: ColorFamily?, surface: TileSurface, title: String, identifier: String?,
+         hasArtworkFill: Bool = false) {
         self.item = item
         self.face = face
         self.family = family
         self.surface = surface
         self.tileTitle = title
+        self.hasArtworkFill = hasArtworkFill
         super.init(frame: .zero)
         glyph.contentMode = .center
         glyph.isUserInteractionEnabled = false
@@ -72,7 +75,7 @@ final class UKTileActionDisc: UIControl {
     var diameter: CGFloat { Self.diameter(traits: traitCollection) }
 
     func configure(item: TileActionItem, face: TileActionFace, family: ColorFamily?, surface: TileSurface, title: String, identifier: String?,
-                   animated: Bool) {
+                   animated: Bool, hasArtworkFill: Bool = false) {
         let old = self.item
         // A hidden disc takes its next glyph and colours with no effect: the symbol replaces itself only while the disc is visible before and after.
         let visible = !old.showsProgress && !item.showsProgress
@@ -81,17 +84,19 @@ final class UKTileActionDisc: UIControl {
         self.family = family
         self.surface = surface
         self.tileTitle = title
+        self.hasArtworkFill = hasArtworkFill
         accessibilityIdentifier = identifier
         restyle(animated: animated && hasConfigured, symbolTransition: animated && hasConfigured && visible && old.symbol != item.symbol)
     }
 
     private func restyle(animated: Bool, symbolTransition: Bool) {
         let item = item
-        let ink = TileActionInk.resolveTokens(face: face, isOn: item.isOn == true || item.isEmphasized, family: family, discGlyphTint: glyphTint)
+        let ink = hasArtworkFill ? (disc: HassRGB.black.opacity(TileActionInk.filledDiscOpacity), glyph: HassRGB.white)
+            : TileActionInk.resolveTokens(face: face, isOn: item.isOn == true || item.isEmphasized, family: family, discGlyphTint: glyphTint)
         let appearance = UKDesign.tileAppearance(surface: surface, traits: traitCollection)
-        let glyphColor = item.isError ? UIColor.ukRGB(appearance.errorRGB) : UIColor(ink.glyph)
+        let glyphColor = item.isError && !hasArtworkFill ? UIColor.ukRGB(appearance.errorRGB) : UIColor(ink.glyph)
         let unavailable = item.phase == .unavailable
-        let discColor = unavailable ? UIColor.clear : UIColor(ink.disc)
+        let discColor = unavailable && !hasArtworkFill ? UIColor.clear : UIColor(ink.disc)
 
         let glyphSize = TileActionButtonStyle.glyphSize(scaled: UKFont.scaled(18, relativeTo: .body, traits: traitCollection), diameter: diameter)
         let image = UIImage(systemName: item.symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: glyphSize, weight: .semibold))
@@ -353,7 +358,7 @@ final class UKTileActionStrip: UIView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     func configure(items: [TileActionItem], title: String, tileIdentifier: String?, face: TileActionFace, family: ColorFamily?,
-                   surface: TileSurface, animated: Bool, arcTint: UIColor? = nil, discGlyphTint: HassRGB? = nil) {
+                   surface: TileSurface, animated: Bool, arcTint: UIColor? = nil, discGlyphTint: HassRGB? = nil, hasArtworkFill: Bool = false) {
         let existing = Dictionary(discs.map { ($0.item.id, $0) }, uniquingKeysWith: { first, _ in first })
         var next: [UKTileActionDisc] = []
         for item in items {
@@ -361,10 +366,12 @@ final class UKTileActionStrip: UIView {
             if let disc = existing[item.id] {
                 disc.arcTint = arcTint
                 disc.glyphTint = discGlyphTint
-                disc.configure(item: item, face: face, family: family, surface: surface, title: title, identifier: identifier, animated: animated)
+                disc.configure(item: item, face: face, family: family, surface: surface, title: title, identifier: identifier,
+                               animated: animated, hasArtworkFill: hasArtworkFill)
                 next.append(disc)
             } else {
-                let disc = UKTileActionDisc(item: item, face: face, family: family, surface: surface, title: title, identifier: identifier)
+                let disc = UKTileActionDisc(item: item, face: face, family: family, surface: surface, title: title, identifier: identifier,
+                                            hasArtworkFill: hasArtworkFill)
                 disc.arcTint = arcTint
                 disc.glyphTint = discGlyphTint
                 let id = item.id

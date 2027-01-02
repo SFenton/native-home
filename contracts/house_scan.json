@@ -316,7 +316,7 @@
           "apple/Sources/": 16
         },
         "grill": {
-          "apple/Sources/": 106
+          "apple/Sources/": 105
         },
         "grocery": {
           "apple/Sources/": 244
@@ -340,16 +340,16 @@
           "apple/Sources/": 329
         },
         "sprinkler": {
-          "apple/Sources/": 306
+          "apple/Sources/": 305
         },
         "vacation": {
           "apple/Sources/": 553
         },
         "vacuum": {
-          "apple/Sources/": 1274
+          "apple/Sources/": 1271
         },
         "wake light": {
-          "apple/Sources/": 293
+          "apple/Sources/": 292
         }
       },
       "house": {
@@ -382,37 +382,34 @@
         },
         "guest room": {
           ".agents/": 1,
-          ".agents/design/": 105,
+          ".agents/design/": 103,
           ".agents/pages/": 2,
           "apple/Apps/": 6,
           "apple/Sources/": 45,
           "apple/Tests/": 3
         },
         "master bedroom": {
-          ".agents/design/": 38,
+          ".agents/design/": 34,
           "apple/Apps/": 30,
           "apple/Sources/": 41,
-          "apple/Tests/": 105,
+          "apple/Tests/": 100,
           "contracts/": 1,
-          "tools/": 69
+          "tools/": 67
         },
         "music room": {
           ".agents/": 1,
-          ".agents/design/": 25,
+          ".agents/design/": 11,
           ".agents/pages/": 1,
           "apple/Apps/": 4,
-          "apple/Sources/": 75,
-          "apple/Tests/": 46,
-          "contracts/": 1,
-          "tools/": 2
+          "apple/Sources/": 2,
+          "apple/Tests/": 4
         },
         "office pc": {
           ".agents/design/": 1,
-          "apple/Sources/": 1,
           "apple/Tests/": 4
         },
         "theater room": {
-          ".agents/design/": 7,
+          ".agents/design/": 5,
           ".agents/pages/": 1
         },
         "thermostat contact sensors": {
@@ -422,9 +419,7 @@
       },
       "vendor": {
         "apple tv": {
-          ".agents/design/": 10,
-          "apple/Sources/": 5,
-          "apple/Tests/": 2
+          ".agents/design/": 4
         },
         "b hyve": {
           ".agents/design/": 6,
@@ -471,20 +466,13 @@
           "tools/": 13
         },
         "fortnite": {
-          ".agents/design/": 4,
-          "apple/Sources/": 9,
-          "apple/Tests/": 13,
-          "contracts/": 2
+          ".agents/design/": 4
         },
         "hue sync": {
           ".agents/": 1,
-          ".agents/design/": 33,
-          ".agents/patterns/": 6,
-          "apple/Apps/": 2,
-          "apple/Sources/": 82,
-          "apple/Tests/": 40,
-          "contracts/": 10,
-          "tools/": 3
+          ".agents/design/": 6,
+          "apple/Apps/": 1,
+          "apple/Tests/": 1
         },
         "levoit": {
           ".agents/design/": 1
@@ -503,8 +491,7 @@
           ".agents/pages/": 5
         },
         "plex": {
-          ".agents/design/": 5,
-          "apple/Sources/": 1
+          ".agents/design/": 3
         },
         "sleepy pod": {
           ".agents/design/": 4,
@@ -524,17 +511,15 @@
           ".agents/pages/": 19,
           ".agents/patterns/": 23,
           "apple/Apps/": 26,
-          "apple/Sources/": 159,
+          "apple/Sources/": 158,
           "apple/Tests/": 153,
           "contracts/": 16,
           "tools/": 4
         },
         "xbox": {
           ".agents/design/": 8,
-          "apple/Sources/": 41,
-          "apple/Tests/": 68,
-          "contracts/": 8,
-          "tools/": 3
+          "apple/Sources/": 1,
+          "apple/Tests/": 4
         }
       }
     }

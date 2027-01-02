@@ -216,6 +216,10 @@ public struct ServerUIActionSequence: Equatable, Sendable {
         if entry["target"] == nil { return }
         compiler.require("optimistic-targets")
         guard let type = entry["target"]?["type"]?.string else { throw ServerUICompositionError(.invalidValue, at + "/target") }
+        if let ms = entry["revertMs"], type == "ha-entity" || type == "pipeline-item" {
+            guard case .number(let number) = ms, number.isFinite, number.rounded() == number else { throw ServerUICompositionError(.invalidValue, at + "/revertMs") }
+            if !(100...300_000).contains(number) { throw ServerUICompositionError(.limitExceeded, at + "/revertMs") }
+        }
         switch type {
         case "ha-entity":
             guard let path = entry["target"]?["path"]?.array?.compactMap(\.string), path == ["state"] || (path.first == "attributes" && path.count >= 2) else { throw ServerUICompositionError(.invalidValue, at + "/target/sourceId") }
@@ -226,7 +230,7 @@ public struct ServerUIActionSequence: Equatable, Sendable {
             if entry["target"]?["key"]?["field"]?.string == nil { throw ServerUICompositionError(.invalidValue, at + "/target/key/field") }
         default: throw ServerUICompositionError(.invalidValue, at + "/target/type")
         }
-        if let value = entry["value"], ["literal", "read", "format", "math", "condition", "choose"].contains(value["type"]?.string ?? "") { _ = try compiler.actionOperand(value, at: at + "/value") }
+        if let value = entry["value"], ["literal", "read", "format", "math", "condition", "choose", "control"].contains(value["type"]?.string ?? "") { _ = try compiler.actionOperand(value, at: at + "/value") }
         if let key = entry["target"]?["key"]?["value"] { _ = try compiler.actionOperand(key, at: at + "/target/key/value") }
         for (name, value) in entry["fields"]?.object ?? [:] { _ = try compiler.actionOperand(value, at: at + "/fields/" + name) }
         if let source = entry["target"]?["sourceId"]?.string {

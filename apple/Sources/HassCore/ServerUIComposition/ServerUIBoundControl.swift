@@ -1,9 +1,9 @@
 import Foundation
 
 public enum ServerUIControlAction: Equatable, Sendable {
-    case call(ServerUICallService), player(sourceId: String, command: String)
+    case call(ServerUICallService), player(sourceId: String, command: String), local(stateId: String, value: ServerUICompositionDocument.LocalValue)
     public var call: ServerUICallService? { if case .call(let call) = self { call } else { nil } }
-    public var action: ServerUICompositionDocument.Action { switch self { case .call(let call): .callService(call); case .player(let id, let command): .player(sourceId: id, command: command) } }
+    public var action: ServerUICompositionDocument.Action { switch self { case .call(let call): .callService(call); case .player(let id, let command): .player(sourceId: id, command: command); case .local(let id, let value): .setLocal(stateId: id, value: value) } }
     public var confirmation: ServerUICompositionDocument.Confirmation? { call?.confirmation }
     public var usesControl: Bool { call?.usesControl ?? false }
     public var target: [String: ServerUIOperand] { call?.target ?? [:] }
@@ -30,7 +30,15 @@ extension ServerUICompositionDocument {
         /// The authored kind choices.
         public enum Kind: String, Sendable, CaseIterable { case toggle, stepper, slider, choice, button, colorPicker = "color-picker", textSubmit = "text-submit", timePicker = "time-picker", datePicker = "date-picker" }
         /// Where a toggle sits: a list row with a switch, or a glass tile.
-        public enum Surface: String, Sendable { case row, tile }
+        public enum Surface: String, Sendable { case row, tile, key }
+
+        public struct Key: Equatable, Sendable {
+            public enum Size: String, Sendable { case compact, regular }
+            public let size: Size
+            public let activeIcon: Symbol?
+            public let activeLabel: String?
+            public let activeFill: ServerUICompositionDocument.TileFill?
+        }
 
         /// A stepper's whole-number range (a slider is the canonical 0 to 100 in steps of 5).
         public struct Range: Equatable, Sendable {
@@ -101,6 +109,7 @@ extension ServerUICompositionDocument {
         public var input: Input?
         public var limits: Limits?
         public var color: Color?
+        public var key: Key?
         /// Stepper: a pattern with a `{value}` hole for the label, or `nil` for the bare number.
         public let valueFormat: String?
         public var commit = ServerUICommitPolicy.release

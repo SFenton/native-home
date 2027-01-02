@@ -114,11 +114,9 @@ struct SharedShellAndChromeRulesTests {
     }
 
     @Test func everyModalTabHasAnMDIIconAndAnSFSymbol() {
-        for tab in MediaRemoteTab.allCases { #expect(ModalTabSymbols.mdi(for: tab).hasPrefix("mdi:")); #expect(!ModalTabSymbols.symbol(for: tab).isEmpty) }
         for tab in BedSideSheet.Tab.allCases { #expect(ModalTabSymbols.mdi(for: tab).hasPrefix("mdi:")); #expect(!ModalTabSymbols.symbol(for: tab).isEmpty) }
         for tab in WakeLightSheet.Tab.allCases { #expect(ModalTabSymbols.mdi(for: tab).hasPrefix("mdi:")); #expect(!ModalTabSymbols.symbol(for: tab).isEmpty) }
         for tab in ClimateConfig.Tab.allCases { #expect(ModalTabSymbols.mdi(for: tab) == tab.icon); #expect(!ModalTabSymbols.symbol(for: tab).isEmpty) }
-        #expect(ModalTabSymbols.mdi(for: MediaRemoteTab.controls) == "mdi:remote")
         #expect(ModalTabSymbols.mdi(for: WakeLightSheet.Tab.defaults) == "mdi:tune-vertical")
     }
 

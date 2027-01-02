@@ -4,7 +4,6 @@ import Foundation
 
 /// One Home Assistant service call, as the web dashboard's `service(domain, service, target, data)` helper builds it.
 ///
-/// Source: `ha-sfenton-react-dash@9ac2a46:src/constants/mediaRemotes.ts:107`.
 public struct ServiceCall: Hashable, Sendable, Codable {
     /// e.g. `remote`.
     public var domain: String

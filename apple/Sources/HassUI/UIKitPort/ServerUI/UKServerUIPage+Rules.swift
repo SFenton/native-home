@@ -74,10 +74,74 @@ extension UKServerUIPage {
             guard let view = entry.view as? UKGlassTileView, let action = control.action else { return }
             entry.bag.observe { [weak self, weak view, weak renderer] in
                 guard let self, let view, let renderer else { return }
+                let allowed = installation.isEnabled(control.node, in: renderer.reader()) && renderer.isEnabled(action.action, from: self)
+                if let repeatConfig = control.holdRepeat, let _ = action.call {
+                    let hold = UKHoldRepeat.install(view, initial: Double(repeatConfig.initialDelayMs) / 1000, interval: Double(repeatConfig.repeatIntervalMs) / 1000) { done in
+                        guard !renderer.callRunner.isBusy(node: control.node.id) else { done(true); return }
+                        renderer.activate(action.action, from: self, source: view, site: control.node.id, completion: done)
+                    }
+                    if !allowed || view.isHidden || view.window == nil { hold.cancel() }
+                } else { UKHoldRepeat.uninstall(view) }
+                view.holdRepeating = control.holdRepeat != nil && action.call != nil
+                view.suppressTap = view.holdRepeating
                 let subtitle = control.row.subtitle.flatMap { renderer.bindings.string($0).value }
-                let spec = TileActionSpec(id: "button", verb: control.node.title, symbol: control.icon?.drawn ?? "play", isOn: false, phase: installation.isEnabled(control.node, in: renderer.reader()) && renderer.isEnabled(action.action, from: self) ? .ready : .unavailable, feedback: .optimistic)
-                let model = UKGlassTileModel(title: control.node.title, subtitle: subtitle, symbol: control.icon?.drawn ?? "play", family: .neutral, isActive: false, behavior: .perform("button"), actions: [spec].items, identifier: control.node.id)
+                let spec = TileActionSpec(id: "button", verb: control.node.title, symbol: control.icon?.drawn ?? "play", isOn: false, phase: allowed ? .ready : .unavailable, feedback: .optimistic)
+                let model = UKGlassTileModel(title: control.node.title, subtitle: subtitle, symbol: control.icon?.drawn ?? "play", family: .neutral, isActive: false, isUnavailable: !allowed, behavior: .perform("button"), actions: [spec].items, identifier: control.node.id)
                 view.configure(model, environment: UKTileEnvironment(context: self.context), animated: false, perform: { [weak self, weak view] _ in guard let self, let view, renderer.isEnabled(action.action, from: self) else { return }; renderer.activate(action.action, from: self, source: view, site: control.node.id) })
+            }
+        case (.button, .key), (.toggle, .key):
+            guard let view = entry.view as? UKKeyButton else { return }
+            entry.bag.observe { [weak self, weak view, weak renderer] in
+                guard let self, let view, let renderer else { return }
+                let reader = renderer.reader()
+                let state = control.isOn?.evaluate(reader) ?? .unknown
+                let on = state == .yes
+                let toggle = control.kind == .toggle
+                let action = toggle ? (on ? control.offAction : control.onAction) : control.action
+                let allowed = installation.isEnabled(control.node, in: reader) && action.map { renderer.isEnabled($0.action, from: self) } != false
+                view.size = control.key?.size ?? .regular
+                view.configure(title: control.node.title, symbol: control.icon?.drawn ?? "power", toggle: toggle, active: on,
+                    activeSymbol: control.key?.activeIcon?.drawn, activeLabel: control.key?.activeLabel, activeFill: control.key?.activeFill,
+                    failed: renderer.callRunner.isFailed(node: control.node.id))
+                view.isEnabled = allowed && (!toggle || state != .unknown)
+                if let repeatConfig = control.holdRepeat, let action, action.call != nil {
+                    let hold = UKHoldRepeat.install(view, initial: Double(repeatConfig.initialDelayMs) / 1000, interval: Double(repeatConfig.repeatIntervalMs) / 1000) { done in
+                        guard !renderer.callRunner.isBusy(node: control.node.id) else { done(true); return }
+                        renderer.activate(action.action, from: self, source: view, site: control.node.id, completion: done)
+                    }
+                    if !view.isEnabled || view.isHidden || view.window == nil { hold.cancel() }
+                } else { UKHoldRepeat.uninstall(view) }
+                view.suppressTap = control.holdRepeat != nil && action?.call != nil
+                view.action = { [weak self, weak view] in
+                    guard let self, let view, let renderer = self.renderer else { return }
+                    renderer.withCellScope(of: view) {
+                        let fresh = control.isOn?.evaluate(renderer.reader()) ?? .unknown
+                        guard (!toggle || fresh != .unknown), installation.isEnabled(control.node, in: renderer.reader()),
+                              let action = toggle ? (fresh == .yes ? control.offAction : control.onAction) : control.action,
+                              renderer.isEnabled(action.action, from: self) else { return }
+                        if toggle && (fresh == .yes) != on { return }
+                        let requested = fresh != .yes
+                        let deferred: (() -> ServerUICallService.Resolved?)?
+                        if toggle, let call = action.call, call.asksConfirmation(of: renderer.reader().viewer, in: renderer.reader()) {
+                            let confirmation = UKServerUIBoundToggleConfirmation(requestedOn: requested, slot: requested ? "on" : "off", action: call)
+                            deferred = { [weak self, weak view] in
+                                guard let self, let view, let renderer = self.renderer else { return nil }
+                                return renderer.withCellScope(of: view) {
+                                    let reader = renderer.reader(control: .bool(requested))
+                                    let now = control.isOn?.evaluate(reader) ?? .unknown
+                                    let currentOn: Bool? = now == .unknown ? nil : now == .yes
+                                    let currentAction = (requested ? control.onAction : control.offAction)?.call
+                                    guard confirmation.admits(ownerIsCurrent: true, enabled: installation.isEnabled(control.node, in: reader),
+                                                              currentOn: currentOn, currentAction: currentAction) else { return nil }
+                                    return call.resolve(reader)
+                                }
+                            }
+                        } else { deferred = nil }
+                        renderer.activate(action.action, from: self, source: view, control: toggle ? .bool(fresh != .yes) : nil,
+                            site: toggle ? control.node.id + (fresh == .yes ? "#off" : "#on") : control.node.id,
+                            deferredConfirmation: deferred)
+                    }
+                }
             }
         case (.button, _):
             guard let wrapper = entry.view as? UKServerUIPrimaryButton, let action = control.action else { return }
@@ -101,7 +165,7 @@ extension UKServerUIPage {
                         renderer.activate(action.action, from: self, source: button, site: control.node.id, completion: done)
                     }
                     if !button.isEnabled { hold.cancel() }
-                }
+                } else { UKHoldRepeat.uninstall(button) }
                 button.action = { [weak self, weak entry, weak wrapper, weak button, weak renderer] () -> Void in
                     guard let self, let entry, let wrapper, let button, let renderer,
                           self.renderer === renderer,
@@ -144,6 +208,7 @@ extension UKServerUIPage {
             }
         case (.toggle, .tile):
             guard let view = entry.view as? UKGlassTileView else { return }
+            UKHoldRepeat.uninstall(view)
             var first = true
             entry.bag.observe { [weak self, weak view, weak renderer] in
                 guard let self, let view, let renderer else { return }

@@ -2771,54 +2771,6 @@
       "writes_on_reach": false
     },
     {
-      "area": "media",
-      "capture_class": "static",
-      "deep_link": {
-        "candidate": null,
-        "reference": null
-      },
-      "gallery_page": "media-remote",
-      "id": "media-remote-sheet",
-      "in_scope": true,
-      "kind": "modal",
-      "masks": [],
-      "native_reachable": true,
-      "presence": "both",
-      "reach": {
-        "candidate": [
-          {
-            "manual": "Header trailing group: Quick Links button (opens the Quick Links sheet)"
-          },
-          {
-            "press": "Media"
-          },
-          {
-            "press": "a device card"
-          }
-        ],
-        "reference": [
-          {
-            "manual": "Header trailing group: Quick Links button (opens the Quick Links sheet)"
-          },
-          {
-            "press": "Media"
-          },
-          {
-            "press": "a device card"
-          }
-        ]
-      },
-      "routes": {
-        "candidate": "device-modal-remote-* (4)",
-        "reference": "Media card > open remote (large sheet, tabs Controls, Apps, Devices)"
-      },
-      "state_tags": [
-        "remote:any"
-      ],
-      "title": "Media remote sheet (Controls, Apps, Devices, Hue Sync)",
-      "writes_on_reach": false
-    },
-    {
       "area": "sprinklers",
       "capture_class": "static",
       "deep_link": {

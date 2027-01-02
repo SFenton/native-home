@@ -723,8 +723,7 @@
       "presentedFrom": [],
       "presents": [
         "wake-light-sheet",
-        "bed-side-sheet",
-        "media-remote-sheet"
+        "bed-side-sheet"
       ],
       "devices": [
         "iphone",
@@ -755,7 +754,7 @@
       "path": "pages/media/media",
       "sources": [
         "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIPage.swift",
-        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIRemoteAtoms.swift"
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIPage.swift"
       ],
       "docs": [
         ".agents/pages/media/spec.md",
@@ -763,13 +762,10 @@
       ],
       "patterns": [
         "entity-tile",
-        "media-remote",
         "dynamic-grid"
       ],
       "presentedFrom": [],
-      "presents": [
-        "media-remote-sheet"
-      ],
+      "presents": [],
       "devices": [
         "iphone",
         "duo",
@@ -2564,59 +2560,6 @@
       "status": "shipped",
       "presentation": "sheet (page, large, tabs)",
       "deviceNote": "Page sheet on iPad; opening a bed's alarms queues the bed sheet until this one closes.",
-      "weight": 3
-    },
-    {
-      "id": "media-remote-sheet",
-      "kind": "modal",
-      "area": "media",
-      "title": "Media remote sheet (Controls, Apps, Devices, Hue Sync)",
-      "path": "modals/media/media-remote-sheet",
-      "sources": [
-        "apple/Sources/HassUI/Features/MediaRemote/MediaRemoteSheet.swift",
-        "apple/Sources/HassUI/Features/MediaRemote/MediaRemoteControls.swift",
-        "apple/Sources/HassUI/Features/MediaRemote/MediaRemoteTabs.swift"
-      ],
-      "docs": [
-        ".agents/patterns/media-remote.md",
-        ".agents/design/direction-g.md"
-      ],
-      "patterns": [
-        "media-remote",
-        "modal-sheet"
-      ],
-      "presentedFrom": [
-        "media",
-        "home",
-        "room-master-bedroom"
-      ],
-      "presents": [],
-      "devices": [
-        "iphone",
-        "duo",
-        "ipad"
-      ],
-      "appearance": "system-sheet",
-      "statesHint": [
-        "controls (pad, volume, transport, inline keyboard)",
-        "apps (artwork tiles)",
-        "devices (selects)",
-        "hue sync",
-        "off (power button)",
-        "unavailable",
-        "four remotes (Living Room Streaming Box, Bedroom 1 Streamer, Media Room Streaming Box, Studio Remote)",
-        "two-column on landscape",
-        "ax5"
-      ],
-      "motionHint": [
-        "tab switch is a cut; keys scale on press"
-      ],
-      "inFlight": null,
-      "owner": "media-lights-cameras",
-      "mockup": "modals/media/media-remote-sheet/media-remote-sheet.html",
-      "status": "shipped",
-      "presentation": "sheet (page, large, section tabs)",
-      "deviceNote": "Page sheet on iPad; tabs only when the remote has more than one section (2 to 4).",
       "weight": 3
     },
     {
@@ -4647,7 +4590,7 @@
       "title": "Media tile (remote opener, source, quick launch)",
       "path": "components/media/media-card-tile",
       "sources": [
-        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIRemoteAtoms.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIPage.swift",
         "apple/Sources/HassUI/UIKitPort/Design/UKGlassTileView.swift"
       ],
       "docs": [],
@@ -4675,80 +4618,6 @@
       "status": "shipped",
       "weight": 1,
       "composition": "published"
-    },
-    {
-      "id": "media-remote-app-tile",
-      "kind": "component",
-      "area": "media",
-      "title": "Remote app tile, device row and Hue Sync tab",
-      "path": "components/media/media-remote-app-tile",
-      "sources": [
-        "apple/Sources/HassUI/Features/MediaRemote/MediaRemoteTabs.swift"
-      ],
-      "docs": [],
-      "patterns": [
-        "media-remote",
-        "image-cache"
-      ],
-      "presentedFrom": [],
-      "presents": [],
-      "devices": [
-        "iphone",
-        "duo",
-        "ipad"
-      ],
-      "appearance": "system-sheet",
-      "statesHint": [
-        "artwork loaded",
-        "artwork loading (icon fallback)",
-        "white-background artwork",
-        "device row select menu",
-        "hue sync controls"
-      ],
-      "motionHint": [],
-      "inFlight": null,
-      "owner": "media-lights-cameras",
-      "mockup": "components/media/media-remote-app-tile/media-remote-app-tile.html",
-      "status": "shipped",
-      "weight": 1
-    },
-    {
-      "id": "media-remote-controls",
-      "kind": "component",
-      "area": "media",
-      "title": "Remote controls (3x3 pad, volume slider, transport keys)",
-      "path": "components/media/media-remote-controls",
-      "sources": [
-        "apple/Sources/HassUI/Features/MediaRemote/MediaRemoteControls.swift"
-      ],
-      "docs": [
-        ".agents/patterns/media-remote.md",
-        ".agents/design/direction-g.md"
-      ],
-      "patterns": [
-        "media-remote"
-      ],
-      "presentedFrom": [],
-      "presents": [],
-      "devices": [
-        "iphone",
-        "duo",
-        "ipad"
-      ],
-      "appearance": "system-sheet",
-      "statesHint": [
-        "default",
-        "power on (red) | off (green)",
-        "pressed",
-        "disabled",
-        "keyboard open"
-      ],
-      "motionHint": [],
-      "inFlight": null,
-      "owner": "media-lights-cameras",
-      "mockup": "components/media/media-remote-controls/media-remote-controls.html",
-      "status": "shipped",
-      "weight": 2
     },
     {
       "id": "brightness-tile",

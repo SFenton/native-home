@@ -6,7 +6,7 @@
 
 | Mockup | Id | Status | Surfaces | Relations |
 |---|---|---|---|---|
-| [Bedroom 1 room page (beds, wake light)](bedroom/room-master-bedroom/room-master-bedroom.html) | `room-master-bedroom` | shipped | iphone, duo, ipad | opens `wake-light-sheet`, `bed-side-sheet`, `media-remote-sheet` |
+| [Bedroom 1 room page (beds, wake light)](bedroom/room-master-bedroom/room-master-bedroom.html) | `room-master-bedroom` | shipped | iphone, duo, ipad | opens `wake-light-sheet`, `bed-side-sheet` |
 
 ## chores (6)
 
@@ -54,7 +54,7 @@
 
 | Mockup | Id | Status | Surfaces | Relations |
 |---|---|---|---|---|
-| [Media](media/media/media.html) | `media` | shipped | iphone, duo, ipad | opens `media-remote-sheet` |
+| [Media](media/media/media.html) | `media` | shipped | iphone, duo, ipad |  |
 
 ## security (1)
 

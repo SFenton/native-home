@@ -31,7 +31,6 @@ struct HouseConfigTests {
         try roundTrips(demo.food)
         try roundTrips(demo.chores)
         try roundTrips(demo.household)
-        try roundTrips(demo.media)
         try roundTrips(demo.roomDevices)
         try roundTrips(demo.sprinklers)
         try roundTrips(demo.vacation)
@@ -50,8 +49,6 @@ struct HouseConfigTests {
         #expect(demo.food.allFoodTint.green == FoodConfig.allFoodTint.green)
         #expect(demo.chores.pages == ChoresConfig.pages)
         #expect(demo.household.presenceRooms == HouseholdSettingsConfig.Admin.presenceRooms)
-        #expect(demo.media.remotes == MediaRemotes.all)
-        #expect(demo.media.pageSections == MediaPageConfig.sections)
         #expect(demo.roomDevices.bathroomFans == BathroomFanConfig.all)
         #expect(demo.sprinklers.controllers == SprinklersConfig.controllers)
         #expect(demo.vacation.checklist == Vacation.checklist)
@@ -67,7 +64,6 @@ struct HouseConfigTests {
         #expect(!demo.home.cameras.isEmpty)
         #expect(!demo.climate.rooms.isEmpty)
         #expect(!demo.chores.people.isEmpty && !demo.chores.quickLinks.isEmpty)
-        #expect(!demo.media.remotes.isEmpty && !demo.media.remoteIdByMediaPlayer.isEmpty)
         #expect(!demo.vacuums.vacuums.isEmpty && !demo.vacuums.outcomeReconciliations.isEmpty)
         #expect(!demo.rooms.shared.wakeLightPage.sheet.isEmpty)
     }
@@ -81,12 +77,7 @@ struct HouseConfigTests {
         #expect(chores.people.map(\.id) == chores.people.map(\.key))
     }
 
-    @Test func mediaPlayerLookupStillResolvesAfterExtraction() {
-        HouseConfigSource.$scoped.withValue(DemoHouse.source) {
-            #expect(MediaRemotes.config(forMediaPlayer: "media_player.demo_media_player_2")?.id == "media-room-streamer")
-        }
-        #expect(MediaRemotes.config(forMediaPlayer: "media_player.demo_nowhere") == nil)
-    }
+
 
     // MARK: - Decoding rules
 
@@ -99,6 +90,7 @@ struct HouseConfigTests {
     @Test func unknownKeysAreIgnored() throws {
         var object = try demoObject()
         object["futureTopLevel"] = ["anything": 1]
+        object["media"] = ["leftover": true]
         var home = try #require(object["home"] as? [String: Any])
         home["futureField"] = "ignored"
         object["home"] = home
@@ -171,11 +163,7 @@ struct HouseConfigTests {
         #expect(object["revertAfter"] == nil)
         try roundTrips(intent)
 
-        let device = MediaRemoteDevice("TV", entityId: "media_player.demo_x", icon: "mdi:tv", activeHold: .seconds(45))
-        let encoded = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(device)) as? [String: Any])
-        #expect(encoded["activeHoldSeconds"] as? Double == 45)
-        try roundTrips(device)
-        try roundTrips(MediaRemoteDevice("Read only", entityId: "media_player.demo_y", icon: "mdi:tv"))
+
     }
 
     @Test func everyDurationInTheDocumentIsANumberOfSeconds() throws {
@@ -185,46 +173,7 @@ struct HouseConfigTests {
         #expect(!text.contains("\"_0\""), "Enum payloads use named keys")
     }
 
-    @Test func taggedEnumsRoundTripAndNameTheirPayload() throws {
-        let call = ServiceCall("script", "turn_on", target: "script.demo_x")
-        let command = MediaRemoteCommand.service(call, optimistic: [OptimisticIntent("a.b", "on", revertAfter: .seconds(8))])
-        let actions: [MediaRemoteAction] = [
-            .command(command), .command(.textPrompt(targetEntityId: "media_player.demo_x")),
-            .state(entityId: nil, cases: [.init(["on"], command)], otherwise: command),
-        ]
-        for action in actions { try roundTrips(action) }
-        for rule in [SemanticsRule.toggleOnUnless(["off"]), .toggleOnWhen(["on"]), .selectedWhen(["x"]), .state] { try roundTrips(rule) }
-
-        let data = try JSONEncoder().encode(actions[2])
-        let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        #expect(object["type"] as? String == "state")
-        #expect(object["otherwise"] != nil)
-    }
-
-    @Test func unknownTagsAreRejected() {
-        let decoder = JSONDecoder()
-        for json in [#"{"type":"bogus"}"#, #"{"type":"bogus","states":[]}"#] {
-            #expect(throws: DecodingError.self) { try decoder.decode(SemanticsRule.self, from: Data(json.utf8)) }
-            #expect(throws: DecodingError.self) { try decoder.decode(MediaRemoteCommand.self, from: Data(json.utf8)) }
-            #expect(throws: DecodingError.self) { try decoder.decode(MediaRemoteAction.self, from: Data(json.utf8)) }
-        }
-    }
-
     // MARK: - Source-select constants and generic names
-
-    @Test func sourceSelectConstantsMirrorTheRoleConstants() {
-        typealias M = MediaRemotes.MusicRoom
-        let select = DemoHouse.config.media.sourceSelect
-        #expect(select.entityIds["control"] == M.controlEntityId)
-        #expect(select.entityIds["activeMediaSource"] == M.activeMediaSourceEntityId)
-        #expect(select.syncHdmiStatusEntityIds == M.hueSyncHdmiStatusEntityIds)
-        #expect(select.sources["console"] == M.Source.xbox)
-        #expect(select.revertSeconds["consoleOff"].map { .seconds($0) } == M.Revert.xboxOff)
-        #expect(select.revertSeconds["sync"].map { .seconds($0) } == M.Revert.hueSync)
-        #expect(Duration.seconds(select.activeHoldSeconds) == M.xboxActiveHold)
-        #expect(select.activeStates == M.xboxActiveStates)
-        #expect(select.linkedState == M.xboxLinkedState)
-    }
 
     @Test func sharedRoomValuesReferenceInsteadOfRepeating() {
         let demo = DemoHouse.config
@@ -258,52 +207,5 @@ struct HouseConfigTests {
         #expect(throws: Config.DecodeError.self) { try HouseConfigEnvelope.decode(Data("nope".utf8)) }
         #expect(throws: Config.DecodeError.self) { try HouseConfigEnvelope.decode(Data(#"{"hash": "h"}"#.utf8)) }
         #expect(throws: Config.DecodeError.self) { try HouseConfigEnvelope.decode(Data(#"{"schema": 1, "config": {}}"#.utf8)) }
-    }
-
-    // MARK: - Required roles
-
-    /// Removes `role` from `media.sourceSelect.<map>` in the demo document.
-    private func dataLacking(role: String, in map: String) throws -> Data {
-        var object = try demoObject()
-        var media = try #require(object["media"] as? [String: Any])
-        var select = try #require(media["sourceSelect"] as? [String: Any])
-        var roles = try #require(select[map] as? [String: Any])
-        roles[role] = nil
-        select[map] = roles
-        media["sourceSelect"] = select
-        object["media"] = media
-        return try JSONSerialization.data(withJSONObject: object)
-    }
-
-    @Test func demoDocumentCarriesEveryRequiredRole() {
-        let select = DemoHouse.config.media.sourceSelect
-        #expect(Set(select.entityIds.keys) == Config.SourceSelectRemote.requiredEntityRoles)
-        #expect(Set(select.sources.keys) == Config.SourceSelectRemote.requiredSourceRoles)
-        #expect(Set(select.revertSeconds.keys) == Config.SourceSelectRemote.requiredRevertRoles)
-        #expect(throws: Never.self) { try DemoHouse.config.validateRoles() }
-    }
-
-    @Test func aMissingRoleIsRefusedAtDecodeAndNamed() throws {
-        for (role, map) in [("volume", "entityIds"), ("tv", "sources"), ("sync", "revertSeconds")] {
-            let data = try dataLacking(role: role, in: map)
-            do {
-                _ = try Config.decode(data)
-                Issue.record("decoded a document without \(map).\(role)")
-            } catch let Config.DecodeError.malformed(message) {
-                #expect(message.contains("media.sourceSelect.\(map) lacks \(role)"))
-            }
-        }
-    }
-
-    @Test func extraRolesAreAccepted() throws {
-        var object = try demoObject()
-        var media = try #require(object["media"] as? [String: Any])
-        var select = try #require(media["sourceSelect"] as? [String: Any])
-        var sources = try #require(select["sources"] as? [String: Any])
-        sources["streamer"] = "Streamer"
-        select["sources"] = sources
-        media["sourceSelect"] = select
-        object["media"] = media
-        #expect(try Config.decode(JSONSerialization.data(withJSONObject: object)).media.sourceSelect.sources["streamer"] == "Streamer")
     }
 }

@@ -12,7 +12,7 @@
 | Zoom transitions | `motion.md` s3: room, camera, recipe tiles zoom; `patterns/motion.md`: overview room tiles; owner 2026-10-22: none inside sheets | `zoomSource` and `zoomDestination` have no call sites; plain push or sheet | `flows/zoom-transition` (`designed-not-wired`) |
 | Flyout edge swipe | `direction-g.md`: off on iPhone | Enabled on every window that shows the menu button, iPhone included | `components/navigation` |
 | Quick Links entry | docs mention a floating circle at regular width | Header button everywhere; the shell owns it. Pushed levels in Quick Links have no Close item, only Back | `pages/rooms` |
-| Sheet sizes | `media-remote.md`: `.hassSheet(.page)`; `option-picker.md`: medium and large | `.full`; `.form`, fitted | `modals/media`, `components/design` |
+| Sheet sizes | `option-picker.md`: medium and large | `.full`; `.form`, fitted | `modals/media`, `components/design` |
 | Chores task form | `ios.md`: large detent; one-field sheets medium | All content-fit | `modals/chores` |
 | Household pages | `household.md`: push inside the Account sheet, sheets say "Done" | Push on the Settings tab path; circle-X Close; page title "Admin" | `pages/settings` |
 | Vacation | `AwaySection` comment: opens in sheets | Settings is a tab | `pages/vacation` |

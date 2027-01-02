@@ -27,6 +27,8 @@
 - **Not for people's photos:** a person's Home Assistant photo is not in `ImagePipeline` (purgeable Caches, size trim, URL-keyed, no delete-when-the-server-drops-it, no sign-out wipe). It has its own store and fade: [avatar](avatar.md). It reuses this pattern's key rule (`token` / `authSig` / `access_token` dropped) and the ImageIO thumbnail decode.
 - **Tests:** `Tests/HassDesignTests/ImagePipelineTests.swift` (stub `URLProtocol` for 200/304/rotation/failure; temp directory).
 
+W17 static artwork (`sh.static-artwork@1`) is a same-origin `/local/` path on a state tile. It is public: never send a Bearer token to `/local/`. The runtime percent-encodes each segment and falls back to the tile symbol offline or after a failed image load.
+
 ## Guards
 
 Checked by `python3 tools/pattern_guard.py` against `contracts/patterns.json` (comment lines are ignored).

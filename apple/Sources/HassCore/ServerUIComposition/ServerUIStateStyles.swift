@@ -119,7 +119,7 @@ extension ServerUICompositionDocument {
 }
 
 public struct ServerUITileArtwork: Equatable, Sendable {
-    public enum Source: Equatable, Sendable { case asset(String), entityPicture(String), entityPictureOperand(ServerUIOperand), request(ServerUIHttpReference) }
+    public enum Source: Equatable, Sendable { case asset(String), entityPicture(String), entityPictureOperand(ServerUIOperand), request(ServerUIHttpReference), staticPath(String) }
     public enum Placement: String, Sendable { case icon, fill }
     public enum Fit: String, Sendable { case contain, cover }
     public let source: Source
@@ -127,6 +127,14 @@ public struct ServerUITileArtwork: Equatable, Sendable {
     public let fit: Fit
     public let background: ServerUICompositionDocument.TileFill?
     public var refreshSeconds: Int? = nil
+}
+
+public extension ServerUICompositionDocument {
+    struct ViewerPersonalization: Equatable, Sendable {
+        public let residentId: String
+        public let ownTitle: String
+        public let otherTitle: String
+    }
 }
 
 // MARK: - Overrides

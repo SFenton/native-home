@@ -821,7 +821,7 @@ final class ServerUIBedroomTilesHostedTests: DemoHouseTestCase {
                 let left = BedSideController(config: MasterBedroom.bed(.left), store: rendered.store, caller: rendered.log)
                 let right = BedSideController(config: MasterBedroom.bed(.right), store: rendered.store, caller: rendered.log)
                 rendered.host.bindings.replaceProviders(
-                    bedrooms: ["synthetic-left": .bed(left), "synthetic-right": .bed(right)], remotes: [:])
+                    bedrooms: ["synthetic-left": .bed(left), "synthetic-right": .bed(right)])
             } else {
                 rendered.tile.removeFromSuperview()
             }
@@ -995,7 +995,7 @@ final class ServerUIBedroomTilesHostedTests: DemoHouseTestCase {
             "synthetic-left": .bed(replacement.bed(.left)),
             "synthetic-right": .bed(replacement.bed(.right)),
             "synthetic-wake": .wake(replacement.wakeLight),
-        ], remotes: [:])
+        ])
         XCTAssertTrue(FeatureHost.answer(alert, "All Nights"))
         let dismissed = await FeatureHost.settleAsync(until: { FeatureHost.alert(on: rendered.page) == nil })
         XCTAssertTrue(dismissed)

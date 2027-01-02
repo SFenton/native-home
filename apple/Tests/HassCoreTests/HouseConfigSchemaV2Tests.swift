@@ -91,62 +91,14 @@ struct HouseConfigSchemaV2Tests {
         }
     }
 
-    @Test func sourceSelectActionsReadTheDocumentsGraphs() throws {
-        HouseConfigSource.$scoped.withValue(DemoHouse.source) {
-            let select = DemoHouse.config.media.sourceSelect
-            #expect(MediaRemotes.MusicRoom.tvToggle == select.actions["tvToggle"])
-            #expect(MediaRemotes.MusicRoom.fortnite == select.actions["launcher"])
-            #expect(MediaRemotes.MusicRoom.xboxToggle == select.actions["consoleToggle"])
-            #expect(MediaRemotes.MusicRoom.xboxSourceToggle == select.actions["consoleSourceToggle"])
-            #expect(MediaRemotes.MusicRoom.serverToggle == select.actions["serverToggle"])
-            #expect(MediaRemotes.MusicRoom.windowsPCToggle == select.actions["pcToggle"])
-            #expect(select.commands["consoleOn"] != nil && select.commands["tvOff"] != nil)
-            #expect(select.sources["console"] != nil && select.commands["serverOn"] != nil && select.commands["pcOn"] != nil)
-            if case .command? = select.actions["launcher"] {} else { Issue.record("the launcher is a plain command") }
-        }
-    }
-
-    @Test func withoutADocumentTheGraphsAreInert() {
-        HouseConfigSource.$scoped.withValue(HouseConfigSource()) {
-            #expect(MediaRemotes.MusicRoom.tvToggle == .command(MediaRemotes.MusicRoom.inertCommand))
-            #expect(MediaRemotes.MusicRoom.tvOff == MediaRemotes.MusicRoom.inertCommand)
-        }
-    }
-
-    @Test func aDocumentWithoutAGraphRoleAnswersTheInertOne() {
-        var house = DemoHouse.config
-        house.media.sourceSelect.actions["tvToggle"] = nil
-        house.media.sourceSelect.commands["tvOff"] = nil
-        let source = HouseConfigSource()
-        source.set(house)
-        HouseConfigSource.$scoped.withValue(source) {
-            #expect(MediaRemotes.MusicRoom.tvToggle == .command(MediaRemotes.MusicRoom.inertCommand))
-            #expect(MediaRemotes.MusicRoom.tvOff == MediaRemotes.MusicRoom.inertCommand)
-        }
-    }
-
     @Test func renamedFieldsReadThroughTheirNewKeys() throws {
         let demo = DemoHouse.config
-        let studio = try #require(demo.media.remotes.first { $0.lightSync != nil })
-        let resolvers: [MediaRemoteStateResolver?] = studio.devices.map(\.stateResolver)
-        #expect(resolvers.contains(MediaRemoteStateResolver.consoleState))
         #expect(demo.chores.pages.contains { $0.hasTaskForm })
         #expect(demo.chores.pages.contains { if case .assignedTask = $0.addAction { true } else { false } })
         #expect(demo.vacuums.autoCleanControls.contains { $0.kind == .pause })
     }
 
     // MARK: - Odd documents
-
-    @Test func aLauncherThatIsNotAPlainCommandIsPreserved() {
-        var house = DemoHouse.config
-        house.media.sourceSelect.actions["launcher"] = .state(
-            entityId: "sensor.demo_x", cases: [], otherwise: .textPrompt(targetEntityId: "input_text.demo_x"))
-        let source = HouseConfigSource()
-        source.set(house)
-        HouseConfigSource.$scoped.withValue(source) {
-            #expect(MediaRemotes.MusicRoom.fortnite == house.media.sourceSelect.actions["launcher"])
-        }
-    }
 
     @Test func galleryViewersResolveByKey() {
         HouseConfigSource.$scoped.withValue(DemoHouse.source) {

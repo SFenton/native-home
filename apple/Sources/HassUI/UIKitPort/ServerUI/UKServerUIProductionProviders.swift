@@ -18,7 +18,6 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
         guard let user else { return accountUnavailable ? .unavailable : .loading }
         return .ready(name: user.name, server: connection.server.baseURL.host ?? "", avatar: session.avatars.viewerBox)
     }
-    private(set) var remotes: [String: ServerUIRemoteSession] = [:]
     private(set) var bedrooms: [String: UKServerUIBedroomProvider] = [:]
     private(set) var generation = 0
     let caller: UKServerUISessionCaller
@@ -151,16 +150,11 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
     func prepare(_ publication: ServerUICompositionPublication) throws {
         guard let session, session.isCurrentConnection(connection) else { throw CancellationError() }
         if let config = session.houseConfig?.current, config != configured {
-            let nextRemotes = Dictionary(uniqueKeysWithValues: config.media.remotes.map { descriptor in
-                let retained = remotes[descriptor.id].flatMap { $0.controller.config == descriptor ? $0 : nil }
-                return (descriptor.id, retained ?? Self.remoteSession(descriptor, store: connection.store, caller: caller))
-            })
             var nextBedrooms = bedrooms
             if configured?.bedroom != config.bedroom {
                 nextBedrooms = Self.bedroomProviders(config.bedroom, store: connection.store, caller: caller,
                                                      canEdit: user?.isAdmin == true)
             }
-            remotes = nextRemotes
             bedrooms = nextBedrooms
             configured = config
             generation += 1
@@ -169,7 +163,7 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
         let settings = try settings(for: publication)
         let prepared = try UKServerUIDeviceProviders(sources: publication.document.dataSources,
             context: UKContext(store: connection.store, caller: caller), responder: caller,
-            canEditBedroom: canEditBedroom, bedrooms: supplied.bedrooms, remotes: supplied.remotes,
+            canEditBedroom: canEditBedroom, bedrooms: supplied,
             collections: try presentationCollections(settings, for: publication), retaining: nil)
         var preflightRecords = try prepared.bedroomRegistry.addingCollections(to: try records(for: publication))
         #if DEBUG
@@ -177,7 +171,7 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
         #endif
         try UKServerUIRenderer.preflight(publication, collections: prepared.collections,
             records: preflightRecords,
-            remoteProviders: prepared.remotes, store: connection.store,
+            store: connection.store,
             formFlowHost: formFlowHost(records: preflightRecords, window: validationSceneID),
             accountProvider: self, settingsProviders: settings,
             shellHeader: shellHeader)
@@ -223,12 +217,6 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
             }
         }
         return result
-    }
-
-    /// The media remote's session over `caller`; the preview's read-only live mode builds the same one over its rejecting caller.
-    static func remoteSession(_ descriptor: MediaRemoteConfig, store: EntityStore,
-                              caller: any HassServiceCalling) -> ServerUIRemoteSession {
-        ServerUIRemoteSession(controller: MediaRemoteController(config: descriptor, store: store, caller: caller))
     }
 
     /// The house configuration's wake light and bed sides, keyed by id.
@@ -298,7 +286,7 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
             case .household:
                 guard let configuration else { throw Self.pending }
                 result[definition.providerId] = try UKServerUIHouseholdProviders.household(id: definition.providerId,
-                    configuration: configuration, document: publication.document, store: connection.store,
+                    configuration: configuration, document: publication.document,             store: connection.store,
                     caller: UKServerUISessionCaller(session: session, connection: connection, configuration: configuration),
                     current: { [weak session] in current() && session?.houseConfig?.current == configuration })
             case .away:
@@ -306,7 +294,7 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
                     throw Self.pending
                 }
                 result[definition.providerId] = try UKServerUIHouseholdProviders.away(id: definition.providerId,
-                    configuration: configuration, authenticatedUserID: identity, store: connection.store,
+                    configuration: configuration, authenticatedUserID: identity,             store: connection.store,
                     caller: UKServerUISessionCaller(session: session, connection: connection, configuration: configuration),
                     current: { [weak session] in current() && session?.houseConfig?.current == configuration })
             case .profile:
@@ -430,7 +418,7 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
     /// What a Data Flow reads and calls: the one connection's feed and calls, the entity store and the signed-in person.
     private func flowHost(entitySources: [String: String], appState: UKServerUIAppStateSource?, document: ServerUICompositionDocument, localState: ServerUILocalState?) -> ServerUIFlowHost {
         let connection = connection
-        var host = Self.flowHost(store: connection.store, feed: HassFlowFeed(connection: connection), entitySources: entitySources, user: { [weak self] in self?.user },
+        var host = Self.flowHost(            store: connection.store, feed: HassFlowFeed(connection: connection), entitySources: entitySources, user: { [weak self] in self?.user },
                              appState: appState, call: { domain, service, target, data, timeout in
             // The flow's timeout is its own `timeoutSeconds`: HAKit never answers a command in flight when the socket closed.
             try await connection.callServiceReturningResult(domain, service, target: target.mapValues(\.foundationValue),
@@ -545,7 +533,7 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
         }
         guard let recordStore else { throw CancellationError() }
         let registry = try UKServerUIRecordProviders(definition: definition, authenticatedUserID: identity,
-            service: caller, recipes: EverShelfRecipeService(caller: caller), todos: recordStore, store: connection.store,
+            service: caller, recipes: EverShelfRecipeService(caller: caller), todos: recordStore,             store: connection.store,
             accessToken: { [caller] in try await caller.accessToken() },
             isCurrentSession: { [weak session, connection] in session?.isCurrentConnection(connection) == true },
             retaining: recordWindows[key])
@@ -580,31 +568,18 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
         recordUserID = nil
     }
 
-    /// Authored descriptors own their keys. House-config providers only fill legacy references.
-    func supplementalProviders(for publication: ServerUICompositionPublication) -> (
-        bedrooms: [String: UKServerUIBedroomProvider], remotes: [String: ServerUIRemoteSession]
-    ) {
-        Self.supplementalProviders(for: publication, bedrooms: bedrooms, remotes: remotes)
+    func supplementalProviders(for publication: ServerUICompositionPublication) -> [String: UKServerUIBedroomProvider] {
+        Self.supplementalProviders(for: publication, bedrooms: bedrooms)
     }
 
-    /// The house-config `bedrooms` and `remotes` that the publication's authored device descriptors do not own.
     static func supplementalProviders(for publication: ServerUICompositionPublication,
-                                      bedrooms: [String: UKServerUIBedroomProvider], remotes: [String: ServerUIRemoteSession]) -> (
-        bedrooms: [String: UKServerUIBedroomProvider], remotes: [String: ServerUIRemoteSession]
-    ) {
-        var authoredBedrooms = Set<String>(), authoredRemotes = Set<String>()
+                                      bedrooms: [String: UKServerUIBedroomProvider]) -> [String: UKServerUIBedroomProvider] {
+        var authored = Set<String>()
         for source in publication.document.dataSources {
-            guard case .deviceProvider(let id, let descriptor) = source else { continue }
-            switch descriptor {
-            case .bedroom(let room):
-                authoredBedrooms.formUnion(room.beds.map(\.providerId))
-                authoredBedrooms.insert(room.wakeProviderId)
-            case .remote: authoredRemotes.insert(id)
-            case .sprinkler: break
-            }
+            guard case .deviceProvider(_, .bedroom(let room)) = source else { continue }
+            authored.formUnion(room.beds.map(\.providerId)); authored.insert(room.wakeProviderId)
         }
-        return (bedrooms.filter { !authoredBedrooms.contains($0.key) },
-                remotes.filter { !authoredRemotes.contains($0.key) })
+        return bedrooms.filter { !authored.contains($0.key) }
     }
 }
 

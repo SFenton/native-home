@@ -112,13 +112,11 @@
 | [Sign-in form parts](login/login-form-parts/login-form-parts.html) | `login-form-parts` | shipped | iphone, duo, ipad |  |
 | [Sign-in header: house-and-heart mark, name, line](login/login-header-mark/login-header-mark.html) | `login-header-mark` | shipped | iphone, duo, ipad |  |
 
-## media (3)
+## media (1)
 
 | Mockup | Id | Status | Surfaces | Relations |
 |---|---|---|---|---|
 | [Media tile (remote opener, source, quick launch)](media/media-card-tile/media-card-tile.html) | `media-card-tile` | shipped | iphone, duo, ipad |  |
-| [Remote app tile, device row and Hue Sync tab](media/media-remote-app-tile/media-remote-app-tile.html) | `media-remote-app-tile` | shipped | iphone, duo, ipad |  |
-| [Remote controls (3x3 pad, volume slider, transport keys)](media/media-remote-controls/media-remote-controls.html) | `media-remote-controls` | shipped | iphone, duo, ipad |  |
 
 ## room-devices (2)
 

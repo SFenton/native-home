@@ -9,12 +9,10 @@ public struct ComponentGallery {
     /// A gallery page.
     public enum Page: String, CaseIterable, Sendable {
         case food
-        case mediaRemote = "media-remote"
         case thermostatDial = "thermostat-dial"
         case vacation
         case security
         case rooms
-        case mediaPage = "media-page"
         case vacuums
         case roomDevices = "room-devices"
         case householdSettings = "household-settings"

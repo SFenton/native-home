@@ -113,6 +113,7 @@ struct UKTileFaceContent: Equatable {
         var levelTint: UIColor?
         var hasLevel: Bool
         var isSwiping: Bool
+        var hasArtworkFill: Bool
     }
 
     var colorKey: ColorKey {
@@ -120,7 +121,7 @@ struct UKTileFaceContent: Equatable {
                  offRGB: offFill?.light, offDarkRGB: offFill?.dark, disabledRGB: disabledFill?.light, disabledDarkRGB: disabledFill?.dark,
                  family: family, fillRGB: fillRGB, fillDarkRGB: fillDarkRGB, glyphTint: glyphTint,
                  softFillInk: softFillInk, wash: wash, tint: tint, levelTint: levelTint, hasLevel: !isError && !isDisabled && !isUnavailable && (level ?? 0) > 0,
-                 isSwiping: isSwiping)
+                 isSwiping: isSwiping, hasArtworkFill: hasArtworkFill)
     }
 }
 
@@ -369,6 +370,7 @@ final class UKGlassTileFaceView: UIView {
                                                            hasOwnTint: content.hasOwnTint))
     }
     private var restInks: (primary: HassRGB, secondary: HassRGB, glyph: HassRGB) {
+        if content.hasArtworkFill { return (.white, .white, .white) }
         if let rgb = groundRGB {
             let ink = TileFaceInk.onGround(rgb: rgb, surface: environment.surface, finish: finish)
             return (ink.primary, ink.secondary, ink.glyph)
@@ -376,6 +378,7 @@ final class UKGlassTileFaceView: UIView {
         return neutralInks
     }
     private var bandInks: (primary: HassRGB, secondary: HassRGB, glyph: HassRGB) {
+        if content.hasArtworkFill { return (.white, .white, .white) }
         switch style {
         case .lit: return (LitTile.inkToken, LitTile.secondaryInkToken, LitTile.glyphToken)
         case .filled(let family): return (family.inkToken, family.secondaryInkToken, family.inkToken)
@@ -459,13 +462,15 @@ final class UKGlassTileFaceView: UIView {
         let restGlyphColor: UIColor
         // An authored icon colour (`sh.tile-ink@1`) replaces the grey on a face that is neither filled nor an error, enabled or not: it is a
         // colour the document chose, and an unavailable tile draws it at 50% as it draws the grey one (`glyphAlpha` below).
-        if let authored = content.glyphTint, AuthoredTileInk.glyphTintApplies(to: style) { restGlyphColor = UIColor(authored.token) }
+        if content.hasArtworkFill { restGlyphColor = .white }
+        else if let authored = content.glyphTint, AuthoredTileInk.glyphTintApplies(to: style) { restGlyphColor = UIColor(authored.token) }
         else if groundRGB != nil { restGlyphColor = UIColor(rest.glyph) }
         else if usesTintedGlyph { restGlyphColor = tintGlyph }
         else { restGlyphColor = UIColor(rest.glyph) }
 
         let bandGlyphColor: UIColor
-        if style.isFilledOrLit { bandGlyphColor = UIColor(band.glyph) }
+        if content.hasArtworkFill { bandGlyphColor = .white }
+        else if style.isFilledOrLit { bandGlyphColor = UIColor(band.glyph) }
         else if let authored = content.glyphTint, AuthoredTileInk.glyphTintApplies(to: style) { bandGlyphColor = UIColor(authored.token) }
         else if usesTintedGlyph { bandGlyphColor = tintGlyph }
         else { bandGlyphColor = UIColor(band.glyph) }

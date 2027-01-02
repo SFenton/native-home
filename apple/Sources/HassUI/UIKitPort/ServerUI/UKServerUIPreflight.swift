@@ -222,6 +222,7 @@ enum UKServerUIPreflight {
                 if let icon = button.icon { try symbol(icon, at: path + "/icon") }
             case .boundControl(let control):
                 if let icon = control.icon { try symbol(icon, at: path + "/icon") }
+                if let icon = control.key?.activeIcon { try symbol(icon, at: path + "/props/key/activeIcon") }
             case .rowCollection(let collection):
                 if collections[collection.providerId] == nil {
                     throw UKServerUIRendererError(code: .unavailableSource, pointer: path + "/props/providerId")
@@ -234,20 +235,6 @@ enum UKServerUIPreflight {
                 try symbol(tile.icon, at: path + "/icon")
                 for (index, disc) in tile.parts.discs.enumerated() { try symbol(disc.icon, at: path + "/props/discs/\(index)/icon") }
             case .settingsLink(let link): try symbol(link.icon, at: path + "/icon")
-            case .remote(let remote):
-                switch remote.control {
-                case .keys(_, _, let keys), .volume(let keys, _, _):
-                    for (index, key) in keys.enumerated() {
-                        if let icon = key.icon { try symbol(icon, at: path + "/props/keys/\(index)/icon") }
-                    }
-                case .app(_, let icon, _, _, _), .device(_, let icon, _, _, _),
-                     .hueToggle(_, let icon, _, _, _), .hueInput(_, let icon, _, _, _, _):
-                    try symbol(icon, at: path + "/props/icon")
-                case .card(_, let icon, _, _, _, _, let actions, _, _, _):
-                    try symbol(icon, at: path + "/props/icon")
-                    for (index, action) in actions.enumerated() { try symbol(action.icon, at: path + "/props/actions/\(index)/icon") }
-                case .keyboard, .hueChoice, .hueBrightness: break
-                }
             }
         }
     }

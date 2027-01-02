@@ -19,17 +19,10 @@ struct DemoHouseTests {
         #expect(DemoHouse.config.schema == HouseConfig.supportedSchema)
     }
 
-    @Test func carriesEveryRoleTheAppReads() {
-        let select = DemoHouse.config.media.sourceSelect
-        #expect(HouseConfig.SourceSelectRemote.requiredEntityRoles.isSubset(of: Set(select.entityIds.keys)))
-        #expect(HouseConfig.SourceSelectRemote.requiredSourceRoles.isSubset(of: Set(select.sources.keys)))
-        #expect(HouseConfig.SourceSelectRemote.requiredRevertRoles.isSubset(of: Set(select.revertSeconds.keys)))
-    }
-
     @Test func populatesEverySection() throws {
         let data = try DemoHouse.config.encoded()
         let root = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        let sections = ["home", "security", "climate", "food", "chores", "household", "media",
+        let sections = ["home", "security", "climate", "food", "chores", "household",
                         "roomDevices", "sprinklers", "vacation", "vacuums", "bedroom", "rooms"]
         for name in sections {
             let section = try #require(root[name] as? [String: Any], "missing section \(name)")
@@ -46,7 +39,6 @@ struct DemoHouseTests {
         #expect(config.vacuums.vacuums.count >= 2)
         #expect(config.sprinklers.controllers.count >= 2)
         #expect(!config.home.cameras.isEmpty)
-        #expect(config.media.remotes.count >= 2)
     }
 
     // MARK: - Privacy (structure only)

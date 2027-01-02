@@ -156,6 +156,7 @@ public final class UKPrimaryButton: UIControl {
     public override var isEnabled: Bool {
         didSet {
             guard isEnabled != oldValue else { return }
+            if !isEnabled { UKHoldRepeat.cancel(self) }
             // Enabling or disabling fades with `quick`.
             UKMotion.animate(.quick) { [self] in alpha = currentAlpha }
             accessibilityTraits = isEnabled ? .button : [.button, .notEnabled]
@@ -165,6 +166,8 @@ public final class UKPrimaryButton: UIControl {
     public override var isHighlighted: Bool {
         didSet { alpha = currentAlpha } // The press dim is immediate.
     }
+    public override var isHidden: Bool { didSet { if isHidden { UKHoldRepeat.cancel(self) } } }
+    public override func didMoveToWindow() { super.didMoveToWindow(); if window == nil { UKHoldRepeat.cancel(self) } }
 
     private var currentAlpha: CGFloat {
         if !isEnabled { return CGFloat(HassTokens.ControlState.disabledOpacity) }
