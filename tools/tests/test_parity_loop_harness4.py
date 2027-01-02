@@ -455,14 +455,14 @@ class PerHalfIdentityTests(Base):
                 return Result(0, hashlib.sha256(side.encode()).hexdigest() + "\n")  # each half's session resolves to another user
             return world(argv, env, timeout)
         ctx = plrun.Context(self.dir / "run", "live", "test", halves, runner=runner, proxy_url="https://127.0.0.1:9", proxy_cert=Path(__file__))
-        surfaces = plrun.select(read_json(plrun.SURFACES_FILE), ["chores"])
+        surfaces = plrun.select(read_json(plrun.SURFACES_FILE), ["home"])
         status = plrun.run_all(ctx, surfaces, pin, env={"DEVCAP_HELD": "simulator", "PARITY_LIVE_GO": "1"}, pin_path=pin_path)
         self.assertEqual(sorted(asked), ["candidate", "reference"])  # one lookup per half, each with its own token variable
         self.assertEqual(status, 2)
         row = read_json(self.dir / "run" / "results.json")[0]
         self.assertEqual(row["verdict"], "refused")
         self.assertTrue(any("userIdHash differs" in f for f in row["failures"]))
-        cars = {s: read_json(self.dir / "run" / "chores" / f"{s}.sidecar.json") for s in ("reference", "candidate")}
+        cars = {s: read_json(self.dir / "run" / "home" / f"{s}.sidecar.json") for s in ("reference", "candidate")}
         self.assertNotEqual(cars["reference"]["userIdHash"], cars["candidate"]["userIdHash"])
 
     def test_the_candidate_identity_script_uses_the_preview_token_variable(self) -> None:

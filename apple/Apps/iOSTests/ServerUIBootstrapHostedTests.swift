@@ -18,6 +18,21 @@ final class ServerUIBootstrapHostedTests: XCTestCase {
         try await super.tearDown()
     }
 
+    func testRecordIdentityFencesSwitchesAndReusesTheSameRegistry() throws {
+        XCTAssertTrue(UKServerUIProductionProviders.acceptsRecordIdentity(nil, "a"))
+        XCTAssertTrue(UKServerUIProductionProviders.acceptsRecordIdentity("a", "a"))
+        XCTAssertFalse(UKServerUIProductionProviders.acceptsRecordIdentity("a", "b"))
+        let person = try XCTUnwrap(DemoHouse.config.chores.people.first)
+        let publication = try ServerUIRendererFixture.publication(ServerUIRendererFixture.json())
+        let definition = UKServerUIRecordProviders.Definition(people: DemoHouse.config.chores.people, document: publication.document)
+        let service = HassConnection(server: .example, tokens: TokenManager(store: InMemoryTokenStore()), store: EntityStore())
+        let recipes = FixtureRecipeService(delay: .zero)
+        let first = try UKServerUIRecordProviders(definition: definition, authenticatedUserID: person.haUserId, service: service, recipes: recipes, store: EntityStore(), accessToken: { "fixture" }, isCurrentSession: { true })
+        let second = try UKServerUIRecordProviders(definition: definition, authenticatedUserID: person.haUserId, service: service, recipes: recipes, store: EntityStore(), accessToken: { "fixture" }, isCurrentSession: { true }, retaining: first)
+        XCTAssertTrue(first.records.collections["records-inventory-pantry"] === second.records.collections["records-inventory-pantry"])
+        XCTAssertTrue(first.records.recipes["recipes"] === second.records.recipes["recipes"])
+    }
+
     func testAnUnpublishedHouseShowsTheRecoveryBoundaryNeverACompiledDashboardOrChangesTheOAuthAccount() throws {
         setenv("FENTON_UI_PUBLICATION", "unpublished", 1)
         defer { unsetenv("FENTON_UI_PUBLICATION") }

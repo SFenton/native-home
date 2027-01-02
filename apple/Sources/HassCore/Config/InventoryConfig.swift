@@ -1,7 +1,7 @@
 import Foundation
 
-/// Shared inventory configuration.
+/// Shared stock configuration.
 public enum InventoryConfig {
-    /// The grocery list read by EverShelf and Recipes.
+    /// The shopping list read by the stock and food services.
     public static var groceryEntityId: String { HouseConfigSource.active.read { $0.chores.groceryEntityId } ?? "" }
 }

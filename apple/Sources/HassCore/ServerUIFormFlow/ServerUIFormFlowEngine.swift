@@ -258,13 +258,14 @@ public final class ServerUIFormFlowEngine {
             if let initial = flow.initialValues[definition.key] {
                 let result: ServerUIReadResult
                 switch initial {
-                case .operand(let operand): result = operand.evaluate(reading(input: nil))
+                case .operand(let operand): result = operand.evaluate(reader)
                 case .structured(let read): result = read.value(in: reader)
                 }
                 switch result {
                 case .value(.null): continue
                 case .value(let value):
                     if assignDraft(definition.key, value: value, byUser: false) { continue }
+                    if definition.kind == .choice && definition.optionsFrom != nil { invalidChoices.insert(definition.key); continue }
                 case .loading: pendingInitial.insert(definition.key)
                 case .unavailable: break
                 }
@@ -543,8 +544,11 @@ public final class ServerUIFormFlowEngine {
             if byUser { touched.insert(key) }
             return true
         }
-        guard let coerced = coerce(value, for: definition) else { return false }
-        if definition.kind == .choice { bufferedChoices[key] = nil }
+        guard let coerced = coerce(value, for: definition) else {
+            if definition.kind == .choice && definition.optionsFrom != nil && choiceStates[key] != nil && choiceStates[key] != "loading" { invalidChoices.insert(key) }
+            return false
+        }
+        if definition.kind == .choice { bufferedChoices[key] = nil; invalidChoices.remove(key) }
         draft[key] = coerced
         if byUser { touched.insert(key) }
         if !byUser { assigned.insert(key) }
@@ -688,11 +692,14 @@ public final class ServerUIFormFlowEngine {
         for key in pendingInitial {
             guard !touched.contains(key), !assigned.contains(key), let initial = flow.initialValues[key] else { continue }
             let result: ServerUIReadResult
-            switch initial { case .operand(let operand): result = operand.evaluate(reading(input: nil)); case .structured(let read): result = read.value(in: reader) }
+            switch initial { case .operand(let operand): result = operand.evaluate(reader); case .structured(let read): result = read.value(in: reader) }
             if case .loading = result { continue }
             pendingInitial.remove(key)
             if case .value(.null) = result { continue }
-            if case .value(let value) = result, assignDraft(key, value: value, byUser: false) { continue }
+            if case .value(let value) = result {
+                if assignDraft(key, value: value, byUser: false) { continue }
+                if draftDefinitions[key]?.kind == .choice && draftDefinitions[key]?.optionsFrom != nil { invalidChoices.insert(key); continue }
+            }
             if let definition = draftDefinitions[key], let initial = definition.initial, let value = initial.evaluate(reading(input: nil)).json { _ = assignDraft(key, value: value, byUser: false) }
         }
         for definition in flow.draft where definition.optionsFrom != nil {

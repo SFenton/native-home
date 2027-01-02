@@ -14,8 +14,9 @@ final class UKServerUIAvatar: UIView, UKGridMeasuring {
     init() {
         super.init(frame: .zero); stack.axis = .vertical; stack.alignment = .center; stack.spacing = HassTokens.Spacing.s
         stack.addArrangedSubview(disc); stack.addArrangedSubview(title); stack.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(stack); stack.ukPin(to: self); disc.addSubview(badge); badge.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([badge.topAnchor.constraint(equalTo: disc.topAnchor), badge.trailingAnchor.constraint(equalTo: disc.trailingAnchor)])
+        addSubview(stack); stack.ukPin(to: self); addSubview(badge); badge.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([badge.topAnchor.constraint(equalTo: disc.topAnchor, constant: -5), badge.trailingAnchor.constraint(equalTo: disc.trailingAnchor, constant: 7)])
+        clipsToBounds = false
         isUserInteractionEnabled = false
         widthAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
         heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
@@ -33,6 +34,8 @@ final class UKServerUIAvatar: UIView, UKGridMeasuring {
         isAccessibilityElement = !value.node.title.isEmpty
         _ = id
     }
+    var badgeView: UKSegmentBadge { badge }
+    var avatarContainer: UIView { disc }
     func setBadge(_ text: String?, _ spoken: String?) { badge.update(text); accessibilityValue = spoken ?? text }
     func gridHeight(forWidth width: CGFloat) -> CGFloat { systemLayoutSizeFitting(CGSize(width: width, height: UIView.layoutFittingCompressedSize.height), withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel).height }
 }

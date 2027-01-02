@@ -13,6 +13,12 @@ final class UKHostedAvatarTests: XCTestCase {
         XCTAssertEqual(view.accessibilityIdentifier, "avatar")
         XCTAssertEqual(view.accessibilityLabel, "Viewer")
         XCTAssertFalse(view.isUserInteractionEnabled)
+        view.setBadge("3", "3 items")
+        let badge = view.badgeView
+        XCTAssertTrue(badge.superview === view)
+        var ancestor: UIView? = badge.superview
+        while let current = ancestor, current !== view { XCTAssertFalse(current.clipsToBounds); ancestor = current.superview }
+        XCTAssertFalse(view.clipsToBounds)
     }
 }
 #endif

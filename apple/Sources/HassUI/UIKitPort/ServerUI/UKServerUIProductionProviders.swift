@@ -28,6 +28,7 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
     private let emptyRecords = UKServerUIRecords()
     private var recordWindows: [UUID: UKServerUIRecordProviders] = [:]
     private var recordUserID: String?
+    static func acceptsRecordIdentity(_ current: String?, _ next: String) -> Bool { current == nil || current == next }
     private let preferencesDefaults: UserDefaults
     private var settingsWindows: [UUID: [String: any UKServerUISettingsProvider]] = [:]
     private var settingsConfigurations: [UUID: HouseConfig] = [:]
@@ -96,7 +97,7 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
         do {
             let user = try await connection.currentUser()
             guard let session, session.isCurrentConnection(connection) else { return }
-            guard recordUserID == nil || recordUserID == user.id else { session.sessionExpired(); return }
+            guard Self.acceptsRecordIdentity(recordUserID, user.id) else { session.sessionExpired(); return }
             session.rememberVerifiedDisplayName(user.name, connection: connection)
             if self.user?.isAdmin != user.isAdmin { generation += 1 }
             self.user = user
@@ -508,17 +509,18 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
         }
         guard let identity = user?.id ?? session.cachedPublicationUserID(for: connection),
               let people = session.houseConfig?.current?.chores.people else { throw Self.pending }
+        if !Self.acceptsRecordIdentity(recordUserID, identity) { throw CancellationError() }
         let definition = UKServerUIRecordProviders.Definition(people: people, document: publication.document)
         if let existing = recordWindows[key], recordUserID == identity, existing.definition == definition {
             return existing.records
         }
-        if let recordUserID, recordUserID != identity { throw CancellationError() }
         let registry = try UKServerUIRecordProviders(definition: definition, authenticatedUserID: identity,
             service: caller, recipes: EverShelfRecipeService(caller: caller), store: connection.store,
             accessToken: { [caller] in try await caller.accessToken() },
             isCurrentSession: { [weak session, connection] in session?.isCurrentConnection(connection) == true },
             retaining: recordWindows[key])
         recordWindows[key] = registry
+        recordUserID = identity
         return registry.records
     }
 

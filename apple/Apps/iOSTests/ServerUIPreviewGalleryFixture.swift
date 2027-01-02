@@ -37,7 +37,7 @@ enum ServerUIPreviewGalleryFixture {
         json = try ServerUIRendererFixture.changing(json, path: "/document/pages/0/components",
             to: .array(try XCTUnwrap(json["document"]?["pages"]?.array?.first?["components"]?.array) + [collection]))
         let capabilities = ServerUICompositionPublication.firstSliceCapabilities.filter { $0 != "sh.assets.publisher@1" }
-            + ["sh.collection@1", "sh.settings-controls@1"] + (header ? ["sh.shell-header@1"] : [])
+            + ["sh.collection@1", "sh.settings-controls@1"] + (header ? ["sh.shell-header@2", "sh.shell-profile@1"] : [])
         json = try ServerUIRendererFixture.changing(json, path: "/capabilities", to: .array(capabilities.sorted().map(JSONValue.string)))
         if header {
             let modalID = try XCTUnwrap(json["document"]?["modals"]?.array?.first?["id"])

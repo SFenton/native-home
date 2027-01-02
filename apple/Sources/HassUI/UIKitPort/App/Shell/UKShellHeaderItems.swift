@@ -216,9 +216,9 @@ final class UKShellHeaderItems {
             if state.inVerticalBar {
                 refreshRailImage(name: state.profileName)
                 if #available(iOS 26.0, *) { railProfileItem.badge = Self.badge(state.badgeText, category: state.contentSize) }
-                return (state.reconnectingPresent ? [arcItem] : []) + trailing.reversed() + profile + leading.reversed()
+                return trailing.reversed() + profile + leading.reversed() + (state.reconnectingPresent ? [arcItem] : [])
             }
-            return (state.reconnectingPresent ? [arcItem] : []) + trailing.reversed() + profile + leading.reversed()
+            return trailing.reversed() + profile + leading.reversed() + (state.reconnectingPresent ? [arcItem] : [])
         }
         let animated = last != nil
         last = state

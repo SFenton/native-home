@@ -41,8 +41,8 @@ final class ServerUISheetOriginHostedTests: XCTestCase {
         let present = JSONValue.object(["type": .string("present"), "modalId": .string(Self.modal), "arguments": .object([:]), "ifPresented": .string("reject")])
         root = try ServerUIRendererFixture.changing(root, path: "/document/navigation/chrome/groups/1/items", to: .array([.object([
             "id": .string("native-header"), "type": .string("shell-header"), "visibility": .string("always"),
-            "leading": .array([]), "trailing": .array([]), "profile": .object(["label": .string("Profile"), "menuLabel": .string("Your Summary"), "action": present])])]))
-        var capabilities = try XCTUnwrap(root["capabilities"]?.array).compactMap(\.string) + ["sh.shell-header@1"]
+            "leading": .array([.object(["id": .string("quickLinks.open"), "label": .string("Quick Links"), "menuLabel": .string("Quick Links"), "icon": .object(["type": .string("sf-symbol"), "name": .string("square.grid.2x2"), "rendering": .string("canonical"), "unavailable": .string("fallback")]), "action": present])]), "trailing": .array([]), "profile": .object(["label": .string("Profile"), "menuLabel": .string("Your Summary"), "action": present])])]))
+        var capabilities = try XCTUnwrap(root["capabilities"]?.array).compactMap(\.string) + ["sh.shell-header@2", "sh.shell-profile@1"]
         if adaptive {
             for index in try XCTUnwrap(root["document"]?["pages"]?.array).indices {
                 root = try ServerUIRendererFixture.changing(root, path: "/document/pages/\(index)/navigation", to: .object([
@@ -77,7 +77,7 @@ final class ServerUISheetOriginHostedTests: XCTestCase {
         do { return try ServerUIGlobalChrome.$understood.withValue(true) { try ServerUIRendererFixture.publication(json) } }
         catch let error as ServerUICompositionError where error.code == .capabilityManifestMismatch {
             // Replacing the corpus' Alerts button with the header drops the only badge, and with it the badges and operands capabilities.
-            let kept = try XCTUnwrap(json["capabilities"]?.array).filter { $0.string != "sh.badges@1" && $0.string != "sh.operands@1" }
+            let kept = try XCTUnwrap(json["capabilities"]?.array).filter { $0.string != "sh.badges@1" && $0.string != "sh.badge-nodes@1" && $0.string != "sh.operands@1" }
             let trimmed = try ServerUIRendererFixture.changing(json, path: "/capabilities", to: .array(kept))
             return try ServerUIGlobalChrome.$understood.withValue(true) { try ServerUIRendererFixture.publication(trimmed) }
         }
@@ -219,7 +219,7 @@ final class ServerUISheetOriginHostedTests: XCTestCase {
         store.replaceAll([EntityState(entityId: "switch.demo_lamp", state: "on")])
 
         let replacedRead = try JSONDecoder().decode(JSONValue.self, from: Data("""
-            {"type":"read","from":{"type":"source","sourceId":"source-power","path":["stateText"]},
+            {"type":"read","from":{"type":"source","sourceId":"source-power","path":["state"]},
              "as":"string","missing":"unavailable","fallback":"Unavailable"}
             """.utf8))
         try host.perform(push("level-one"), from: sheet)
@@ -246,7 +246,7 @@ final class ServerUISheetOriginHostedTests: XCTestCase {
                      authoredSheetSubtitle: definition.presentation.subtitle)
         XCTAssertNil(sheet.navigationItem.subtitle, "A new binding cannot inherit the previous binding's loading text")
         store.replaceAll([EntityState(entityId: "switch.demo_lamp", state: "on")])
-        XCTAssertTrue(spin({ sheet.navigationItem.subtitle == "On" }))
+        XCTAssertTrue(spin({ sheet.navigationItem.subtitle == "on" }))
         sheet.update(definition.surface, inheritedGroups: [], close: definition.presentation.close, authoredSheetSubtitle: nil)
         XCTAssertNil(sheet.navigationItem.subtitle)
 
@@ -255,7 +255,7 @@ final class ServerUISheetOriginHostedTests: XCTestCase {
         try host.apply(publication: replacement, backdrop: ServerUIRendererFixture.backdrop())
         let reopened = try openSheet(host, from: opener)
         XCTAssertFalse(reopened === sheet)
-        XCTAssertTrue(spin({ reopened.navigationItem.subtitle == "On" }))
+        XCTAssertTrue(spin({ reopened.navigationItem.subtitle == "on" }))
     }
 
     func testNavigationSubtitlePrecedenceIncludesExplicitClears() throws {

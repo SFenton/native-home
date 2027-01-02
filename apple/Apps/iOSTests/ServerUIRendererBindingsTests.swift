@@ -13,34 +13,19 @@ private final class SyntheticAccountProvider: UKServerUIAccountProvider {
 
 @MainActor
 final class ServerUIRendererBindingsTests: XCTestCase {
-    func testConfiguredTodoCountsFollowEntityBoxesAndShowUnavailable() throws {
+    func testGenericEntityReadsFollowBoxesAndShowUnavailable() throws {
         var fixture = try ServerUIRendererFixture.json()
         var sources = try XCTUnwrap(fixture["document"]?["dataSources"]?.array)
-        sources.append(.object([
-            "id": .string("chores-counts"), "kind": .string("model"), "model": .string("todo-counts@1"),
-            "inputs": .object(["lists": .array([
-                .object(["entityId": .object(["type": .string("literal"), "value": .string("todo.demo_late")]), "overdue": .bool(true)]),
-                .object(["entityId": .object(["type": .string("literal"), "value": .string("todo.demo_other")]), "overdue": .bool(false)]),
-            ])]),
-            "labels": .object(["openSuffix": .string("open"), "overdueSuffix": .string("late"), "separator": .string(" / "),
-                               "zeroText": .string("Clear"), "loadingText": .string("Loading"), "unavailableText": .string("Unavailable")]),
-        ]))
+        sources.append(.object(["id": .string("generic-count"), "kind": .string("ha-entity"), "entityId": .object(["type": .string("literal"), "value": .string("sensor.demo_count")])]))
         fixture = try ServerUIRendererFixture.changing(fixture, path: "/document/dataSources", to: .array(sources))
-        fixture = try ServerUIRendererFixture.changing(fixture, path: "/capabilities",
-            to: .array((ServerUICompositionPublication.firstSliceCapabilities + ["sh.todo-counts@1"]).sorted().map(JSONValue.string)))
-        fixture = try ServerUIRendererFixture.changing(fixture, path: "/document/pages/2/components/0/props/value",
-            to: .object(["type": .string("read"), "from": .object(["type": .string("source"), "sourceId": .string("chores-counts"),
-                        "path": .array([.string("stateText")])]), "as": .string("string"), "missing": .string("unavailable")]))
+        fixture = try ServerUIRendererFixture.changing(fixture, path: "/document/pages/2/components/0/props/value", to: .object(["type": .string("read"), "from": .object(["type": .string("source"), "sourceId": .string("generic-count"), "path": .array([.string("state")])]), "as": .string("string"), "missing": .string("unavailable")]))
         let publication = try ServerUIRendererFixture.publication(fixture)
-        let store = EntityStore()
-        store.replaceAll([EntityState(entityId: "todo.demo_late", state: "2"), EntityState(entityId: "todo.demo_other", state: "1")])
+        let store = EntityStore(); store.replaceAll([EntityState(entityId: "sensor.demo_count", state: "3")])
         let bindings = UKServerUIBindings(sources: publication.document.dataSources, context: UKContext(store: store))
         guard case .text(let text) = publication.document.pages[2].surface.components[0] else { return XCTFail("Fixture read") }
-        XCTAssertEqual(bindings.string(text.value).value, "3 open / 2 late")
-        store.apply([EntityState(entityId: "todo.demo_late", state: "unavailable")])
-        XCTAssertEqual(bindings.string(text.value).value, "Unavailable")
-        store.apply([EntityState(entityId: "todo.demo_late", state: "0"), EntityState(entityId: "todo.demo_other", state: "0")])
-        XCTAssertEqual(bindings.string(text.value).value, "Clear")
+        XCTAssertEqual(bindings.string(text.value).value, "3")
+        store.apply([EntityState(entityId: "sensor.demo_count", state: "unavailable")])
+        guard case .unavailable = bindings.string(text.value) else { return XCTFail("Unavailable entity must stay unavailable") }
     }
 
     func testConfiguredSprinklerReadsUpdateWithoutCallsAndLeaveMissingBatteryUnavailable() throws {

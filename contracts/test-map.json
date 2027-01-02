@@ -1090,13 +1090,6 @@
    "journeys": []
   },
   {
-   "prefix": "apple/Sources/HassUI/Features/Settings/Profile/",
-   "swift": [],
-   "journeys": [
-    "LightAppearanceAccountSheetJourneyTests"
-   ]
-  },
-  {
    "prefix": "apple/Sources/HassUI/Features/Setup",
    "swift": [
     "SetupFlow"

@@ -367,7 +367,7 @@ public extension HouseConfig {
     }
 }
 
-/// Chores, Groceries and To-Do pages: the web's `TODO_PAGES`, `CHORE_QUICK_LINKS` and household residents
+/// Task and shopping pages: the web's `TODO_PAGES`, `CHORE_QUICK_LINKS` and household residents
 /// (`ha-sfenton-react-dash:src/constants/portedDashboard.ts`, `householdResidents.ts`, `choreQuickLinkCounts.ts`).
 public enum ChoresConfig {
     // MARK: - Residents
@@ -416,7 +416,7 @@ public enum ChoresConfig {
     public enum AddAction: Hashable, Sendable, Codable {
         /// A task from the household task service, preassigned to this assignee value ("" is Anyone).
         case assignedTask(defaultAssignee: String)
-        /// A grocery item on this list.
+        /// A shopping item on this list.
         case groceryItem(entityId: String)
         /// An admin to-do (synced to GitHub; may carry images).
         case adminTodo(entityId: String)
@@ -482,7 +482,7 @@ public enum ChoresConfig {
             return false
         }
 
-        /// The empty-state description for `viewer`: personal when it is their own page, vacation copy when hidden.
+        /// The empty-state description for `viewer`: personal when it is their own page, away copy when hidden.
         public func emptyDescription(viewer: Resident?, vacationModeOn: Bool) -> String {
             if hiddenByVacation && vacationModeOn { return ChoresConfig.vacationEmptyDescription }
             if let resident, resident == viewer { return ownEmptyDescription ?? "You have no chores due. Nice job!" }
@@ -492,13 +492,13 @@ public enum ChoresConfig {
 
     // MARK: - Entities
 
-    /// The vacation-mode helper: follows ``Vacation/modeEntityId``.
+    /// The away-mode helper: follows ``Vacation/modeEntityId``.
     public static var vacationModeEntityId: String { HouseConfig.vacationModeEntityId }
-    /// Web `pageVacation.empty.description`: the server's document.
+    /// The server's empty description.
     public static var vacationEmptyDescription: String { HouseConfigSource.active.read { $0.chores.vacationEmptyDescription } ?? "" }
     /// The admin To-Do list (web `ADMIN_TODO_ENTITY_ID`).
     public static var adminTodoEntityId: String { HouseConfigSource.active.read { $0.chores.adminTodoEntityId } ?? "" }
-    /// Grocery list.
+    /// Shopping list.
     public static var groceryEntityId: String { InventoryConfig.groceryEntityId }
     /// Endpoint for admin to-dos with images (multipart POST, `CreateTodoItemSheet.tsx`).
     public static var adminTodoUploadPath: String { HouseConfigSource.active.read { $0.chores.adminTodoUploadPath } ?? "" }
@@ -516,7 +516,7 @@ public enum ChoresConfig {
 
     /// The Chores tab's own lists: the signed-in resident's chores grouped by time of day (route `chores`).
     public static var chores: Page { page("chores", orPlaceholder: "Chores") }
-    /// Groceries (route `groceries`).
+    /// Shopping (route `groceries`).
     public static var groceries: Page { page("groceries", orPlaceholder: "Groceries") }
     /// Chores nobody is assigned to (route `unassigned-chores`).
     public static var unassignedChores: Page { page("unassigned-chores", orPlaceholder: "Unassigned Chores") }

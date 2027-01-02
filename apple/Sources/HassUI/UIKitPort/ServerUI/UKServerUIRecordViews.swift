@@ -7,7 +7,7 @@ import UIKit
 
 /// Native rows/cards are retained by provider key, including while a refresh fails.
 ///
-/// A page whose body is one Todo, Inventory or Recipes collection hosts it as the page's scroller instead (``scrolling``): a
+/// A page whose body is one Todo, stock or food collection hosts it as the page's scroller instead (``scrolling``): a
 /// ``UKRecordCollectionController`` draws only the visible records from reused cells and reconfigures only the records that changed.
 /// Every other collection, and a page that mixes a collection with other content, keeps the retained rows in the page's column.
 @MainActor

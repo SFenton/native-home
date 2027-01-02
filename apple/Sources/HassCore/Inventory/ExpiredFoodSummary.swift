@@ -1,6 +1,6 @@
 import Foundation
 
-/// Expired food shown by the inventory collection.
+/// Expired food shown by the stock collection.
 public enum ExpiredFoodSummary {
     public static let foodTitle = "No Expired Food"
     public static let foodDescription = "Everything in the kitchen is still within date."
@@ -14,7 +14,7 @@ public enum ExpiredFoodSummary {
     public struct ExpiredItem: Hashable, Sendable, Identifiable {
         public var id: String
         public var name: String
-        /// The EverShelf location key (`frigo`), mapped through ``locationTitle``.
+        /// The stock location key (`frigo`), mapped through ``locationTitle``.
         public var location: String
         /// The item's expiry date, local calendar day.
         public var expiryDate: Date
@@ -33,7 +33,7 @@ public enum ExpiredFoodSummary {
         }
     }
 
-    /// Items expired on the local calendar, most overdue first (web `countLocallyExpired`: EverShelf computes
+    /// Items expired on the local calendar, most overdue first (web `countLocallyExpired`: the service computes
     /// `days_remaining` in UTC, so from about 5 pm Pacific an item dated today already reads -1; the app classifies by
     /// the local day instead, in one place).
     public static func expiredItems(_ state: EntityState?, now: Date = .now, calendar: Calendar = .current) -> [ExpiredItem] {

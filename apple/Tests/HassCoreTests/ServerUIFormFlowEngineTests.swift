@@ -86,7 +86,8 @@ struct ServerUIFormFlowEngineTests {
     private final class ChoiceReading: ServerUIReading {
         var state = "loading"
         var records: [JSONValue] = []
-        func read(sourceId: String, path: [String]) -> ServerUIReadResult { .unavailable }
+        var initial: ServerUIReadResult = .loading
+        func read(sourceId: String, path: [String]) -> ServerUIReadResult { sourceId == "initial" ? initial : .unavailable }
         func viewerPersonState() -> ServerUIReadResult { .unavailable }
         var viewer: ServerUIViewer? { nil }
         func readRecords(providerId: String) -> (state: String, records: [JSONValue]) { (state, records) }
@@ -105,6 +106,23 @@ struct ServerUIFormFlowEngineTests {
         #expect(!engine.choiceInvalid("choice"))
         engine.clear("choice")
         #expect(engine.draft["choice"] == nil)
+    }
+
+    @Test func sourceBackedInitialBuffersUntilChoicesResolveAndMarksUnlisted() {
+        let reader = ChoiceReading(); let host = ServerUIFormFlowManualHost()
+        let dynamic = ServerUIFormFlow.OptionsFrom(from: .records("choices"), valuePath: ["id"])
+        let key = ServerUIFormFlow.DraftKey(key: "choice", kind: .choice, optionsFrom: dynamic)
+        var definition = flow(operations: [operation("op0")], draft: [key])
+        definition.initialValues["choice"] = .operand(.read(sourceId: "initial", path: ["value"], as: .string))
+        let engine = ServerUIFormFlowEngine(flow: definition, reader: reader, host: host)
+        reader.initial = .value(.string("a")); engine.reconcile()
+        #expect(engine.draft["choice"] == nil)
+        reader.state = "ready"; reader.records = [.object(["id": .string("a")])]; engine.reconcile()
+        #expect(engine.draft["choice"] == .string("a"))
+        let missing = ChoiceReading(); missing.initial = .value(.string("missing")); missing.state = "ready"; missing.records = [.object(["id": .string("a")])]
+        let invalid = ServerUIFormFlowEngine(flow: definition, reader: missing, host: host)
+        #expect(invalid.choiceInvalid("choice"))
+        #expect(invalid.draft["choice"] == nil)
     }
 
     @Test func uploadPathExtractsResponseAndRejectsMissing() throws {

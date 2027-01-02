@@ -3,7 +3,7 @@ import HassCore
 
 // MARK: - Authenticated record registrations
 
-/// One window's generic inventory and food providers. Identity comes from the session; presentation is authored.
+/// One window's generic stock and food providers. Identity comes from the session; presentation is authored.
 @MainActor
 final class UKServerUIRecordProviders {
     let definition: Definition

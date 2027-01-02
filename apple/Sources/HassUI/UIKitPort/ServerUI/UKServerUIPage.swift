@@ -61,7 +61,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
     private var keyboardBodyLimit: NSLayoutConstraint?
     private(set) var formAppearanceIsSettled = false
     /// The scroll view that drives the large title, the header fade and the pinned bar's inset: the ``body``, or the record
-    /// collection's scroller when the body is a single Todo, Inventory or Recipes collection.
+    /// collection's scroller when the body is a single Todo, stock or food collection.
     private(set) var pageScroll: UIScrollView?
     /// The id of the collection hosted as the page's scroller, or nil while the column is.
     private var scrollerCollectionID: String?
