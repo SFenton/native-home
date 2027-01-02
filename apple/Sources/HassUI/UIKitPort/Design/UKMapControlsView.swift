@@ -309,7 +309,7 @@ extension UKMapControlsView {
                 // HIG, Menus: a menu of the commands that did not fit, in order, each with its symbol and its label as the title.
                 menu = UIMenu(children: hidden.map { item in
                     UIAction(title: item.label, subtitle: item.isEnabled ? nil : item.value, image: UIImage(systemName: item.symbol),
-                             attributes: item.isEnabled ? [] : .disabled) { [onPress] _ in
+                             attributes: item.isEnabled ? [] : .disabled, state: item.selected ? .on : .off) { [onPress] _ in
                         UKTapFeedback.tap()
                         onPress(item.id)
                     }
