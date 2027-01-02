@@ -307,6 +307,7 @@ extension UIView {
     var ukHasHorizontalScrollerAbove: Bool {
         var view = superview
         while let current = view {
+            if current is UKCarouselView { return true }
             if let scroll = current as? UIScrollView, scroll.isScrollEnabled,
                scroll.contentSize.width > scroll.bounds.width + 1 || (scroll.isPagingEnabled && scroll.alwaysBounceHorizontal) {
                 return true

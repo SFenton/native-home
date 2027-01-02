@@ -70,7 +70,7 @@ import Testing
             "sh.section@1", "sh.rows@1", "sh.local-tabs@1", "sh.local-state@1",
             "sh.local-controls@1", "sh.primary-button@1", "sh.row-collection@1"
         ] + (pinned ? ["sh.pinned-tabs@1"] : []) + (header ? ["sh.shell-header@1"] : [])
-          + (atoms ? ["sh.info-box@1", "sh.status-pill@1", "sh.paged-row@1"] : [])
+          + (atoms ? ["sh.info-box@1", "sh.status-pill@1", "sh.carousel@1"] : [])
           + (coordinated ? ["sh.presentation-providers@1", "sh.section-grid@1", "sh.pinned-form-actions@1",
                              "sh.pinned-actions@1", "sh.collection@1", "sh.full-screen-modal@1",
                              "sh.settings-link@1", "sh.module-settings-rows@1"] : [])).sorted().map(JSONValue.string))
@@ -105,8 +105,8 @@ import Testing
     @Test func pagingTraversesEveryStatusAndNoticeWithoutLosingTheirTypes() throws {
         let plan = try publication(atoms: true)
         let components = plan.document.pages[2].surface.components
-        guard case .pagedRow(let row) = components.last else { Issue.record("Expected pager"); return }
-        #expect(row.perPage == 2 && row.children.count == 2)
+        guard case .carousel(let row) = components.last else { Issue.record("Expected pager"); return }
+        #expect(row.presentation.sizing == .count(compact: 2, regular: 2, minimum: 1, scaleByTextSize: [1, 1, 1, 0.5]) && row.children.count == 2)
         #expect(components.last?.childComponents.count == 2)
         guard case .statusPill(let pill) = row.children[0] else { Issue.record("Expected status"); return }
         #expect(pill.tone == .ok)

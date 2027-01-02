@@ -123,7 +123,7 @@ public enum ServerUIAcceptance {
             case .statusRail(let rail): found = self.components(rail.children, at: path + "/children")
             case .statusChip(let chip): found = refusal(of: chip, at: path + "/props")
             case .roomOverviewTile(let tile): found = refusal(of: tile.chip, at: path + "/props")
-            case .grid, .section, .pagedRow, .overlay: found = self.components(component.childComponents, at: path + "/children")
+            case .grid, .section, .carousel, .overlay: found = self.components(component.childComponents, at: path + "/children")
             case .roomSection(let section): found = self.components(section.children, at: path + "/children")
             case .localTabs(let tabs):
                 found = tabs.tabs.enumerated().lazy.compactMap { self.components($0.element.children, at: path + "/tabs/\($0.offset)/children") }.first

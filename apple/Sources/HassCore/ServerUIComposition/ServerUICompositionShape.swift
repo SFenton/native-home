@@ -750,9 +750,9 @@ enum ServerUICompositionShape {
                     "tone": toneSlot, "unavailableText": label
                 ])
             ]),
-            "paged-row": node("paged-row", [
-                "props": object(["perPage": .number(1, 8, integer: true), "pageLabel": label, "showsIndicator": .bool]),
-                "children": array(.component, 100)
+            "carousel": node("carousel", [
+                "props": object(carouselPresentation.merging(["spacing": space]) { _, new in new }),
+                "children": array(.component, 100, minimum: 1)
             ]),
             "navigation-tile": node("navigation-tile", [
                 "icon": symbol, "props": object([

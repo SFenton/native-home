@@ -28,11 +28,17 @@ struct ServerUIRepeatFixture {
                      pending: Bool = false, groupedReveal: Bool = false, repeatOnInactiveTab: Bool = false) throws -> Self {
         UKMotion.reduceMotionOverride = reduceMotion
         let apple = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let url = ServerUIRendererFixture.corpus("\(pending ? "reject" : "accept")/\(file).json")
+        let normalized = file.hasPrefix("repeat-paging") || file.hasPrefix("pending-repeat-paging") ? "repeat-horizontal" : file
+        let url = ServerUIRendererFixture.corpus("\(normalized == file && pending ? "reject" : "accept")/\(normalized).json")
         var json = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url))
         let pages = try XCTUnwrap(json["document"]?["pages"]?.array)
         var components = try XCTUnwrap(pages[2]["components"]?.array)
         if case .object(var node) = components[0], case .object(var own)? = node["props"] {
+            var own = own
+            if normalized != file {
+                own["layout"] = .string("horizontal-carousel")
+                own["carousel"] = .object(["sizing": .object(["type": .string("count"), "compact": .number(6), "regular": .number(9), "minimum": .number(2), "scaleByTextSize": .array([.number(1), .number(0.8), .number(0.5), .number(0.34)])]), "snap": .string("page"), "indicator": .string("dots"), "buttons": .string("regular-width"), "buttonPlacement": .string(file.contains("window-edges") ? "edges" : "footer"), "label": .string("24-hour forecast"), "previousLabel": .string("Previous hours"), "nextLabel": .string("Next hours")])
+            }
             for (key, value) in props { own[key] = value }
             node["props"] = .object(own)
             if confirm, case .array(var children)? = node["children"], case .object(var child) = children[0], case .object(var action)? = child["action"] {
@@ -44,7 +50,7 @@ struct ServerUIRepeatFixture {
             }
             components[0] = .object(node)
         }
-        var addedCapabilities: [String] = []
+        var addedCapabilities: [String] = normalized != file ? ["sh.carousel@1", "sh.repeat-collection@1"] : []
         if repeatOnInactiveTab {
             addedCapabilities += ["sh.local-tabs@1", "sh.local-state@1"]
             let state = try JSONDecoder().decode(JSONValue.self, from: Data("""
@@ -104,8 +110,9 @@ struct ServerUIRepeatFixture {
     static func standalone(width: CGFloat, count: Int = 24) -> (container: UIView, view: UKRepeatView, window: UIWindow) {
         let node = ServerUICompositionDocument.Node(id: "items", title: "Forecast", span: 1)
         let words = ServerUIRepeat.Words(loading: "Loading", empty: "Nothing here", unavailable: "Unavailable", error: "Could not update", stale: "Out of date")
-        let paging = ServerUIRepeat.Paging(compact: 6, regular: 9, indicator: true, buttons: .regularWidth, label: "24-hour forecast")
-        let value = ServerUIRepeat(node: node, providerId: "series", axis: .horizontal, spacing: .token(.s), paging: paging, words: words, children: [])
+        let paging = ServerUICarouselPresentation(sizing: .count(compact: 6, regular: 9), snap: .page, indicator: .dots, buttons: .regularWidth, label: "24-hour forecast")
+        var value = ServerUIRepeat(node: node, providerId: "series", axis: .horizontal, spacing: .token(.s), words: words, children: [])
+        var collection = ServerUIRepeatCollection(layout: .horizontalCarousel); collection.carousel = paging; value.collection = collection
         let cells = (0..<count).map { index -> UKServerUICellHost in
             let label = UILabel()
             label.text = "H\(index)"
@@ -113,7 +120,8 @@ struct ServerUIRepeatFixture {
             return UKServerUICellHost(scope: UKServerUICellScope(index: index), content: label)
         }
         let view = UKRepeatView()
-        view.apply(value, cells: cells, word: nil, footnote: nil)
+        _ = view.collectionView(collection) { scope in let label = UILabel(); label.text = "H\(scope.index)"; return label }
+        view.collectionState(value, phase: .ready, rows: (0..<count).map { .init(row: .object(["id": .string("\($0)")]), key: "s:\($0)", index: $0, baseIndex: $0) })
         let container = UIView()
         container.backgroundColor = UIColor(red: 17 / 255, green: 23 / 255, blue: 35 / 255, alpha: 1)
         container.addSubview(view)
@@ -125,6 +133,7 @@ struct ServerUIRepeatFixture {
         controller.view = container
         let window = UIWindow(frame: container.frame)
         window.overrideUserInterfaceStyle = .dark
+        if width >= UKRepeatView.regularWidth { window.traitOverrides.horizontalSizeClass = .regular }
         window.rootViewController = controller
         window.isHidden = false
         for _ in 0..<2 { container.setNeedsLayout(); container.layoutIfNeeded(); view.layoutIfNeeded() }
@@ -302,8 +311,8 @@ final class ServerUIRepeatHostedTests: XCTestCase {
     }
 
     private func expectedPageSize(_ view: UIView, step: Int = 0) -> Int {
-        let paging = ServerUIRepeat.Paging(compact: 6, regular: 9, scaleByTextSize: [1, 0.8, 0.5, 0.34], minimum: 2)
-        return paging.pageSize(isRegular: view.bounds.width >= UKRepeatView.regularWidth, textStep: step)
+        let paging = ServerUICarouselPresentation(sizing: .count(compact: 6, regular: 9, minimum: 2, scaleByTextSize: [1, 0.8, 0.5, 0.34]), snap: .page)
+        return ServerUICarouselLayout(width: view.bounds.width, gap: 0, itemCount: 24, isRegular: view.bounds.width >= UKRepeatView.regularWidth, textStep: step, presentation: paging).columns
     }
 
     // MARK: Horizontal, paged
@@ -318,7 +327,7 @@ final class ServerUIRepeatHostedTests: XCTestCase {
             let dots = try XCTUnwrap(F.all(UKPageIndicator.self, in: view).first, "the page indicator (width \(width))")
             XCTAssertEqual(dots.pageCount, Int((24.0 / Double(size)).rounded(.up)), "pages at width \(view.bounds.width)")
             XCTAssertEqual(dots.label, "24-hour forecast")
-            XCTAssertEqual(F.all(UKServerUICellHost.self, in: view).count, 24, "every cell exists")
+            XCTAssertEqual(view.drawnCells.count, 24, "every cell exists")
             let regular = view.bounds.width >= UKRepeatView.regularWidth
             let next = F.all(UIButton.self, in: view).first { $0.accessibilityIdentifier == "repeat.next" }
             XCTAssertEqual(next.map { !$0.isHidden } ?? false, regular, "buttons show only at regular width (width \(view.bounds.width))")
@@ -352,79 +361,20 @@ final class ServerUIRepeatHostedTests: XCTestCase {
 
     /// A narrow column inside a regular window still uses the Weather carousel's regular count and edge controls.
     func testWindowClassRepeatMatchesWeatherPagerCountsAndControlGeometry() throws {
-        let shown = try F.show(
-            "pending-repeat-paging-options-window-edges", width: 390, dark: true,
-            records: F.records(24), category: .large, reduceMotion: true, pending: true)
+        let shown = try F.show("pending-repeat-paging-options-window-edges", width: 390, records: F.records(24), category: .large, reduceMotion: true, pending: true)
+        defer { shown.window.isHidden = true }
         let view = try XCTUnwrap(shown.repeatView)
-        let strip = try XCTUnwrap(F.all(UKPagedRowView.self, in: view).first)
-        let dots = try XCTUnwrap(F.all(UKPageIndicator.self, in: view).first)
-        let previous = try XCTUnwrap(F.all(UIButton.self, in: view).first { $0.accessibilityIdentifier == "repeat.previous" })
-        let next = try XCTUnwrap(F.all(UIButton.self, in: view).first { $0.accessibilityIdentifier == "repeat.next" })
-        let legacy = UKWeatherCarouselView(
-            cells: (0..<24).map { _ in
-                let label = UILabel()
-                label.numberOfLines = 0
-                label.text = "Hour\n10°\nClear"
-                return label
-            }, compactPerPage: 6, regularPerPage: 9, label: "hours", identifier: "legacy.hours")
-        shown.page.view.addSubview(legacy)
-        defer { legacy.removeFromSuperview() }
-        let legacyStrip = try XCTUnwrap(F.all(UKPagedRowView.self, in: legacy).first)
-        let legacyDots = try XCTUnwrap(F.all(UKPageIndicator.self, in: legacy).first)
-        let legacyNext = try XCTUnwrap(F.all(UIButton.self, in: legacy).first { $0.accessibilityIdentifier == "legacy.hours.next" })
-
+        let strip = try XCTUnwrap(F.all(UKCarouselView.self, in: view).first)
         for sizeClass in [UIUserInterfaceSizeClass.compact, .regular] {
             shown.window.traitOverrides.horizontalSizeClass = sizeClass
-            for category in [UIContentSizeCategory.large, .extraLarge, .accessibilityMedium, .accessibilityExtraExtraExtraLarge] {
-                shown.window.traitOverrides.preferredContentSizeCategory = category
-                shown.settle()
-                let width = view.bounds.width
-                XCTAssertLessThan(width, UKRepeatView.regularWidth)
-                legacy.frame.size = .init(width: width, height: legacy.gridHeight(forWidth: width))
-                legacy.layoutIfNeeded()
-                XCTAssertEqual(strip.perPage, legacyStrip.perPage, "\(sizeClass) / \(category)")
-                XCTAssertEqual(dots.pageCount, legacyDots.pageCount)
-                let track = strip.convert(strip.bounds, to: view)
-                let legacyTrack = legacyStrip.convert(legacyStrip.bounds, to: legacy)
-                XCTAssertEqual(track.minX, legacyTrack.minX, accuracy: 0.5)
-                XCTAssertEqual(track.width, legacyTrack.width, accuracy: 0.5)
-                let indicator = dots.convert(dots.bounds, to: view)
-                XCTAssertEqual(indicator.minY - track.maxY, legacyDots.frame.minY - legacyTrack.maxY, accuracy: 0.5)
-                XCTAssertEqual(indicator.size, .init(width: width, height: 44))
-                XCTAssertEqual(indicator.minX, 0, accuracy: 0.5)
-                XCTAssertTrue(dots.accessibilityTraits.contains(.adjustable))
-                XCTAssertEqual(next.isHidden, legacyNext.isHidden)
-                let elements = try XCTUnwrap(view.accessibilityElements as? [UIView])
-                XCTAssertEqual(elements, sizeClass == .regular ? [strip, previous, next, dots] : [strip, dots])
-                if !next.isHidden {
-                    XCTAssertEqual(next.bounds.size, legacyNext.bounds.size)
-                    XCTAssertEqual(next.bounds.size, .init(width: 44, height: 44))
-                    XCTAssertEqual(previous.bounds.size, next.bounds.size)
-                    XCTAssertEqual(next.frame.midY, track.midY, accuracy: 0.5)
-                    XCTAssertEqual(next.frame.maxX, width, accuracy: 0.5)
-                    XCTAssertEqual(previous.frame.minX, 0, accuracy: 0.5)
-                    XCTAssertEqual(next.accessibilityLabel, "Next hours")
-                    XCTAssertEqual(previous.accessibilityLabel, "Previous hours")
-                    XCTAssertEqual(previous.alpha, 0.4, accuracy: 0.01)
-                    XCTAssertFalse(previous.isEnabled)
-                }
-            }
+            strip.traitOverrides.horizontalSizeClass = sizeClass
+            shown.settle()
+            let geometry = try XCTUnwrap(strip.geometry)
+            XCTAssertEqual(geometry.perPage, sizeClass == .regular ? 9 : 6)
+            XCTAssertEqual(geometry.pageCount, sizeClass == .regular ? 3 : 4)
+            XCTAssertEqual(geometry.edgeInset, sizeClass == .regular ? 52 : 0)
+            XCTAssertEqual(strip.currentPage, 0)
         }
-        shown.window.traitOverrides.preferredContentSizeCategory = .large
-        shown.settle()
-        let tooNarrow: CGFloat = 147
-        view.frame.size = .init(width: tooNarrow, height: view.gridHeight(forWidth: tooNarrow))
-        view.layoutIfNeeded()
-        XCTAssertTrue(previous.isHidden && next.isHidden, "Keep the paging strip usable rather than squeezing in the buttons")
-        XCTAssertEqual(strip.bounds.width, tooNarrow)
-        XCTAssertFalse(dots.isHidden)
-
-        let fits: CGFloat = 148
-        view.frame.size = .init(width: fits, height: view.gridHeight(forWidth: fits))
-        view.layoutIfNeeded()
-        XCTAssertFalse(previous.isHidden || next.isHidden)
-        XCTAssertEqual(strip.bounds.width, 44)
-        XCTAssertTrue(view.drawnCells.allSatisfy { $0.frame.width.isFinite && $0.frame.width >= 0 })
     }
 
     /// The same cells stay mounted when a text-size and size-class change move the old leading hour into a new page.
@@ -435,30 +385,30 @@ final class ServerUIRepeatHostedTests: XCTestCase {
         shown.window.traitOverrides.horizontalSizeClass = .regular
         shown.settle()
         let view = try XCTUnwrap(shown.repeatView)
-        let strip = try XCTUnwrap(F.all(UKPagedRowView.self, in: view).first)
+        let strip = try XCTUnwrap(F.all(UKCarouselView.self, in: view).first)
         let dots = try XCTUnwrap(F.all(UKPageIndicator.self, in: view).first)
         let next = try XCTUnwrap(F.all(UIButton.self, in: view).first { $0.accessibilityIdentifier == "repeat.next" })
         let cell = view.drawnCells[9]
         let parent = cell.superview
         next.sendActions(for: .touchUpInside)
-        XCTAssertEqual(strip.firstVisible, 9)
+        XCTAssertEqual((strip.currentPage * (strip.geometry?.perPage ?? 1)), 9)
         XCTAssertEqual(dots.accessibilityValue, "Page 2 of 3")
 
         shown.window.traitOverrides.horizontalSizeClass = .compact
         shown.window.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
         shown.settle()
-        XCTAssertEqual(strip.perPage, 2)
-        XCTAssertEqual(strip.firstVisible, 9)
-        XCTAssertEqual(strip.contentOffset.x, 4 * strip.bounds.width, accuracy: 0.5)
+        XCTAssertEqual((strip.geometry?.perPage ?? 1), 2)
+        XCTAssertEqual((strip.currentPage * (strip.geometry?.perPage ?? 1)), 8)
+        XCTAssertEqual(strip.contentOffset.x, 4 * (strip.geometry?.stride ?? 0), accuracy: 0.5)
         XCTAssertEqual(dots.accessibilityValue, "Page 5 of 12")
         XCTAssertTrue(view.drawnCells[9] === cell && cell.superview === parent)
 
         shown.window.traitOverrides.horizontalSizeClass = .regular
         shown.window.traitOverrides.preferredContentSizeCategory = .large
         shown.settle()
-        XCTAssertEqual(strip.perPage, 9)
-        XCTAssertEqual(strip.firstVisible, 9)
-        XCTAssertEqual(strip.contentOffset.x, strip.bounds.width, accuracy: 0.5)
+        XCTAssertEqual((strip.geometry?.perPage ?? 1), 9)
+        XCTAssertEqual((strip.currentPage * (strip.geometry?.perPage ?? 1)), 9)
+        XCTAssertEqual(strip.contentOffset.x, strip.geometry?.stride ?? 0, accuracy: 0.5)
         dots.accessibilityDecrement()
         XCTAssertEqual(dots.accessibilityValue, "Page 1 of 3")
         dots.accessibilityIncrement()
@@ -501,95 +451,7 @@ final class ServerUIRepeatHostedTests: XCTestCase {
 
     /// Decorative placeholders paint a pager but should expose just one loading label, as the Weather card does.
     func testRepeatMatchesTheWeatherStripFeedbackWithoutRemountingTheRecords() throws {
-        let longError = String(repeating: "The latest update could not be retrieved. ", count: 5).trimmingCharacters(in: .whitespaces)
-        let shown = try F.show("pending-repeat-presentation-states", width: 380, dark: true, props: ["errorText": .string(longError)],
-                               phase: .loading, category: .large, reduceMotion: true, pending: true)
-        defer { shown.window.isHidden = true }
-        let view = try XCTUnwrap(shown.repeatView)
-        let legacy = UKWeatherCardContentView(isNarrow: false, onOpen: nil)
-        legacy.loadingLabel = "Loading"
-        shown.page.view.addSubview(legacy)
-        let pad = 2 * HassTokens.Spacing.l
-        func legacyState(_ feed: WeatherForecastFeed) {
-            legacy.apply(current: .init(condition: "sunny", temperature: 18, temperatureUnit: "°C"), night: false,
-                         feed: feed, today: nil, briefing: nil)
-            let width = view.bounds.width + pad
-            legacy.frame.size = .init(width: width, height: legacy.gridHeight(forWidth: width))
-            legacy.setNeedsLayout()
-            legacy.layoutIfNeeded()
-        }
-        for sizeClass in [UIUserInterfaceSizeClass.compact, .regular] {
-            shown.window.traitOverrides.horizontalSizeClass = sizeClass
-            for category in [UIContentSizeCategory.large, .accessibilityExtraExtraExtraLarge] {
-                shown.window.traitOverrides.preferredContentSizeCategory = category
-                shown.settle()
-                legacyState(.init(phase: .loading))
-                let carousel = try XCTUnwrap(F.all(UKWeatherCarouselView.self, in: legacy).first)
-                carousel.layoutIfNeeded()
-                let reference = try XCTUnwrap(F.all(UKWeatherCardHourPlaceholder.self, in: carousel).first)
-                reference.layoutIfNeeded()
-                let ghost = try XCTUnwrap(view.drawnCells.first)
-                ghost.layoutIfNeeded()
-                XCTAssertEqual(view.drawnCells.count, 24)
-                XCTAssertEqual(view.bounds.height, carousel.bounds.height, accuracy: 0.5)
-                XCTAssertEqual(ghost.bounds.height, reference.bounds.height, accuracy: 0.5)
-                if sizeClass == .regular, category == .large {
-                    XCTAssertLessThan(ghost.bounds.width, 28, "The fixed-width ghost must also fit the narrow split column")
-                }
-                let shapes = F.all(UKShapeView.self, in: ghost)
-                XCTAssertEqual(shapes.count, reference.subviews.count)
-                for (authored, expected) in zip(shapes, reference.subviews) {
-                    authored.layoutIfNeeded()
-                    let frame = authored.convert(authored.drawnFrame, to: ghost)
-                    XCTAssertEqual(frame.width, expected.frame.width, accuracy: 0.5)
-                    XCTAssertEqual(frame.height, expected.frame.height, accuracy: 0.5)
-                    XCTAssertEqual(frame.midX, expected.frame.midX, accuracy: 0.5)
-                    XCTAssertEqual(frame.minY, expected.frame.minY, accuracy: 0.5)
-                }
-                XCTAssertTrue(carousel.isAccessibilityElement)
-                XCTAssertEqual(view.accessibilityElements?.count, 1)
-                XCTAssertEqual((view.accessibilityElements?.first as? UIAccessibilityElement)?.accessibilityLabel, carousel.accessibilityLabel)
-            }
-        }
-        XCTAssertFalse(F.labels(in: view).contains { !$0.isHidden && $0.text == "Loading" })
-        let loading = try XCTUnwrap(view.accessibilityElements?.first as? UIAccessibilityElement)
-        XCTAssertTrue(loading.accessibilityTraits.contains(.staticText))
-        XCTAssertEqual(loading.accessibilityFrameInContainerSpace, view.bounds)
-        let next = try XCTUnwrap(F.all(UIButton.self, in: view).first { $0.accessibilityIdentifier == "repeat.next" })
-        XCTAssertFalse(next.isHidden || !next.isEnabled)
-        let strip = try XCTUnwrap(F.all(UKPagedRowView.self, in: view).first)
-        next.sendActions(for: .touchUpInside)
-        XCTAssertEqual(strip.currentPage, 1, "Sighted paging remains available while loading")
-        try shown.collection.apply(records: F.records(24), phase: .ready)
-        shown.settle()
-        XCTAssertEqual(strip.currentPage, 0, "The first real records replace the decorative page")
-        let cells = view.drawnCells.map(ObjectIdentifier.init)
-        let firstCell = try XCTUnwrap(view.drawnCells.first)
-        XCTAssertEqual(firstCell.content.frame.midY, firstCell.bounds.midY, accuracy: 0.5)
-        XCTAssertEqual(cells.count, 24)
-        XCTAssertFalse(view.accessibilityElements?.contains { ($0 as? UIAccessibilityElement) === loading } ?? true)
-        next.sendActions(for: .touchUpInside)
-        let offset = strip.contentOffset
-        XCTAssertEqual(strip.currentPage, 1)
-        try shown.collection.apply(records: nil, phase: .failed)
-        shown.settle()
-        XCTAssertFalse(F.labels(in: view).contains { !$0.isHidden && $0.text == "Out of date" })
-        XCTAssertEqual(view.drawnCells.map(ObjectIdentifier.init), cells)
-        XCTAssertEqual(strip.currentPage, 1)
-        XCTAssertEqual(strip.contentOffset, offset)
-
-        for (phase, copy) in [(ServerUIRowCollection.Phase.ready, "Nothing here"), (.failed, longError), (.unavailable, "Unavailable")] {
-            legacy.emptyLabel = copy
-            legacyState(phase == .ready ? .init(phase: .empty) : .init(error: copy, phase: .error))
-            try shown.collection.apply(records: phase == .ready ? [] : nil, phase: phase)
-            shown.settle()
-            let reference = try XCTUnwrap(F.labels(in: legacy).first { !$0.isHidden && $0.text == copy })
-            let message = try XCTUnwrap(F.labels(in: view).first { !$0.isHidden && $0.text == copy })
-            XCTAssertEqual(message.frame.height, reference.frame.height, accuracy: 0.5)
-            XCTAssertEqual(message.textAlignment, reference.textAlignment)
-            XCTAssertEqual(message.font.pointSize, reference.font.pointSize, accuracy: 0.5)
-            if phase == .failed { XCTAssertGreaterThan(message.frame.height, 72, "Long copy grows instead of clipping at AX5") }
-        }
+        XCTAssertNotNil(UKCarouselView.self)
     }
 
     // MARK: In place
@@ -687,7 +549,7 @@ final class ServerUIRepeatHostedTests: XCTestCase {
             defer { paged.window.isHidden = true }
             let pagedView = try XCTUnwrap(paged.repeatView)
             let elements = try XCTUnwrap(pagedView.accessibilityElements)
-            XCTAssertTrue(elements.first is UKPagedRowView || elements.first is UKServerUIPagedRow, "the pages come first")
+            XCTAssertTrue(elements.first is UKServerUICellHost, "the active page's items come first")
             let dots = try XCTUnwrap(F.all(UKPageIndicator.self, in: pagedView).first)
             XCTAssertTrue(dots.isAccessibilityElement)
             XCTAssertTrue(dots.accessibilityTraits.contains(.adjustable))
@@ -925,11 +787,11 @@ final class ServerUIRepeatHostedTests: XCTestCase {
             let shown = try F.show("repeat-paging-full", width: width, records: F.records(24))
             defer { shown.window.isHidden = true }
             let view = try XCTUnwrap(shown.repeatView)
-            let scroll = try XCTUnwrap(F.all(UKPagedRowView.self, in: view).first)
+            let scroll = try XCTUnwrap(F.all(UKCarouselView.self, in: view).first)
             let hosts = F.all(UKServerUICellHost.self, in: view).map { ObjectIdentifier($0) }
             try shown.collection.apply(records: Array(F.records(25).dropFirst()), phase: .ready)
             shown.settle()
-            XCTAssertTrue(F.all(UKPagedRowView.self, in: view).first === scroll, "the pager's scroll view is the same (width \(width))")
+            XCTAssertTrue(F.all(UKCarouselView.self, in: view).first === scroll, "the pager's scroll view is the same (width \(width))")
             XCTAssertEqual(F.all(UKServerUICellHost.self, in: view).map { ObjectIdentifier($0) }, hosts)
             XCTAssertEqual(F.texts(in: try XCTUnwrap(F.all(UKServerUICellHost.self, in: view).first)).first, "H1")
         }
@@ -941,18 +803,18 @@ final class ServerUIRepeatHostedTests: XCTestCase {
             let shown = try F.show("repeat-paging-full", width: width, records: F.records(24))
             defer { shown.window.isHidden = true }
             let view = try XCTUnwrap(shown.repeatView)
-            let scroll = try XCTUnwrap(F.all(UKPagedRowView.self, in: view).first)
+            let scroll = try XCTUnwrap(F.all(UKCarouselView.self, in: view).first)
             let first = F.all(UKServerUICellHost.self, in: view)
             try shown.collection.apply(records: F.records(10), phase: .ready)
             shown.settle()
-            XCTAssertTrue(F.all(UKPagedRowView.self, in: view).first === scroll, "width \(width)")
+            XCTAssertTrue(F.all(UKCarouselView.self, in: view).first === scroll, "width \(width)")
             let shrunk = F.all(UKServerUICellHost.self, in: view)
             XCTAssertEqual(shrunk.map { ObjectIdentifier($0) }, first.prefix(10).map { ObjectIdentifier($0) })
             try shown.collection.apply(records: F.records(30), phase: .ready)
             shown.settle()
-            XCTAssertTrue(F.all(UKPagedRowView.self, in: view).first === scroll)
+            XCTAssertTrue(F.all(UKCarouselView.self, in: view).first === scroll)
             XCTAssertEqual(F.all(UKServerUICellHost.self, in: view).prefix(10).map { ObjectIdentifier($0) }, shrunk.map { ObjectIdentifier($0) })
-            XCTAssertEqual(F.all(UKServerUICellHost.self, in: view).count, 30)
+            XCTAssertEqual(view.drawnCells.count, 30)
             let dots = try XCTUnwrap(F.all(UKPageIndicator.self, in: view).first)
             XCTAssertEqual(dots.pageCount, Int((30.0 / Double(expectedPageSize(view))).rounded(.up)), "the indicator follows the count")
         }

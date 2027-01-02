@@ -56,7 +56,7 @@ extension ServerUICompositionShape {
     }()
     static let weatherProps: Shape = {
         object([
-            "sourceId": id, "panel": .choice(["summary", "hero", "briefing", "hourly", "daily", "highlights"]),
+            "sourceId": id, "panel": .choice(["hero", "briefing", "hourly", "daily", "highlights"]),
             "modes": array(.choice(["condition", "precipitation", "wind"]), 3, minimum: 1),
             "initialMode": .choice(["condition", "precipitation", "wind"]),
             "highlights": array(.choice(["aqi", "precipitation", "accumulation", "humidity", "cloud",

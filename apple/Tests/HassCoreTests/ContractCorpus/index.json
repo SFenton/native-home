@@ -3110,15 +3110,6 @@
       }
     },
     {
-      "file": "reject/grammar-visible-when-in-paged-row.json",
-      "outcome": "reject",
-      "note": "A paged row lets no child go.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/children/0/visibleWhen"
-      }
-    },
-    {
       "file": "reject/grammar-visible-when-in-room-section.json",
       "outcome": "reject",
       "note": "A room section lets no child go.",
@@ -7436,41 +7427,6 @@
       "note": "The limit may be the 100 a records flow gives at most."
     },
     {
-      "file": "accept/repeat-paging-counts-only.json",
-      "outcome": "accept",
-      "note": "Paging with the two counts: 6 cells to a page in a compact window, 9 in a regular one."
-    },
-    {
-      "file": "accept/repeat-paging-full.json",
-      "outcome": "accept",
-      "note": "Every paging field: the count scales down with the text size to at least 2, with a page indicator, buttons at regular width and a name for VoiceOver."
-    },
-    {
-      "file": "accept/repeat-paging-twelve.json",
-      "outcome": "accept",
-      "note": "A page holds at most 12."
-    },
-    {
-      "file": "accept/repeat-paging-one.json",
-      "outcome": "accept",
-      "note": "A page may hold one cell."
-    },
-    {
-      "file": "accept/repeat-paging-scale-flat.json",
-      "outcome": "accept",
-      "note": "A scale that never changes is not growing: [1, 1, 1, 1] is allowed."
-    },
-    {
-      "file": "accept/repeat-paging-buttons-never.json",
-      "outcome": "accept",
-      "note": "Previous and next buttons can be turned off while the indicator stays."
-    },
-    {
-      "file": "accept/repeat-paging-minimum-equals-compact.json",
-      "outcome": "accept",
-      "note": "The fewest a page shrinks to may equal the compact count."
-    },
-    {
       "file": "accept/repeat-placeholder.json",
       "outcome": "accept",
       "note": "While the flow has not answered, 6 placeholder cells are drawn from the second child, which has no record."
@@ -7689,123 +7645,6 @@
       "issue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/children/0/type"
-      }
-    },
-    {
-      "file": "reject/repeat-paging-compact-over-twelve.json",
-      "outcome": "reject",
-      "note": "A compact page holds at most 12.",
-      "issue": {
-        "code": "limit_exceeded",
-        "pointer": "/document/pages/2/components/0/props/paging/compact"
-      }
-    },
-    {
-      "file": "reject/repeat-paging-regular-over-twelve.json",
-      "outcome": "reject",
-      "note": "A regular page holds at most 12.",
-      "issue": {
-        "code": "limit_exceeded",
-        "pointer": "/document/pages/2/components/0/props/paging/regular"
-      }
-    },
-    {
-      "file": "reject/repeat-paging-compact-zero.json",
-      "outcome": "reject",
-      "note": "A page holds at least one cell.",
-      "issue": {
-        "code": "limit_exceeded",
-        "pointer": "/document/pages/2/components/0/props/paging/compact"
-      }
-    },
-    {
-      "file": "reject/repeat-paging-compact-fraction.json",
-      "outcome": "reject",
-      "note": "A count is a whole number.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/paging/compact"
-      }
-    },
-    {
-      "file": "reject/repeat-paging-on-a-vertical-repeat.json",
-      "outcome": "reject",
-      "note": "A column is not paged: paging needs a horizontal repeat.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/paging"
-      }
-    },
-    {
-      "file": "reject/repeat-paging-minimum-over-compact.json",
-      "outcome": "reject",
-      "note": "The fewest a page shrinks to is at most the compact count.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/paging/minimum"
-      }
-    },
-    {
-      "file": "reject/repeat-paging-minimum-over-regular.json",
-      "outcome": "reject",
-      "note": "And at most the regular count.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/paging/minimum"
-      }
-    },
-    {
-      "file": "reject/repeat-paging-scale-grows.json",
-      "outcome": "reject",
-      "note": "The count never grows with the text size: 0.5 then 0.8 is refused.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/paging/scaleByTextSize"
-      }
-    },
-    {
-      "file": "reject/repeat-paging-scale-over-one.json",
-      "outcome": "reject",
-      "note": "A factor is at most 1.",
-      "issue": {
-        "code": "limit_exceeded",
-        "pointer": "/document/pages/2/components/0/props/paging/scaleByTextSize/0"
-      }
-    },
-    {
-      "file": "reject/repeat-paging-scale-zero.json",
-      "outcome": "reject",
-      "note": "A factor is above 0.",
-      "issue": {
-        "code": "limit_exceeded",
-        "pointer": "/document/pages/2/components/0/props/paging/scaleByTextSize/3"
-      }
-    },
-    {
-      "file": "reject/repeat-paging-scale-three-steps.json",
-      "outcome": "reject",
-      "note": "There are four text-size steps: three factors are refused.",
-      "issue": {
-        "code": "limit_exceeded",
-        "pointer": "/document/pages/2/components/0/props/paging/scaleByTextSize"
-      }
-    },
-    {
-      "file": "reject/repeat-paging-buttons-unknown.json",
-      "outcome": "reject",
-      "note": "The buttons are never or regular-width.",
-      "issue": {
-        "code": "unknown_variant",
-        "pointer": "/document/pages/2/components/0/props/paging/buttons"
-      }
-    },
-    {
-      "file": "reject/repeat-paging-unknown-field.json",
-      "outcome": "reject",
-      "note": "Paging has its own fields only.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/props/paging/loop"
       }
     },
     {
@@ -14156,7 +13995,7 @@
       "note": "A todo collection opts into the system inset-grouped list appearance; the capability and exact field decode.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
+        "pointer": "/capabilities/6",
         "capability": "sh.collection-list-appearance@1"
       },
       "pending": true
@@ -14167,7 +14006,7 @@
       "note": "List appearance is a closed optional choice; plain is the omitted default, not an authored value.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
+        "pointer": "/capabilities/6",
         "capability": "sh.collection-list-appearance@1"
       },
       "pending": true,
@@ -14182,7 +14021,7 @@
       "note": "Inset-grouped list geometry belongs only to scrolling todo and inventory collections, not a recipe grid.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
+        "pointer": "/capabilities/6",
         "capability": "sh.collection-list-appearance@1"
       },
       "pending": true,
@@ -14508,11 +14347,6 @@
         "code": "capability_manifest_mismatch",
         "pointer": "/capabilities"
       }
-    },
-    {
-      "file": "accept/weather-summary-card-editable.json",
-      "outcome": "accept",
-      "note": "The Home Summary uses generic parts, retaining its modal action and the shared Weather source."
     },
     {
       "file": "accept/sheet-reveal-grouped.json",
@@ -17765,15 +17599,6 @@
       "note": "Generic repeat collection record-set."
     },
     {
-      "file": "reject/repeat-collection-paging.json",
-      "outcome": "reject",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/0/components/0/props/paging"
-      },
-      "note": "Generic repeat collection paging."
-    },
-    {
       "file": "reject/repeat-collection-grid-axis.json",
       "outcome": "reject",
       "issue": {
@@ -17823,7 +17648,7 @@
       "outcome": "reject",
       "issue": {
         "code": "invalid_value",
-        "pointer": "/document/pages/0/components/0/props/carousel/minItemWidth"
+        "pointer": "/document/pages/0/components/0/props/carousel/sizing/minItemWidth"
       },
       "note": "Generic repeat collection carousel-widths."
     },
@@ -18243,6 +18068,188 @@
       "issue": {
         "code": "invalid_reference",
         "pointer": "/document/componentLibrary/0/bindings/0/field"
+      }
+    },
+    {
+      "file": "accept/grammar-visible-when-in-carousel.json",
+      "outcome": "accept",
+      "note": "A carousel allows visibility rules on direct children."
+    },
+    {
+      "file": "accept/weather-summary-read.json",
+      "outcome": "accept",
+      "note": "Generic text reads a weather model summary field."
+    },
+    {
+      "file": "accept/carousel-heterogeneous-pages.json",
+      "outcome": "accept",
+      "note": "W26 generic carousel heterogeneous-pages"
+    },
+    {
+      "file": "accept/carousel-uniform-width.json",
+      "outcome": "accept",
+      "note": "W26 generic carousel uniform-width"
+    },
+    {
+      "file": "reject/carousel-empty-children.json",
+      "outcome": "reject",
+      "note": "W26 generic carousel empty-children",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/pages/2/components/0/children"
+      }
+    },
+    {
+      "file": "reject/carousel-page-item-snap.json",
+      "outcome": "reject",
+      "note": "W26 generic carousel page-item-snap",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/snap"
+      }
+    },
+    {
+      "file": "reject/carousel-page-rows.json",
+      "outcome": "reject",
+      "note": "W26 generic carousel page-rows",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/rows"
+      }
+    },
+    {
+      "file": "reject/carousel-page-regular-rows.json",
+      "outcome": "reject",
+      "note": "W26 generic carousel page-regular-rows",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/regularRows"
+      }
+    },
+    {
+      "file": "reject/carousel-count-minimum.json",
+      "outcome": "reject",
+      "note": "W26 generic carousel count-minimum",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/props/sizing/minimum"
+      }
+    },
+    {
+      "file": "reject/carousel-count-scale.json",
+      "outcome": "reject",
+      "note": "W26 generic carousel count-scale",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/props/sizing/scaleByTextSize"
+      }
+    },
+    {
+      "file": "reject/carousel-width-order.json",
+      "outcome": "reject",
+      "note": "W26 generic carousel width-order",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/props/sizing/minItemWidth"
+      }
+    },
+    {
+      "file": "reject/carousel-item-rows.json",
+      "outcome": "reject",
+      "note": "W26 generic carousel item-rows",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/rows"
+      }
+    },
+    {
+      "file": "reject/carousel-item-regularRows.json",
+      "outcome": "reject",
+      "note": "W26 generic carousel item-regularRows",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/regularRows"
+      }
+    },
+    {
+      "file": "reject/carousel-buttons-buttonPlacement.json",
+      "outcome": "reject",
+      "note": "W26 generic carousel buttons-buttonPlacement",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/buttonPlacement"
+      }
+    },
+    {
+      "file": "reject/carousel-buttons-previousLabel.json",
+      "outcome": "reject",
+      "note": "W26 generic carousel buttons-previousLabel",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/previousLabel"
+      }
+    },
+    {
+      "file": "reject/carousel-buttons-nextLabel.json",
+      "outcome": "reject",
+      "note": "W26 generic carousel buttons-nextLabel",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/nextLabel"
+      }
+    },
+    {
+      "file": "reject/carousel-nested-carousel.json",
+      "outcome": "reject",
+      "note": "W26 generic carousel nested-carousel",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/children/0/type"
+      }
+    },
+    {
+      "file": "reject/carousel-nested-status-rail.json",
+      "outcome": "reject",
+      "note": "W26 generic carousel nested-status-rail",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/children/0/type"
+      }
+    },
+    {
+      "file": "reject/carousel-nested-repeat.json",
+      "outcome": "reject",
+      "note": "W26 generic carousel nested-repeat",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/children/0/type"
+      }
+    },
+    {
+      "file": "reject/carousel-legacy-paged-row.json",
+      "outcome": "reject",
+      "note": "W26 generic carousel legacy-paged-row",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/2/components/0/type"
+      }
+    },
+    {
+      "file": "reject/carousel-repeat-page-sizing.json",
+      "outcome": "reject",
+      "note": "W26 generic carousel repeat-page-sizing",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/carousel/sizing/type"
+      }
+    },
+    {
+      "file": "reject/carousel-repeat-legacy-paging.json",
+      "outcome": "reject",
+      "note": "W26 generic carousel repeat-legacy-paging",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/0/components/0/props/paging"
       }
     }
   ]

@@ -2228,6 +2228,30 @@
    }
   },
   {
+   "name": "UKCarouselContent",
+   "kind": "protocol",
+   "file": "apple/Sources/HassUI/UIKitPort/Design/UKCarouselView.swift",
+   "pattern": "carousel",
+   "tests": {
+    "swift": [
+     "ServerUICarouselTests"
+    ],
+    "journeys": []
+   }
+  },
+  {
+   "name": "UKCarouselView",
+   "kind": "class",
+   "file": "apple/Sources/HassUI/UIKitPort/Design/UKCarouselView.swift",
+   "pattern": "carousel",
+   "tests": {
+    "swift": [
+     "ServerUICarouselTests"
+    ],
+    "journeys": []
+   }
+  },
+  {
    "name": "UKColorPickerControl",
    "kind": "class",
    "file": "apple/Sources/HassUI/UIKitPort/Design/UKColorPickerControl.swift",

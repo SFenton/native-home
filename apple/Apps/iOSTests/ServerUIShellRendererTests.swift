@@ -89,7 +89,7 @@ final class ServerUIShellRendererTests: XCTestCase {
             "sh.section@1", "sh.rows@1", "sh.local-tabs@1", "sh.local-state@1",
             "sh.local-controls@1", "sh.primary-button@1", "sh.row-collection@1"
         ] + (pinned ? ["sh.pinned-tabs@1"] : []) + (header ? ["sh.shell-header@1"] : [])
-          + (atoms ? ["sh.info-box@1", "sh.status-pill@1", "sh.paged-row@1"] : [])
+          + (atoms ? ["sh.info-box@1", "sh.status-pill@1", "sh.carousel@1"] : [])
           + (coordinated ? ["sh.presentation-providers@1", "sh.section-grid@1", "sh.pinned-form-actions@1",
                              "sh.pinned-actions@1", "sh.collection@1", "sh.full-screen-modal@1",
                              "sh.settings-link@1", "sh.module-settings-rows@1"] : [])
@@ -292,8 +292,8 @@ final class ServerUIShellRendererTests: XCTestCase {
         let increment = try XCTUnwrap(actions.first { $0.accessibilityIdentifier == "Increment" })
         XCTAssertEqual(decrement.accessibilityLabel, "Count, Decrement")
         XCTAssertEqual(increment.accessibilityLabel, "Count, Increment")
-        XCTAssertEqual(decrement.accessibilityValue, "2")
-        XCTAssertEqual(increment.accessibilityValue, "2")
+        XCTAssertEqual(Double(decrement.accessibilityValue ?? ""), 2)
+        XCTAssertEqual(Double(increment.accessibilityValue ?? ""), 2)
         XCTAssertEqual(stepper.traitCollection.layoutDirection, .rightToLeft)
         XCTAssertLessThan(increment.convert(increment.bounds, to: stepper).minX, decrement.convert(decrement.bounds, to: stepper).minX)
         let button = try XCTUnwrap((page.nodes["shell-button"]?.view as? UKServerUIPrimaryButton)?.button)
@@ -320,13 +320,13 @@ final class ServerUIShellRendererTests: XCTestCase {
         decrement.sendActions(for: .primaryActionTriggered)
         XCTAssertEqual(host.localState.values["count"], .number(0))
         XCTAssertFalse(decrement.isEnabled)
-        XCTAssertEqual(increment.accessibilityValue, "0")
+        XCTAssertEqual(Double(increment.accessibilityValue ?? ""), 0)
 
         increment.sendActions(for: .primaryActionTriggered)
         increment.sendActions(for: .primaryActionTriggered)
         XCTAssertEqual(host.localState.values["count"], .number(4))
         XCTAssertTrue(decrement.isEnabled)
-        XCTAssertEqual(decrement.accessibilityValue, "4")
+        XCTAssertEqual(Double(decrement.accessibilityValue ?? ""), 4)
     }
 
     func testLocalTabSwapRetainsNodesAndExcludesHiddenPanelsFromAccessibility() throws {
@@ -505,11 +505,11 @@ final class ServerUIShellRendererTests: XCTestCase {
             _ = HostedPage.show(host, size: .init(width: width, height: 1180))
             let page = try ServerUIRendererFixture.root(host)
             page.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
-            let pager = try XCTUnwrap(page.nodes["shell-pages"]?.view as? UKServerUIPagedRow)
+            let pager = try XCTUnwrap(page.nodes["shell-pages"]?.view as? UKServerUICarousel)
             XCTAssertGreaterThan(pager.gridHeight(forWidth: width - 32), 44)
             page.view.layoutIfNeeded()
-            let row = try XCTUnwrap(find(UKPagedRowView.self, in: pager))
-            XCTAssertEqual(row.perPage, 1)
+            let row = try XCTUnwrap(find(UKCarouselView.self, in: pager))
+            XCTAssertEqual(row.geometry?.perPage, 1)
             let notice = try XCTUnwrap(page.nodes["shell-notice"]?.view as? UKServerUIInfoBox)
             XCTAssertGreaterThan(notice.gridHeight(forWidth: width - 32), 44)
             let pill = try XCTUnwrap(page.nodes["shell-pill-a"]?.view as? UKStatusPillView)
@@ -518,7 +518,7 @@ final class ServerUIShellRendererTests: XCTestCase {
             var updated = try fixture(atoms: true)
             updated = try ServerUIRendererFixture.changing(updated, path: "/revision", to: .number(2))
             try host.apply(publication: ServerUIRendererFixture.publication(updated), backdrop: ServerUIRendererFixture.backdrop())
-            XCTAssertTrue(find(UKPagedRowView.self, in: pager) === row)
+            XCTAssertTrue(find(UKCarouselView.self, in: pager) === row)
             XCTAssertTrue(page.nodes["shell-pill-a"]?.view === pill)
             let components = try XCTUnwrap(updated["document"]?["pages"]?.array?.first?["components"]?.array)
             let index = try XCTUnwrap(components.firstIndex { $0["id"]?.string == "shell-pages" })
@@ -527,7 +527,7 @@ final class ServerUIShellRendererTests: XCTestCase {
                 to: .array(Array(children.reversed())))
             updated = try ServerUIRendererFixture.changing(updated, path: "/revision", to: .number(3))
             try host.apply(publication: ServerUIRendererFixture.publication(updated), backdrop: ServerUIRendererFixture.backdrop())
-            XCTAssertEqual(find(UKPagedRowView.self, in: pager)?.firstVisible, 1)
+            XCTAssertEqual(find(UKCarouselView.self, in: pager)?.currentPage, 1)
             XCTAssertTrue(page.nodes["shell-pill-a"]?.view === pill)
             HostedPage.hideTracked()
         }

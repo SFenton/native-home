@@ -47,6 +47,30 @@
  ],
  "rules": [
   {
+   "prefix": "apple/Sources/HassCore/ServerUIComposition/ServerUICarousel",
+   "swift": ["ServerUICarouselTests", "ServerUIContractCorpusTests"],
+   "hosted": ["UKHostedCarouselAndWeatherSymbolTests"],
+   "journeys": []
+  },
+  {
+   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKCarouselView.swift",
+   "swift": ["ServerUICarouselTests"],
+   "hosted": ["UKHostedCarouselAndWeatherSymbolTests"],
+   "journeys": []
+  },
+  {
+   "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUICarousel.swift",
+   "swift": ["ServerUICarouselTests"],
+   "hosted": ["UKHostedCarouselAndWeatherSymbolTests"],
+   "journeys": []
+  },
+  {
+   "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIRepeatCarousel.swift",
+   "swift": ["ServerUICarouselTests"],
+   "hosted": ["UKHostedCarouselAndWeatherSymbolTests", "UKHostedRepeatCollectionTests"],
+   "journeys": []
+  },
+  {
    "prefix": "apple/Sources/HassCore/Schedules/ScheduleEntriesDocument.swift",
    "swift": ["ServerUIFormInputsTests", "GenericScheduleTests", "ServerUIScheduleEditorTests"],
    "journeys": [],

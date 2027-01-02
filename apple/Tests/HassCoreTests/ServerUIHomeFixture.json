@@ -35,10 +35,9 @@
               "action": {"type": "present", "modalId": "fixture-overview", "arguments": {}, "ifPresented": "reject"}}
           ]},
           {"id": "fixture-summary", "title": "Weather", "type": "weather-panel", "layout": {"span": 1},
-            "props": {"sourceId": "fixture-weather", "panel": "summary", "modes": ["condition", "precipitation", "wind"], "initialMode": "condition",
+            "props": {"sourceId": "fixture-weather", "panel": "hero", "modes": ["condition", "precipitation", "wind"], "initialMode": "condition",
               "highlights": [], "compactHours": 6, "regularHours": 9,
-              "labels": {"loading": "Loading forecast", "empty": "No forecast", "stale": "Saved forecast - offline", "error": "Forecast unavailable", "open": "Open forecast."}},
-            "action": {"type": "present", "modalId": "fixture-forecast", "arguments": {}, "ifPresented": "reject"}}
+              "labels": {"loading": "Loading forecast", "empty": "No forecast", "stale": "Saved forecast - offline", "error": "Forecast unavailable", "open": "Open forecast."}}}
         ]
       },
       {

@@ -82,19 +82,6 @@ public struct ServerUIRepeat: Equatable, Sendable {
         }
     }
 
-    /// Whether previous and next buttons show on a horizontal paged repeat.
-    public enum Buttons: String, CaseIterable, Sendable {
-        case never
-        /// Only in a window of regular width (an iPad or a wide landscape window).
-        case regularWidth = "regular-width"
-    }
-
-    /// Opts into the containing window's size class and UIKit's Dynamic Type categories.
-    public enum PagingSizing: String, CaseIterable, Sendable { case windowClass = "window-class" }
-
-    /// Places the buttons on the edges of the strip instead of next to the indicator.
-    public enum ButtonPlacement: String, CaseIterable, Sendable { case edges }
-
     /// Optional presentation choices for an authored Repeat, independent of its record source.
     public struct Presentation: Equatable, Sendable {
         /// Present the loading templates as decoration, with one spoken loading label.
@@ -122,65 +109,6 @@ public struct ServerUIRepeat: Equatable, Sendable {
             self.messageMinHeight = messageMinHeight
             self.messageStyle = messageStyle
             self.stale = stale
-        }
-    }
-
-    /// How a horizontal repeat is cut into pages: how many cells a page holds in a compact and in a regular-width window (at most 12), the factor
-    /// the count is scaled by at each of four text sizes, down to ``minimum`` cells, whether a page indicator and previous and next buttons show,
-    /// and the name VoiceOver gives the pager.
-    public struct Paging: Equatable, Sendable {
-        /// The cells a page holds in a compact and in a regular-width window.
-        /// The cells a page holds in a compact window.
-        public var compact: Int
-        /// The cells a page holds in a regular-width window.
-        public var regular: Int
-        /// The factor of the count at the default, large, extra large and accessibility text sizes, each no larger than the one before.
-        public var scaleByTextSize: [Double]?
-        /// The fewest cells a page may shrink to; one when absent.
-        public var minimum: Int?
-        /// Whether the page indicator shows.
-        public var indicator: Bool
-        /// Whether previous and next buttons show.
-        public var buttons: Buttons
-        /// The name VoiceOver gives the pager; the node's title when absent.
-        public var label: String?
-        /// Absent: use the available width and the original Repeat text scale.
-        public var sizing: PagingSizing?
-        /// Absent: place buttons in the footer.
-        public var buttonPlacement: ButtonPlacement?
-        /// Authored accessibility names for the buttons; defaults name their direction.
-        public var previousLabel: String?
-        public var nextLabel: String?
-
-        /// Creates a paging.
-        public init(compact: Int, regular: Int, scaleByTextSize: [Double]? = nil, minimum: Int? = nil, indicator: Bool = false,
-                    buttons: Buttons = .never, label: String? = nil, sizing: PagingSizing? = nil, buttonPlacement: ButtonPlacement? = nil,
-                    previousLabel: String? = nil, nextLabel: String? = nil) {
-            self.compact = compact
-            self.regular = regular
-            self.scaleByTextSize = scaleByTextSize
-            self.minimum = minimum
-            self.indicator = indicator
-            self.buttons = buttons
-            self.label = label
-            self.sizing = sizing
-            self.buttonPlacement = buttonPlacement
-            self.previousLabel = previousLabel
-            self.nextLabel = nextLabel
-        }
-
-        /// The compact or regular count times the text-size factor, rounded down by default or to the nearest cell for window-class sizing.
-        /// The result stays between ``minimum`` (one when absent) and the unscaled count.
-        ///
-        /// - Parameters:
-        ///   - isRegular: Whether the window is regular width.
-        ///   - textStep: The text size's step, 0 to 3 (``ServerUIRepeat/textStep(scale:)``).
-        public func pageSize(isRegular: Bool, textStep: Int) -> Int {
-            let base = isRegular ? regular : compact
-            let factor = scaleByTextSize.flatMap { $0.indices.contains(textStep) ? $0[textStep] : nil } ?? 1
-            let value = Double(base) * factor
-            let scaled = sizing == .windowClass ? Int(value.rounded()) : Int((value + 1e-9).rounded(.down))
-            return max(minimum ?? 1, min(base, scaled))
         }
     }
 
@@ -236,8 +164,6 @@ public struct ServerUIRepeat: Equatable, Sendable {
     public var spacing: ServerUICompositionDocument.Space
     /// The most cells drawn, from 1 to 100.
     public var limit: Int
-    /// How a horizontal repeat is cut into pages, or `nil` for a plain row.
-    public var paging: Paging?
     /// How many copies of the placeholder draw while the flow has not answered, or `nil` for none.
     public var placeholderCount: Int?
     /// The words for loading, empty, unavailable, failed and stale.
@@ -266,7 +192,7 @@ public struct ServerUIRepeat: Equatable, Sendable {
 
     /// Creates a repeat.
     public init(node: ServerUICompositionDocument.Node, providerId: String, axis: Axis, spacing: ServerUICompositionDocument.Space, limit: Int = maximumCells,
-                paging: Paging? = nil, placeholderCount: Int? = nil, words: Words, children: [ServerUICompositionDocument.Component],
+                placeholderCount: Int? = nil, words: Words, children: [ServerUICompositionDocument.Component],
                 recordSet: RecordSet? = nil, presentation: Presentation = .init()) {
         self.node = node
         self.providerId = providerId
@@ -274,7 +200,6 @@ public struct ServerUIRepeat: Equatable, Sendable {
         self.axis = axis
         self.spacing = spacing
         self.limit = limit
-        self.paging = paging
         self.placeholderCount = placeholderCount
         self.words = words
         self.presentation = presentation

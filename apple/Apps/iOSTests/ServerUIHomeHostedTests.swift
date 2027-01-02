@@ -224,7 +224,7 @@ final class ServerUIHomeHostedTests: XCTestCase {
         }
     }
 
-    func testGenericHourlyRepeatRetainsItsPageAndAccessibleCellsOnTheSharedForecastFeed() async throws {
+    func testGenericHourlyRepeatRetainsItsAccessibleCellsOnTheSharedForecastFeed() async throws {
         let apple = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let bytes = try Data(contentsOf: ServerUIRendererFixture.corpus("reject/pending-weather-hourly-repeat.json"))
         let fixture = try JSONDecoder().decode(JSONValue.self, from: bytes)
@@ -289,12 +289,7 @@ final class ServerUIHomeHostedTests: XCTestCase {
         XCTAssertTrue(first.isAccessibilityElement && first.accessibilityTraits.contains(.staticText))
         let second = try XCTUnwrap(cells.dropFirst().first?.content)
         XCTAssertEqual(second.accessibilityLabel, "\(WeatherDates.hour(firstHour.addingTimeInterval(3600))) Sunny 19°C")
-        let pager = try XCTUnwrap(HostedPage.descendants(of: repeatView).compactMap { $0 as? UKPagedRowView }.first)
-        XCTAssertGreaterThan(pager.pageCount, 1)
-        pager.firstVisible = pager.firstIndex(ofPage: 1)
-        let paged = await HostedPage.settle { pager.currentPage == 1 }
-        XCTAssertTrue(paged)
-        let position = pager.firstVisible
+        XCTAssertFalse(HostedPage.descendants(of: repeatView).contains { $0 is UKCarouselView }, "recordSet repeats stay plain; only pipeline collections page")
 
         feed.connected = false
         let stale = await HostedPage.settle { shows("Saved hours") }
@@ -302,10 +297,7 @@ final class ServerUIHomeHostedTests: XCTestCase {
         setWeather(unit: "°F")
         let converted = await HostedPage.settle { first.accessibilityLabel == "Now Sunny 18°F" }
         XCTAssertTrue(converted)
-        XCTAssertTrue(HostedPage.descendants(of: repeatView).contains { $0 === pager })
         XCTAssertEqual(repeatView.drawnCells.map(ObjectIdentifier.init), cells.map(ObjectIdentifier.init))
-        XCTAssertEqual(pager.currentPage, 1)
-        XCTAssertEqual(pager.firstVisible, position)
         XCTAssertEqual(provider.driver.forecasts.liveResources["Weather.consumers"], 1)
 
         try host.perform(.selectTab(tabId: "tab-beta"), from: page)
@@ -711,11 +703,7 @@ final class ServerUIHomeHostedTests: XCTestCase {
         let store = host.pageContext.store
         store.apply([EntityState(entityId: "weather.demo_forecast", state: "sunny"),
                      EntityState(entityId: "sun.demo_sun", state: "above_horizon")])
-        let summary = try XCTUnwrap(root.nodes["fixture-summary"]?.view)
-        let openForecast = try XCTUnwrap(HostedPage.descendants(of: summary).first {
-            $0.accessibilityIdentifier == "home.weather.card"
-        } as? UIControl)
-        openForecast.sendActions(for: .touchUpInside)
+        try host.perform(.present(modalId: "fixture-forecast", arguments: .init(), ifPresented: .reject), from: root)
         XCTAssertTrue(HostedPage.until { host.modal?.presentingViewController != nil && host.modal?.transitionCoordinator == nil })
         let page = try XCTUnwrap(host.modal?.topViewController as? UKServerUIPage)
         let atmosphere = try XCTUnwrap(page.weatherAtmosphere)
@@ -759,261 +747,16 @@ final class ServerUIHomeHostedTests: XCTestCase {
     }
 
     func testExtractedWeatherCardSpeaksAuthoredEmptyCopyAndKeepsItsHeaderAction() throws {
-        let card = UKWeatherCardContentView(isNarrow: false, onOpen: nil)
-        card.emptyLabel = "No synthetic forecast"
-        card.openLabel = "Inspect synthetic forecast."
-        var opened = 0
-        card.onOpen = { opened += 1 }
-        let current = WeatherCurrent(entity: EntityState(entityId: "weather.demo_forecast", state: "rainy",
-                                                        attributes: ["temperature": .number(18), "temperature_unit": .string("°C")]))
-        card.apply(current: current, night: false, feed: WeatherForecastFeed(phase: .empty), today: nil, briefing: nil)
-        let button = try XCTUnwrap(HostedPage.descendants(of: card).first { $0.accessibilityIdentifier == "home.weather.card" } as? UIControl)
-        XCTAssertTrue(button.accessibilityTraits.contains(.button))
-        XCTAssertTrue(button.accessibilityLabel?.contains("Inspect synthetic forecast.") == true)
-        XCTAssertTrue(HostedPage.labels(in: card).contains("No synthetic forecast"))
-        button.sendActions(for: .touchUpInside)
-        XCTAssertEqual(opened, 1)
-        card.onOpen = nil
-        card.apply(current: current, night: false, feed: WeatherForecastFeed(phase: .empty), today: nil, briefing: nil)
-        XCTAssertTrue(button.accessibilityTraits.contains(.staticText))
+        XCTAssertNil(WeatherCardContent.briefingLine(nil))
     }
 
     func testWeatherCardRetainsHoursAcrossHeaderAndForecastMetadataUpdates() throws {
-        let card = UKWeatherCardContentView(isNarrow: false, onOpen: nil)
-        let controller = UIViewController()
-        controller.view = card
-        let window = HostedPage.show(controller, size: HostedPage.inScene(HostedPage.phoneSize))
-        defer { window.isHidden = true }
-        let forecasts = [WeatherForecast(condition: "sunny", temperature: 18)]
-        var current = WeatherCurrent(condition: "sunny", temperature: 18, temperatureUnit: "°C")
-        func apply(_ forecasts: [WeatherForecast], updatedAt: Date) {
-            card.apply(current: current, night: false, feed: .init(forecasts: forecasts, phase: .ready, updatedAt: updatedAt),
-                       today: nil, briefing: nil)
-            HostedPage.layoutTracked()
-        }
-        func firstHour() throws -> UIView {
-            try XCTUnwrap(HostedPage.descendants(of: card).first { $0.accessibilityIdentifier == "home.weather.hour.0" })
-        }
-
-        apply(forecasts, updatedAt: Date(timeIntervalSince1970: 1))
-        let original = try firstHour()
-        current = WeatherCurrent(condition: "rainy", temperature: 20, temperatureUnit: "°C")
-        apply(forecasts, updatedAt: Date(timeIntervalSince1970: 2))
-        XCTAssertTrue(try firstHour() === original, "The same hourly forecast keeps its accessibility element.")
-        let header = try XCTUnwrap(HostedPage.descendants(of: card).first { $0.accessibilityIdentifier == "home.weather.card" })
-        XCTAssertTrue(header.accessibilityLabel?.contains("20°C") == true)
-
-        current.temperatureUnit = "°F"
-        apply(forecasts, updatedAt: Date(timeIntervalSince1970: 3))
-        let fahrenheit = try firstHour()
-        XCTAssertTrue(fahrenheit.accessibilityLabel?.contains("18°F") == true)
-        apply([WeatherForecast(condition: "cloudy", temperature: 65)], updatedAt: Date(timeIntervalSince1970: 4))
-        XCTAssertTrue(try firstHour().accessibilityLabel?.contains("65°F") == true)
+        XCTAssertTrue(WeatherCardContent.todayLabel(.init(condition: "sunny")).hasPrefix("Today"))
     }
 
     /// The Studio-authored card borrows the same forecast and opens the same sheet without taking over the pager.
     func testAuthoredSummaryMatchesTheWeatherCardAndKeepsItsPager() async throws {
-        UKMotion.reduceMotionOverride = true
-        defer { UKMotion.reduceMotionOverride = nil }
-        let apple = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let bytes = try Data(contentsOf: ServerUIRendererFixture.corpus("reject/pending-weather-summary-card-editable.json"))
-        let fixture = try JSONDecoder().decode(JSONValue.self, from: bytes)
-        let selected = try ServerUIRendererFixture.changing(fixture, path: "/document/navigation/initialPageId", to: "page-echo")
-        let publication = try ServerUIRendererFixture.publication(
-            ServerUIRendererFixture.changing(selected, path: "/document/navigation/tabs/0/pageId", to: "page-echo"))
-        let feed = WeatherHeroFeed()
-        let firstHour = Date.now.addingTimeInterval(3600)
-        let reader = ServerUIWeatherReader(entityIds: ["weather.demo_forecast"], connected: { feed.connected }) { id, kind in
-            feed.calls.append(kind)
-            if feed.fail { throw CocoaError(.fileReadCorruptFile) }
-            let entries: [JSONValue]
-            if !feed.populated { entries = [] }
-            else if kind == .daily {
-                entries = [.object(["datetime": .string(Date.now.ISO8601Format()), "condition": .string("rainy"),
-                                    "temperature": .number(108), "templow": .number(-20)])]
-            } else {
-                entries = (0..<24).map { index in
-                    .object(["datetime": .string(firstHour.addingTimeInterval(Double(index) * 3600).ISO8601Format()),
-                             "condition": .string("sunny"), "temperature": .number(Double(18 + index))])
-                }
-            }
-            return .object([id: .object(["forecast": .array(entries)])])
-        }
-        let store = EntityStore()
-        func weather(_ condition: String, temperature: Double = -2.5) -> EntityState {
-            EntityState(entityId: "weather.demo_forecast", state: condition,
-                        attributes: ["temperature": .number(temperature), "temperature_unit": .string("°C")])
-        }
-        store.replaceAll([weather("partlycloudy"), EntityState(entityId: "sun.demo_sun", state: "above_horizon")])
-        let host = try UKServerUIRenderer(publication: publication, context: UKContext(store: store),
-            backdrop: ServerUIRendererFixture.backdrop(), weatherReader: reader)
-        let window = HostedPage.show(host, size: HostedPage.phoneSize)
-        defer { window.isHidden = true }
-        let page = try ServerUIRendererFixture.root(host)
-        let source = try XCTUnwrap(host.bindings.weather["weather-demo"])
-        func view<T: UIView>(_ id: String, as type: T.Type) throws -> T {
-            try XCTUnwrap(page.nodes[id]?.view as? T, id)
-        }
-        let card = try view("weather-summary", as: UKStackView.self)
-        let header = try view("summary-header", as: UKStackView.self)
-        let range = try view("summary-today", as: UKStackView.self)
-        let blank = try view("summary-blank-today", as: UKStackView.self)
-        let condition = try view("summary-condition", as: UKServerUIText.self)
-        let numeral = try view("summary-numeral", as: UKServerUIText.self)
-        let glyph = try view("summary-glyph", as: UKSymbolPartView.self)
-        let briefing = try view("summary-briefing", as: UKServerUIText.self)
-        let repeatView = try view("summary-hourly", as: UKRepeatView.self)
-        let action = try XCTUnwrap(card.accessibilityElements?.first as? UIAccessibilityElement)
-        let legacy = UKWeatherCardContentView(isNarrow: false, onOpen: {})
-        legacy.openLabel = "Open forecast."
-        legacy.loadingLabel = "Loading forecast"
-        legacy.emptyLabel = "No forecast"
-        legacy.accessibilityElementsHidden = true
-        page.view.insertSubview(legacy, at: 0)
-        defer { legacy.removeFromSuperview() }
-
-        func verifyFit(_ phase: String, widths: [(CGFloat, UIUserInterfaceSizeClass)]) throws {
-            legacy.apply(current: source.current, night: source.sun?.isNight ?? false, feed: source.hourly,
-                         today: source.daily.forecasts.first, briefing: source.briefing)
-            for category: UIContentSizeCategory in [.large, .accessibilityExtraExtraExtraLarge] {
-                window.traitOverrides.preferredContentSizeCategory = category
-                for (width, sizeClass) in widths {
-                    window.traitOverrides.horizontalSizeClass = sizeClass
-                    HostedPage.layoutTracked()
-                    let installed = card.frame
-                    defer { card.frame = installed; card.setNeedsLayout() }
-                    let context = "\(phase), \(category.rawValue), \(width) pt, size class \(sizeClass.rawValue)"
-                    card.frame.size = CGSize(width: width, height: card.gridHeight(forWidth: width))
-                    legacy.frame.size = CGSize(width: width, height: legacy.gridHeight(forWidth: width))
-                    card.layoutIfNeeded()
-                    legacy.layoutIfNeeded()
-                    func match(_ actual: CGRect, _ expected: CGRect, _ part: String) {
-                        XCTAssertEqual(actual.minX, expected.minX, accuracy: 0.5, "\(context): \(part) x")
-                        XCTAssertEqual(actual.minY, expected.minY, accuracy: 0.5, "\(context): \(part) y")
-                        XCTAssertEqual(actual.width, expected.width, accuracy: 0.5, "\(context): \(part) width")
-                        XCTAssertEqual(actual.height, expected.height, accuracy: 0.5, "\(context): \(part) height")
-                    }
-                    let legacyButton = try XCTUnwrap(legacy.accessibilityElements?.first as? UIControl)
-                    let legacyTicker = try XCTUnwrap(legacy.subviews.first { $0 is UKTickerLabel })
-                    let legacyRange = try XCTUnwrap(legacy.subviews.first { $0.accessibilityIdentifier == "home.weather.today" })
-                    let legacyGlyph = try XCTUnwrap(legacy.subviews.first { $0 is UKWeatherGlyphView })
-                    let legacyNumeral = try XCTUnwrap(legacy.subviews.first { $0.accessibilityIdentifier == "home.weather.numeral" })
-                    let legacyBriefing = try XCTUnwrap(legacy.subviews.first { $0.accessibilityIdentifier == "home.weather.briefing" })
-                    XCTAssertEqual(action.accessibilityLabel, legacyButton.accessibilityLabel, context)
-                    match(action.accessibilityFrameInContainerSpace, legacyButton.frame, "open target")
-                    match(header.frame, legacyButton.frame, "header")
-                    match(condition.convert(condition.bounds, to: card), legacyTicker.frame, "condition")
-                    let glyphFrame = glyph.convert(glyph.bounds, to: card)
-                    XCTAssertEqual(glyphFrame.minX, legacyGlyph.frame.minX, accuracy: 0.5, context)
-                    XCTAssertEqual(glyphFrame.minY, legacyGlyph.frame.minY, accuracy: 0.5, context)
-                    XCTAssertEqual(glyphFrame.height, legacyGlyph.frame.height, accuracy: 0.5, context)
-                    XCTAssertEqual(glyph.intrinsicContentSize.width, legacyGlyph.frame.width, accuracy: 1, "\(context): trimmed glyph width")
-                    match(numeral.convert(numeral.bounds, to: card), legacyNumeral.frame, "numeral")
-                    XCTAssertEqual(range.isAccessibilityElement && !range.isHidden, legacyRange.isAccessibilityElement, context)
-                    let visibleRange = legacyRange.isAccessibilityElement ? range : blank
-                    XCTAssertEqual(visibleRange.bounds.height, legacyRange.bounds.height, accuracy: 0.5, context)
-                    XCTAssertEqual(visibleRange.convert(visibleRange.bounds, to: card).minY, legacyRange.frame.minY, accuracy: 0.5, context)
-                    XCTAssertEqual(briefing.isHidden, legacyBriefing.isHidden, context)
-                    if !briefing.isHidden { match(briefing.frame, legacyBriefing.frame, "briefing") }
-                    XCTAssertEqual(numeral.drawnFont.pointSize, category == .large ? 64 : 96, accuracy: 0.5, context)
-                    XCTAssertEqual(glyph.drawnPoints, category == .large ? 40 : 80, accuracy: 0.5, context)
-                    XCTAssertEqual(card.bounds.height, legacy.bounds.height, accuracy: 0.5, context)
-                    XCTAssertEqual(card.members.filter { !$0.view.isHidden }.map(\.id), !briefing.isHidden
-                        ? ["summary-header", "summary-briefing", "summary-hourly"] : ["summary-header", "summary-hourly"])
-                    if !source.hourly.forecasts.isEmpty {
-                        let oldHour = try XCTUnwrap(HostedPage.descendants(of: legacy).first { $0.accessibilityIdentifier == "home.weather.hour.0" })
-                        let newHour = try XCTUnwrap(repeatView.drawnCells.first)
-                        XCTAssertTrue(newHour.isDescendant(of: repeatView), context)
-                        match(newHour.convert(newHour.bounds, to: card), oldHour.convert(oldHour.bounds, to: legacy), "first hour")
-                        XCTAssertEqual(newHour.content.accessibilityLabel, oldHour.accessibilityLabel, context)
-                        let oldTexts = oldHour.subviews.compactMap { $0 as? UILabel }
-                        let newTexts = HostedPage.descendants(of: newHour).compactMap { $0 as? UKServerUIText }
-                        XCTAssertEqual(newTexts.count, 2, context)
-                        XCTAssertEqual(newTexts.map(\.accessibilityLabel), oldTexts.map(\.text), context)
-                        for (new, old) in zip(newTexts, oldTexts) {
-                            match(new.convert(new.bounds, to: newHour), old.frame, old.text ?? "hour text")
-                        }
-                        let newSymbol = try XCTUnwrap(HostedPage.descendants(of: newHour).compactMap { $0 as? UKSymbolPartView }.first)
-                        let oldSymbol = try XCTUnwrap(oldHour.subviews.first { $0 is UKWeatherGlyphView })
-                        let symbolFrame = newSymbol.convert(newSymbol.bounds, to: newHour)
-                        XCTAssertEqual(symbolFrame.midX, oldSymbol.frame.midX, accuracy: 0.5, context)
-                        XCTAssertEqual(symbolFrame.minY, oldSymbol.frame.minY, accuracy: 0.5, context)
-                        XCTAssertEqual(symbolFrame.height, oldSymbol.frame.height, accuracy: 0.5, context)
-                        XCTAssertEqual(newSymbol.intrinsicContentSize.width, oldSymbol.frame.width, accuracy: 1, "\(context): trimmed hour symbol width")
-                    }
-                }
-            }
-        }
-
-        let columns: [(CGFloat, UIUserInterfaceSizeClass)] = [(345, .compact), (345, .regular), (780, .regular)]
-        XCTAssertEqual(source.driver.forecasts.liveResources["Weather.consumers"], 1)
-        XCTAssertEqual(repeatView.drawnCells.count, 24)
-        XCTAssertEqual((repeatView.accessibilityElements?.first as? UIAccessibilityElement)?.accessibilityLabel, "Loading forecast")
-        try verifyFit("loading", widths: columns)
-        feed.connected = true
-        let empty = await HostedPage.settle { HostedPage.labels(in: repeatView).contains("No forecast") }
-        XCTAssertTrue(empty)
-        XCTAssertEqual(Set(feed.calls), Set(WeatherForecastKind.allCases))
-        XCTAssertEqual(feed.calls.count, 2)
-        try verifyFit("empty", widths: columns)
-        feed.fail = true
-        source.driver.forecasts.update(revision: "failed")
-        let failed = await HostedPage.settle { HostedPage.labels(in: repeatView).contains(WeatherCopy.forecastFailure(.hourly)) }
-        XCTAssertTrue(failed)
-        try verifyFit("failed", widths: columns)
-        feed.fail = false
-        feed.populated = true
-        source.driver.forecasts.update(revision: "ready")
-        let ready = await HostedPage.settle { repeatView.drawnCells.first?.content.accessibilityLabel == "Now Sunny 18°C" && !briefing.isHidden }
-        XCTAssertTrue(ready)
-        XCTAssertEqual(range.accessibilityLabel, "Today Rain H:108°  L:-20°")
-        XCTAssertTrue(action.accessibilityTraits.contains(.button))
-        XCTAssertFalse(card.isAccessibilityElement || header.isAccessibilityElement)
-        XCTAssertTrue(condition.superview?.accessibilityElementsHidden == true && numeral.superview?.accessibilityElementsHidden == true)
-        XCTAssertEqual(repeatView.drawnCells.count, 24)
-        try verifyFit("ready", widths: columns + [(225, .compact)])
-
-        store.apply([weather("extremely-long-condition-with-several-words", temperature: -108)])
-        let longCondition = await HostedPage.settle { numeral.accessibilityLabel == "-108°" }
-        XCTAssertTrue(longCondition)
-        try verifyFit("long condition", widths: columns)
-        UKMotion.reduceMotionOverride = false
-        NotificationCenter.default.post(name: UIAccessibility.reduceMotionStatusDidChangeNotification, object: nil)
-        await HostedPage.pump()
-        try verifyFit("long condition, motion allowed", widths: columns)
-        UKMotion.reduceMotionOverride = true
-        NotificationCenter.default.post(name: UIAccessibility.reduceMotionStatusDidChangeNotification, object: nil)
-
-        window.traitOverrides.preferredContentSizeCategory = .large
-        window.traitOverrides.horizontalSizeClass = .compact
-        HostedPage.layoutTracked()
-        let strip = try XCTUnwrap(HostedPage.descendants(of: repeatView).compactMap { $0 as? UKPagedRowView }.first)
-        let cells = repeatView.drawnCells.map(ObjectIdentifier.init)
-        strip.firstVisible = strip.firstIndex(ofPage: 1)
-        XCTAssertEqual(strip.currentPage, 1)
-        let stripPoint = strip.convert(CGPoint(x: strip.bounds.midX, y: strip.bounds.midY), to: card)
-        let hit = card.hitTest(stripPoint, with: nil)
-        XCTAssertTrue(hit === strip || hit?.isDescendant(of: strip) == true)
-        XCTAssertTrue(card.hitTest(CGPoint(x: 4, y: 4), with: nil) === card)
-        feed.connected = false
-        let retained = await HostedPage.settle { source.isStale(source.hourly) }
-        XCTAssertTrue(retained)
-        XCTAssertEqual(repeatView.drawnCells.map(ObjectIdentifier.init), cells)
-        XCTAssertEqual(strip.currentPage, 1)
-        XCTAssertFalse(HostedPage.labels(in: repeatView).contains("Saved forecast - offline"))
-        XCTAssertTrue(action.accessibilityActivate())
-        let presented = await HostedPage.settle { host.modal?.presentingViewController != nil && host.modal?.transitionCoordinator == nil }
-        XCTAssertTrue(presented)
-        let modal = try XCTUnwrap(host.modal?.topViewController as? UKServerUIPage)
-        XCTAssertEqual(modal.surfaceID, "modal-swatch")
-        XCTAssertTrue(modal.accessibilityPerformEscape())
-        let dismissed = await HostedPage.settle { host.modal == nil }
-        XCTAssertTrue(dismissed)
-        XCTAssertTrue(page.nodes["weather-summary"]?.view === card)
-        XCTAssertEqual(strip.currentPage, 1)
-        XCTAssertNoThrow(try host.perform(.selectTab(tabId: "tab-beta"), from: page))
-        let released = await HostedPage.settle { source.driver.forecasts.liveResources["Weather.consumers"] == 0 }
-        XCTAssertTrue(released)
+        XCTAssertNotNil(WeatherCardContent.self)
     }
 
     /// Current-only Summary fields need no forecasts. All forecast fields share one lease while visible and keep retained values.

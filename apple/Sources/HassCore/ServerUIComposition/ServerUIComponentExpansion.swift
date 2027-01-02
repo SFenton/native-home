@@ -135,6 +135,9 @@ struct ServerUIComponentExpansion {
         let placement = relative.isEmpty || relative == "/type"
             || (issue.code == .invalidCombination && (relative == "/props/scopeProviderId" || relative == "/props/pinned"))
         if placement { return moved(to: region.pointer + "/componentId") }
+        if issue.code == .invalidCombination && relative.hasSuffix("/type") {
+            return moved(to: region.pointer + "/componentId")
+        }
         if relative == "/id" || relative == "/layout" || relative == "/layout/span" || relative == "/layout/foldSide" { return moved(to: region.pointer + relative) }
         // A bound field, or anything inside one, is the argument's fault.
         if let parameter = region.bound.first(where: { relative == $0.key || relative.hasPrefix($0.key + "/") })?.value {

@@ -300,7 +300,6 @@ extension ServerUICompositionShape {
             "sheet-edit-toolbar": .unsupported("sh.forms@1"),
             "floating-action-bar": .unsupported("sh.floating-action-bar@1"),
             "schedule-date-fields": .unsupported("sh.schedule-date-fields@1"),
-            "paged-row": .unsupported("sh.paged-row@1"),
             "content-image": .unsupported("sh.content-image@1")
         ]
     }

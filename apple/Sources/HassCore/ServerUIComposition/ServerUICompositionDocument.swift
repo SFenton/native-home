@@ -677,7 +677,7 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         case settingsLink(SettingsLink), remote(Remote), accountHeader(AccountHeader)
         case settingsControl(ServerUISettingsControl)
         case section(Section), row(Row), localTabs(LocalTabs), localControl(LocalControl), boundControl(BoundControl)
-        case infoBox(InfoBox), statusPill(StatusPill), pagedRow(PagedRow)
+        case infoBox(InfoBox), statusPill(StatusPill), carousel(ServerUICarousel)
         case button(Button), rowCollection(RowCollection)
         case collection(Collection), form(Form), recipePart(RecipePart), pinnedActions(PinnedActions)
         case statusChip(StatusChip), statusRail(StatusRail), roomOverviewTile(RoomOverviewTile)
@@ -712,7 +712,7 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
             case .section(let value): value.node
             case .infoBox(let value): value.node
             case .statusPill(let value): value.node
-            case .pagedRow(let value): value.node
+            case .carousel(let value): value.node
             case .row(let value): value.node
             case .localTabs(let value): value.node
             case .localControl(let value): value.node

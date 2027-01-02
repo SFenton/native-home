@@ -25,7 +25,7 @@ extension UIScrollView {
 public final class UKPageIndicator: UIView {
     public var page: Int { didSet { if page != oldValue { updateMarks(animated: true) } } }
     public var pageCount: Int { didSet { rebuildMarks() } }
-    public let label: String
+    public var label: String
     /// The colour of the current dot and the count; the other dots are a fainter tone of it.
     public var ink: UIColor { didSet { updateMarks(animated: false) } }
     public var onSelect: (Int) -> Void
@@ -34,6 +34,8 @@ public final class UKPageIndicator: UIView {
     private let dots = UIStackView()
     private let countLabel = UILabel()
     private var dotViews: [UIView] = []
+    private var dotTargets: [UIControl] = []
+    private var zones: [UIControl] = []
     private var widthConstraints: [NSLayoutConstraint] = []
 
     public init(page: Int, pageCount: Int, label: String, identifier: String, ink: UIColor? = nil,
@@ -60,6 +62,7 @@ public final class UKPageIndicator: UIView {
         for forward in [false, true] {
             let zone = UIControl()
             zone.addAction(UIAction { [weak self] _ in self?.select(forward: forward) }, for: .touchUpInside)
+            zones.append(zone)
             addSubview(zone)
             zone.translatesAutoresizingMaskIntoConstraints = false
             NSLayoutConstraint.activate([
@@ -87,22 +90,40 @@ public final class UKPageIndicator: UIView {
 
     private func rebuildMarks() {
         dotViews.forEach { $0.removeFromSuperview() }
+        dotTargets.forEach { $0.removeFromSuperview() }
         dotViews = []
+        dotTargets = []
         widthConstraints = []
         let showsCount = !alwaysDots && PageIndicator.showsCount(pageCount: pageCount)
+        dots.spacing = alwaysDots ? 0 : HassTokens.Spacing.xs + 2
+        zones.forEach { $0.isHidden = alwaysDots }
         dots.isHidden = showsCount
         countLabel.isHidden = !showsCount
         if !showsCount {
-            for _ in 0..<max(1, pageCount) {
+            for index in 0..<max(1, pageCount) {
                 let dot = UIView()
                 dot.layer.cornerRadius = 3.5
                 dot.translatesAutoresizingMaskIntoConstraints = false
                 let width = dot.widthAnchor.constraint(equalToConstant: 7)
-                width.isActive = true
-                dot.heightAnchor.constraint(equalToConstant: 7).isActive = true
                 widthConstraints.append(width)
                 dotViews.append(dot)
-                dots.addArrangedSubview(dot)
+                if alwaysDots {
+                    let target = UIControl()
+                    target.isAccessibilityElement = false
+                    target.translatesAutoresizingMaskIntoConstraints = false
+                    target.widthAnchor.constraint(equalToConstant: 30).isActive = true
+                    target.heightAnchor.constraint(equalToConstant: 44).isActive = true
+                    target.addSubview(dot)
+                    NSLayoutConstraint.activate([dot.centerXAnchor.constraint(equalTo: target.centerXAnchor),
+                        dot.centerYAnchor.constraint(equalTo: target.centerYAnchor), width, dot.heightAnchor.constraint(equalToConstant: 7)])
+                    target.addAction(UIAction { [weak self] _ in self?.onSelect(index) }, for: .touchUpInside)
+                    dotTargets.append(target)
+                    dots.addArrangedSubview(target)
+                } else {
+                    width.isActive = true
+                    dot.heightAnchor.constraint(equalToConstant: 7).isActive = true
+                    dots.addArrangedSubview(dot)
+                }
             }
         }
         updateMarks(animated: false)

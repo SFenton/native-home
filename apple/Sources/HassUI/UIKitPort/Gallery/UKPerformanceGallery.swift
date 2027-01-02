@@ -34,7 +34,9 @@ enum UKPerformanceGallery {
                 super.viewDidLoad(); view.backgroundColor = .systemBackground; title = "Repeat"
                 let rows = (0..<500).map { ServerUIRepeatEvaluation.Row(row: .object(["id": .string("\($0)")]), key: "s:\($0)", index: $0, baseIndex: $0) }
                 if kind == "strip" {
-                    let strip = UKServerUIRepeatStrip(); strip.configure(.init(layout: .horizontalCarousel)) { _ in let label = UILabel(); label.text = "Item"; return label }
+                    let strip = UKServerUIRepeatCarousel(); var props = ServerUIRepeatCollection(layout: .horizontalCarousel)
+                    props.carousel = .init(sizing: .width(minItemWidth: 160, maxItemWidth: 240), snap: .page)
+                    strip.configure(props) { _ in let label = UILabel(); label.text = "Item"; return label }
                     strip.apply(rows); view.addSubview(strip); strip.frame = .init(x: 16, y: 120, width: view.bounds.width - 32, height: 100)
                 } else {
                     let list = UKServerUIRepeatCollection(layout: .list); list.configure(.init(layout: .list)) { _ in let label = UILabel(); label.text = "Item"; return label }

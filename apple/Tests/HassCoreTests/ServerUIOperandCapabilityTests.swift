@@ -25,17 +25,18 @@ struct ServerUIOperandCapabilityTests {
 
     private func repeatFixture(_ file: String, capability: String, fields: [String: JSONValue]) throws -> JSONValue {
         guard case .object(var envelope) = try corpus(file), case .object(var document) = envelope["document"],
-              var pages = document["pages"]?.array, case .object(var page) = pages[2],
+              var pages = document["pages"]?.array, let pageIndex = pages.firstIndex(where: { $0["components"]?.array?.first?["type"]?.string == "repeat" }),
+              case .object(var page) = pages[pageIndex],
               var components = page["components"]?.array, case .object(var component) = components[0],
               case .object(var props) = component["props"] else { throw CocoaError(.fileReadCorruptFile) }
         for (key, value) in fields { props[key] = value }
         component["props"] = .object(props)
         components[0] = .object(component)
         page["components"] = .array(components)
-        pages[2] = .object(page)
+        pages[pageIndex] = .object(page)
         document["pages"] = .array(pages)
         envelope["document"] = .object(document)
-        let capabilities = try #require(envelope["capabilities"]?.array).compactMap(\.string) + [capability]
+        let capabilities = Set(try #require(envelope["capabilities"]?.array).compactMap(\.string) + [capability])
         envelope["capabilities"] = .array(capabilities.sorted().map(JSONValue.string))
         return .object(envelope)
     }
@@ -174,23 +175,23 @@ struct ServerUIOperandCapabilityTests {
         #expect(throws: ServerUICompositionError(.capabilityManifestMismatch, "/capabilities")) { try decode(undeclared) }
     }
 
-    @Test func repeatPagingOptionsRequireTheDeclaredCapabilityAndEnabledButtons() throws {
-        let capability = "sh.repeat-paging-options@1"
-        let fixture = try repeatFixture("accept/repeat-paging-full.json", capability: capability, fields: [
-            "paging": .object(["compact": .number(6), "regular": .number(9), "buttons": "regular-width", "sizing": "window-class",
-                               "buttonPlacement": "edges", "previousLabel": "Previous", "nextLabel": "Next"])
+    @Test func repeatCarouselRequiresTheDeclaredCapabilityAndEnabledButtons() throws {
+        let capability = "sh.carousel@1"
+        let fixture = try repeatFixture("accept/repeat-collection-carousel.json", capability: capability, fields: [
+            "carousel": .object(["sizing": .object(["type": "count", "compact": .number(6), "regular": .number(9)]), "snap": "page",
+                                 "buttons": "regular-width", "buttonPlacement": "edges", "previousLabel": "Previous", "nextLabel": "Next"])
         ])
         let publication = try decode(fixture)
-        #expect(publication.capabilities.contains("sh.repeat-paging-options@1"))
-        let ordinary = try decode(corpus("accept/repeat-paging-full.json"))
-        #expect(!ordinary.capabilities.contains("sh.repeat-paging-options@1"))
+        #expect(publication.capabilities.contains(capability))
+        let ordinary = try decode(corpus("accept/repeat-collection-carousel.json"))
+        #expect(ordinary.capabilities.contains(capability))
         #expect(throws: ServerUICompositionError(.capabilityManifestMismatch, "/capabilities")) {
-            try decode(replacing(fixture, capabilities: ordinary.capabilities))
+            try decode(replacing(fixture, capabilities: ordinary.capabilities.filter { $0 != capability }))
         }
-        let disabled = try repeatFixture("accept/repeat-paging-full.json", capability: capability, fields: [
-            "paging": .object(["compact": .number(6), "regular": .number(9), "buttons": "never", "buttonPlacement": "edges"])
+        let disabled = try repeatFixture("accept/repeat-collection-carousel.json", capability: capability, fields: [
+            "carousel": .object(["sizing": .object(["type": "count", "compact": .number(6), "regular": .number(9)]), "snap": "page", "buttons": "never", "buttonPlacement": "edges"])
         ])
-        #expect(throws: ServerUICompositionError(.invalidCombination, "/document/pages/2/components/0/props/paging/buttonPlacement")) {
+        #expect(throws: ServerUICompositionError(.invalidCombination, "/document/pages/0/components/0/props/carousel/buttonPlacement")) {
             try decode(disabled)
         }
     }

@@ -14,7 +14,7 @@ extension ServerUICompositionDocument.Component {
         switch self {
         case .grid(var item): item.children = all(item.children); value = .grid(item)
         case .section(var item): item.children = all(item.children); value = .section(item)
-        case .pagedRow(var item): item.children = all(item.children); value = .pagedRow(item)
+        case .carousel(var item): item.children = all(item.children); value = .carousel(item)
         case .pinnedActions(var item): item.children = all(item.children); value = .pinnedActions(item)
         case .statusRail(var item): item.children = all(item.children); value = .statusRail(item)
         case .roomSection(var item): item.children = all(item.children); value = .roomSection(item)

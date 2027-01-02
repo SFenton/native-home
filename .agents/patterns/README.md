@@ -14,6 +14,7 @@ The 99% Studio rule: compose and configure generic ServerUI primitives; hardcode
 |---|---|
 | Surface and navigation | [page-base](page-base.md), [page-backdrop](page-backdrop.md), [modal-sheet](modal-sheet.md), [modal-inventory](modal-inventory.md), [overlay](overlay.md), [routes](routes.md) |
 | Grid and layout | [dynamic-grid](dynamic-grid.md), [hinge-avoidance](hinge-avoidance.md), [scroll-fit](scroll-fit.md), [scroll-frame-rate](scroll-frame-rate.md), [header-edge-fade](header-edge-fade.md) |
+| Paging | [carousel](carousel.md), [page-indicator](page-indicator.md), [repeat-collection](repeat-collection.md) |
 | Rows and tiles | [rows](rows.md), [module-list](module-list.md), [entity-tile](entity-tile.md), [action-tiles](action-tiles.md), [tile-swipe](tile-swipe.md), [check-row](check-row.md), [swipe-row](swipe-row.md), [list-row-removal](list-row-removal.md) |
 | Tabs and form flow | [server-ui-tab-areas](server-ui-tab-areas.md), [server-ui-data-flow](server-ui-data-flow.md), [server-ui-form-flow](server-ui-form-flow.md), [settings-section](settings-section.md), [schedule-date-fields](schedule-date-fields.md), [option-picker](option-picker.md) |
 | Controls | [continuous-commit](continuous-commit.md), [dial](dial.md), [thermostat-dial](thermostat-dial.md), [server-ui-chart-gauge](server-ui-chart-gauge.md), [floating-actions](floating-actions.md), [map-controls](map-controls.md) |
@@ -71,6 +72,7 @@ The 99% Studio rule: compose and configure generic ServerUI primitives; hardcode
 | [state-message.md](state-message.md) | `HassUI/UIKitPort/Design/UKStateMessage.swift` | `EmptyState` |
 | [info-box.md](info-box.md) | `HassDesign/InfoBox.swift` | `src/components/core/InfoBox.tsx` |
 | [page-indicator.md](page-indicator.md) | `HassDesign/PageIndicator.swift` | none (native only; web carousel dots) |
+| [carousel.md](carousel.md) | `HassCore/ServerUIComposition/ServerUICarouselLayout.swift`, `HassUI/UIKitPort/Design/UKCarouselView.swift` | Studio CarouselTrack |
 | [status-pill.md](status-pill.md) | `HassDesign/StatusPill.swift` | `src/components/core/StatusPill.tsx` |
 | [option-picker.md](option-picker.md) | `HassDesign/OptionPickerSheet.swift` | `src/components/core/OptionPickerDialog.tsx` |
 | [bedroom-devices.md](bedroom-devices.md) | `HassUI/Features/Bedroom/BedSideSheet.swift`, `HassUI/Features/Bedroom/WakeLightSheet.swift` | `src/components/hass/wakeLights/`, Bed in `DashboardViewPage.tsx` |
@@ -102,4 +104,4 @@ Standing rules from the duplication audit (evidence: [archive/audit](../archive/
 - Journeys subclass `JourneyTestCase` ([devices](../testing/apple/devices.md)).
 - Warnings and errors use `InlineAlert`; Form section headers and footers use `FormHeader`/`FormFooter` (the system secondary label is about 3.3:1 on the sheet background).
 
-See [repeat collection](repeat-collection.md) for keyed rows, section scope and retained actions.
+See [repeat collection](repeat-collection.md) for keyed rows, section scope and retained actions, and [carousel](carousel.md) for static and repeating tracks.

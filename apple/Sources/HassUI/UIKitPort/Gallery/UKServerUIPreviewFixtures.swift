@@ -26,6 +26,7 @@ final class UKServerUIPreviewFixtures: UKServerUIAccountProvider {
     /// The state flags this preview was launched with (``UKServerUIPreviewFlags``).
     let flags: UKServerUIPreviewFlags
     let store: EntityStore
+    private let appState = UKServerUIAppStateSource(push: nil)
     let caller: UKServerUIPreviewFixtureCaller
     let recordService: UKServerUIPreviewFixtureRecords
     /// The signed-in person's key, which the gallery's resident-aware nodes read.
@@ -83,7 +84,7 @@ final class UKServerUIPreviewFixtures: UKServerUIAccountProvider {
 
     deinit { UserDefaults().removePersistentDomain(forName: defaultsName) }
 
-    var context: UKContext { UKContext(store: store, caller: caller) }
+    var context: UKContext { UKContext(store: store, caller: caller).with { $0.appState = appState } }
     var account: UKServerUIAccountValue {
         isCurrent ? .ready(name: name, server: "Isolated gallery", avatar: nil) : .unavailable
     }
@@ -182,7 +183,7 @@ final class UKServerUIPreviewFixtures: UKServerUIAccountProvider {
         let entities = UKServerUIProductionProviders.entitySources(of: document)
         let local = try localState(for: document)
         var result = flows.collections(for: document, window: flowWindow, start: true, hostKey: entities) {
-            var host = UKServerUIProductionProviders.flowHost(store: store, feed: nil, entitySources: entities, user: { nil }, appState: nil,
+            var host = UKServerUIProductionProviders.flowHost(store: store, feed: UKServerUIPreviewFlowFeed(flags: flags), entitySources: entities, user: { nil }, appState: appState,
                                                    call: { [recordPassing, weak local] domain, service, _, data, _ in
                 if let value = local?.values["w04-search"]?.json.string { recordPassing.search(value) }
                 if let result = try recordPassing.call(domain, service, data) { return result }
@@ -214,7 +215,7 @@ final class UKServerUIPreviewFixtures: UKServerUIAccountProvider {
                           arguments: [String: JSONValue]) -> ServerUIRowCollection? {
         guard case .pipeline(_, let flow)? = document.dataSources.first(where: { $0.id == source }) else { return nil }
         let entities = UKServerUIProductionProviders.entitySources(of: document)
-        var host = UKServerUIProductionProviders.flowHost(store: store, feed: nil, entitySources: entities, user: { nil }, appState: nil,
+        var host = UKServerUIProductionProviders.flowHost(store: store, feed: UKServerUIPreviewFlowFeed(flags: flags), entitySources: entities, user: { nil }, appState: appState,
                                                           call: { _, _, _, _, _ in throw UKServerUIRendererError(code: .unavailableSource, pointer: "/preview/gallery") })
         host.presentArg = { arguments[$0] }
         host.localState = { [weak self] id in self?.localState?.values[id]?.json }

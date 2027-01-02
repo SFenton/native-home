@@ -7,6 +7,7 @@
   "capabilities": [
     "sh.backdrop@1",
     "sh.bindings@1",
+    "sh.carousel@1",
     "sh.chrome@1",
     "sh.composition@1",
     "sh.conditions@1",
@@ -153,8 +154,11 @@
                 "id"
               ],
               "carousel": {
-                "minItemWidth": 160,
-                "maxItemWidth": 240,
+                "sizing": {
+                  "type": "width",
+                  "minItemWidth": 160,
+                  "maxItemWidth": 240
+                },
                 "snap": "page",
                 "indicator": "pill-dots",
                 "buttons": "regular-width",

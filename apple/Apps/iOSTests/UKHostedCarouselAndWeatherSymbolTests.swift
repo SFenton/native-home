@@ -1,0 +1,145 @@
+import HassCore
+import UIKit
+import XCTest
+@testable import HassUI
+
+@MainActor
+final class UKHostedCarouselAndWeatherSymbolTests: XCTestCase {
+    override func tearDown() async throws {
+        HostedPage.hideTracked(); HostedPage.resetGlobals()
+        try await super.tearDown()
+    }
+
+    private final class HeightView: UIView, UKGridMeasuring {
+        var height: CGFloat = 40
+        func gridHeight(forWidth width: CGFloat) -> CGFloat { height }
+    }
+
+    private func track(_ presentation: ServerUICarouselPresentation, _ items: [UKCarouselView.Item], width: CGFloat = 370, gap: CGFloat = 8) -> UKCarouselView {
+        let track = UKCarouselView()
+        track.configure(presentation, spacing: gap)
+        track.apply(items)
+        track.frame = .init(x: 0, y: 0, width: width, height: 250)
+        track.layoutIfNeeded()
+        return track
+    }
+
+    func testHeterogeneousLiveHeightAndVisibilityReflow() {
+        let first = HeightView(), second = HeightView()
+        second.height = 120
+        let items = [UKCarouselView.Item(id: "first", view: first), .init(id: "second", view: second)]
+        let track = track(.init(sizing: .page, snap: .page, peek: 32), items)
+        XCTAssertEqual(track.gridHeight(forWidth: 370), 120)
+        second.height = 180
+        track.invalidateFit()
+        XCTAssertEqual(track.gridHeight(forWidth: 370), 180)
+        track.show(page: 1, animated: false)
+        XCTAssertEqual(track.currentPage, 1)
+        track.apply([items[0]])
+        track.show(page: 0, animated: false)
+        XCTAssertEqual(track.gridHeight(forWidth: 370), 40)
+        track.apply([])
+        XCTAssertEqual(track.gridHeight(forWidth: 370), 0)
+    }
+
+    func testPeekStrideSnapKeyboardAndReduceMotion() {
+        let items = (0..<3).map { UKCarouselView.Item(id: "\($0)", view: HeightView()) }
+        let track = track(.init(sizing: .page, snap: .page, peek: 32), items)
+        XCTAssertEqual(track.geometry?.itemWidth, 330)
+        XCTAssertEqual(track.geometry?.pageStops, [0, 338, 676])
+        XCTAssertFalse(track.isPagingEnabled)
+        XCTAssertEqual(track.decelerationRate, .fast)
+        UKMotion.reduceMotionOverride = true
+        track.show(page: 2)
+        XCTAssertEqual(track.currentPage, 2)
+        XCTAssertEqual(track.contentOffset.x, 676)
+        XCTAssertTrue(track.keyCommands?.count == 4)
+        let item = self.track(.init(sizing: .width(minItemWidth: 44, maxItemWidth: 44), snap: .item, peek: 32), items, width: 150, gap: 16)
+        XCTAssertEqual(item.geometry?.pageStops, [0, 14, 14])
+        XCTAssertEqual(item.geometry?.snapStops, [0, 14, 14])
+        XCTAssertEqual(item.geometry?.currentPage(offset: 14), 2)
+    }
+
+    func testKeyedRowsUpdateInPlaceAndAnchorAcrossReflow() {
+        let strip = UKServerUIRepeatCarousel()
+        var props = ServerUIRepeatCollection(layout: .horizontalCarousel)
+        props.carousel = .init(sizing: .count(compact: 2, regular: 2), snap: .page)
+        strip.configure(props) { _ in HeightView() }
+        let rows = (0..<8).map { ServerUIRepeatEvaluation.Row(row: .object(["id": .string("\($0)")]), key: "s:\($0)", index: $0, baseIndex: $0) }
+        strip.apply(rows); strip.frame = .init(x: 0, y: 0, width: 370, height: 100); strip.layoutIfNeeded()
+        let first = strip.scroller.subviews.compactMap { $0 as? UKServerUICellHost }.first
+        strip.apply(rows); strip.layoutIfNeeded()
+        XCTAssertTrue(first === strip.scroller.subviews.compactMap { $0 as? UKServerUICellHost }.first)
+        strip.scroll(to: 2)
+        strip.apply(Array(rows.dropFirst()))
+        strip.layoutIfNeeded()
+        XCTAssertLessThanOrEqual(strip.page, 2)
+    }
+
+    func testStaticVisiblePagesPreserveIdsAndRTLKeyboard() {
+        let wrapper = UKServerUICarousel()
+        let node = ServerUICompositionDocument.Node(id: "pages", title: "Pages", span: 1)
+        let definition = ServerUICarousel(node: node, presentation: .init(sizing: .page, snap: .page), spacing: .token(.s), children: [])
+        let a = HeightView(), b = HeightView(), c = HeightView()
+        b.height = 120
+        wrapper.apply(definition, children: [("a", a, true), ("b", b, true), ("c", c, true)])
+        wrapper.frame = .init(x: 0, y: 0, width: 370, height: 140); wrapper.layoutIfNeeded()
+        let track = wrapper.subviews.compactMap { $0 as? UKCarouselView }.first!
+        track.show(page: 1, animated: false)
+        wrapper.apply(definition, children: [("a", a, true), ("b", b, false), ("c", c, true)])
+        XCTAssertEqual(track.currentPage, 0)
+        XCTAssertEqual(wrapper.gridHeight(forWidth: 370), 40)
+        wrapper.apply(definition, children: [("a", a, false), ("b", b, false), ("c", c, false)])
+        XCTAssertEqual(wrapper.gridHeight(forWidth: 370), 0)
+        let rtl = self.track(.init(sizing: .page, snap: .page), (0..<3).map { .init(id: "\($0)", view: HeightView()) })
+        rtl.semanticContentAttribute = .forceRightToLeft
+        rtl.layoutIfNeeded(); rtl.show(page: 1, animated: false)
+        XCTAssertEqual(rtl.contentOffset.x, 378)
+        XCTAssertEqual(rtl.keyCommands?.count, 4)
+    }
+
+    func testAllSeventeenMulticolorSymbolsAndWindInk() throws {
+        XCTAssertEqual(WeatherSymbols.conditionNames.count, 17)
+        for name in WeatherSymbols.conditionNames {
+            let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            let bytes = try Data(contentsOf: root.appendingPathComponent("Tests/HassCoreTests/ContractCorpus/accept/grammar-visible-when-in-carousel.json"))
+            var json = try JSONDecoder().decode(JSONValue.self, from: bytes)
+            let node = JSONValue.object(["id": .string("glyph"), "type": .string("symbol"), "title": .string("Symbol"), "layout": .object(["span": .number(1)]), "a11y": .object(["element": .string("hidden")]), "props": .object([
+                "name": .object(["type": .string("sf-symbol"), "name": .string(name), "rendering": .string("canonical"), "unavailable": .string("fallback")]),
+                "size": .object(["points": .number(40)]), "rendering": .string("multicolor"), "trim": .string("leading")])])
+            json = try ServerUIRendererFixture.changing(json, path: "/document/pages/2/components", to: .array([node]))
+            let caps = (json["capabilities"]?.array ?? []).compactMap(\.string).filter { $0 != "sh.visible-when@1" && $0 != "sh.carousel@1" }
+            json = try ServerUIRendererFixture.changing(json, path: "/capabilities", to: .array(Set(caps + ["sh.symbol-part@1", "sh.text-style@1"]).sorted().map(JSONValue.string)))
+            let publication = try ServerUIRendererFixture.publication(json)
+            guard case .symbol(let part) = publication.document.pages[2].surface.components[0] else { XCTFail(name); continue }
+            let view = UKSymbolPartView()
+            view.apply(part, label: nil); view.show(name: name)
+            view.frame = .init(x: 0, y: 0, width: 50, height: 50); view.layoutIfNeeded()
+            let image = try XCTUnwrap(UIImage(systemName: name, withConfiguration: UIImage.SymbolConfiguration(pointSize: 40)))
+            XCTAssertNotNil(UIImage(systemName: name), name)
+            XCTAssertLessThanOrEqual(abs(UKSymbolInk.leadingInset(of: image, name: name, points: 40) - WeatherSymbols.leadingInset(of: name) * 40), 0.5, name)
+            if name == "wind" {
+                let imageView = try XCTUnwrap(view.subviews.compactMap { $0 as? UIImageView }.first)
+                for style in [UIUserInterfaceStyle.dark, .light] {
+                    view.overrideUserInterfaceStyle = style
+                    XCTAssertEqual(imageView.tintColor?.resolvedColor(with: view.traitCollection), UIColor.label.resolvedColor(with: view.traitCollection))
+                }
+            }
+        }
+    }
+
+    func testConditionalSymbolsArePreflighted() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("Tests/HassCoreTests/ContractCorpus/accept/grammar-visible-when-in-carousel.json"))
+        var json = try JSONDecoder().decode(JSONValue.self, from: data)
+        let node = try JSONDecoder().decode(JSONValue.self, from: Data(#"{"id":"condition","type":"symbol","title":"Symbol","layout":{"span":1},"a11y":{"element":"hidden"},"props":{"name":{"type":"conditional","cases":[{"when":{"type":"state","sourceId":"source-entity","path":["state"],"in":["on"]},"then":{"type":"sf-symbol","name":"wind","rendering":"canonical","unavailable":"fallback"}}],"otherwise":{"type":"sf-symbol","name":"cloud.fill","rendering":"canonical","unavailable":"fallback"}},"size":{"points":40},"rendering":"multicolor","trim":"leading"}}"#.utf8))
+        json = try ServerUIRendererFixture.changing(json, path: "/document/pages/2/components", to: .array([node]))
+        let caps = (json["capabilities"]?.array ?? []).compactMap(\.string).filter { $0 != "sh.visible-when@1" && $0 != "sh.carousel@1" }
+        json = try ServerUIRendererFixture.changing(json, path: "/capabilities", to: .array(Set(caps + ["sh.symbol-part@1", "sh.text-style@1", "sh.rules@1"]).sorted().map(JSONValue.string)))
+        let publication = try ServerUIRendererFixture.publication(json)
+        UKServerUIPreflight.override = .init(hasGlass: false, supportsPriority: false, supportsHorizontalOnlyRail: false, drawsSymbol: { $0 != "wind" })
+        defer { UKServerUIPreflight.override = nil }
+        let found = try UKServerUIPreflight.validate(publication)
+        XCTAssertTrue(found.contains { $0.pointer.contains("cases/0/then") })
+    }
+}

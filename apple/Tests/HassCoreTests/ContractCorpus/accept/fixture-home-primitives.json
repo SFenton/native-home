@@ -22,6 +22,7 @@
     "sh.status-chip@1",
     "sh.status-rail@1",
     "sh.symbols@1",
+    "sh.tile-ink-default@1",
     "sh.tiles@1",
     "sh.weather-panel@1"
   ],
@@ -199,7 +200,7 @@
             },
             "props": {
               "sourceId": "fixture-weather",
-              "panel": "summary",
+              "panel": "hero",
               "modes": [
                 "condition",
                 "precipitation",
@@ -216,12 +217,6 @@
                 "error": "Forecast unavailable",
                 "open": "Open forecast."
               }
-            },
-            "action": {
-              "type": "present",
-              "modalId": "fixture-forecast",
-              "arguments": {},
-              "ifPresented": "reject"
             }
           }
         ]

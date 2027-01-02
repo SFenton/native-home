@@ -15,7 +15,7 @@ enum ServerUIStackTapCheck {
     private static let tappable: Set<String> = ["primary-button", "bound-control", "local-control", "navigation-tile", "state-tile",
                                                 "status-chip", "row", "settings-link"]
     /// The types whose `children` the walk enters.
-    private static let containers: Set<String> = ["tile-grid", "overlay", "stack", "repeat", "section", "status-rail", "room-section", "paged-row",
+    private static let containers: Set<String> = ["tile-grid", "overlay", "stack", "repeat", "section", "status-rail", "room-section", "carousel",
                                                   "pinned-actions"]
 
     /// The issues of every stack with an action in the publication `json`, in walk order.
