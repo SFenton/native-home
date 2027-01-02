@@ -340,6 +340,7 @@ final class UKServerUIFormFlowSession: ServerUISteppedFormSession, UKServerUIFor
         case .string(let text): .string(text)
         case .number(let number): .number(number)
         case .boolean(let boolean): .bool(boolean)
+        case .list(let values): .array(values)
         }
     }
 }

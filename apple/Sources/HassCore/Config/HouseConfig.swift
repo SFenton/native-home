@@ -54,8 +54,6 @@ public struct HouseConfig: Codable, Equatable, Sendable {
     public var sprinklers: SprinklersSection
     /// Vacation Mode helpers and checklist.
     public var vacation: VacationSection
-    /// Robot vacuums and their auto-clean switches.
-    public var vacuums: VacuumsSection
     /// The bedroom: wake light and beds.
     public var bedroom: BedroomSection
     /// Room groups, room pages, the room grid and Quick Links.
@@ -66,7 +64,7 @@ public struct HouseConfig: Codable, Equatable, Sendable {
         schema: Int = HouseConfig.supportedSchema, home: HomeSection, security: SecuritySection, climate: ClimateSection,
         food: FoodSection, chores: ChoresSection, household: HouseholdSection,
         media: MediaSection, roomDevices: RoomDevicesSection, sprinklers: SprinklersSection, vacation: VacationSection,
-        vacuums: VacuumsSection, bedroom: BedroomSection, rooms: RoomsSection
+        bedroom: BedroomSection, rooms: RoomsSection
     ) {
         self.schema = schema
         self.home = home
@@ -79,7 +77,6 @@ public struct HouseConfig: Codable, Equatable, Sendable {
         self.roomDevices = roomDevices
         self.sprinklers = sprinklers
         self.vacation = vacation
-        self.vacuums = vacuums
         self.bedroom = bedroom
         self.rooms = rooms
     }

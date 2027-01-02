@@ -576,8 +576,8 @@ class HostedSelectionTests(unittest.TestCase):
         self.assertEqual(got, affected_tests.area_hosted("Streams", self.CLASSES))
         self.assertIn("UKHostedStreamTests", got)
         self.assertIn("UKHostedStreamTests", got)
-        self.assertEqual(affected_tests.area_hosted("Vacuums", self.CLASSES),
-                         [n for n in sorted(self.CLASSES) if n.startswith("UKHostedVacuum")])  # the singular matches the editor and map classes
+        self.assertEqual(affected_tests.area_hosted("PictureSurface", self.CLASSES),
+                         [n for n in sorted(self.CLASSES) if n.startswith("UKHostedPictureSurface")])  # the generic surface matches its hosted classes
 
     def test_the_convention_reads_the_file_name_too(self):
         self.assertIn("StreamVideoSurfaceHostedTests", affected_tests.area_hosted("Streams", self.CLASSES))  # declared in UKHostedCameraSurfaceTests.swift
@@ -628,8 +628,8 @@ class HostedSelectionTests(unittest.TestCase):
             self.assertEqual(self.hosted(f"apple/Apps/iOSTests/{helper}.swift"), sorted(self.CLASSES), helper)
 
     def test_a_named_helper_file_selects_what_its_rule_lists(self):
-        got = self.hosted("apple/Apps/iOSTests/VacuumsByPosition.swift")
-        self.assertTrue(got and all(name.startswith("UKHostedVacuum") for name in got), got)
+        got = self.hosted("apple/Apps/iOSTests/PictureSurfaceFixture.swift")
+        self.assertTrue(got and all(name.startswith("UKHostedPictureSurface") for name in got), got)
 
     def test_a_deleted_or_non_swift_test_file_selects_nothing(self):
         self.assertEqual(self.hosted("apple/Apps/iOSTests/UKHostedGoneTests.swift"), [])

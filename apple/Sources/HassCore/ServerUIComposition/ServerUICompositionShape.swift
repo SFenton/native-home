@@ -415,9 +415,6 @@ enum ServerUICompositionShape {
                 "bedroom-config@1": deviceProviderSource("bedroom-config@1"),
                 "sprinkler-controller@1": deviceProviderSource("sprinkler-controller@1"),
                 "media-remote@1": remoteSource,
-                "vacuum@1": object([
-                    "id": id, "kind": fixed("model"), "model": fixed("vacuum@1"), "inputs": vacuumDescriptor
-                ]),
                 "stream@1": streamSource,
                 "app-state@1": object([
                     "id": id, "kind": fixed("model"), "model": fixed("app-state@1"),
@@ -658,9 +655,7 @@ enum ServerUICompositionShape {
             "remote-control": node("remote-control", [
                 "binding": object(["sourceId": id]), "props": remoteControl, "feedback": remoteFeedback
             ]),
-            "vacuum-control": node("vacuum-control", [
-                "props": object(["sourceId": id, "primitive": vacuumPrimitive])
-            ]),
+            "picture-surface": node("picture-surface", ["props": pictureSurface]),
             "video": node("video", [
                 "props": object(["sourceId": id, "aspect": .optional(.choice(["source", "1:1", "4:3", "3:2", "16:9", "card"])), "fit": .optional(.choice(["cover", "contain"])), "corner": .optional(.choice(["none", "card"])), "placeholderSymbol": .optional(.text(80, blank: false))]),
                 "a11y": .optional(.variant("element", ["hidden": object(["element": fixed("hidden")]), "image": object(["element": fixed("image"), "label": textValue(.text(240, blank: false))])]))

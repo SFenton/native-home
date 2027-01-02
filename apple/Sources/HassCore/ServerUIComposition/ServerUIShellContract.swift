@@ -5,12 +5,13 @@ import Foundation
 extension ServerUICompositionDocument {
     /// Scene-local UI values, never Home Assistant state or a persisted credential.
     public enum LocalValue: Equatable, Sendable {
-        case string(String), number(Double), boolean(Bool)
+        case string(String), number(Double), boolean(Bool), list([JSONValue])
         public var json: JSONValue {
             switch self {
             case .string(let value): .string(value)
             case .number(let value): .number(value)
             case .boolean(let value): .bool(value)
+            case .list(let value): .array(value)
             }
         }
         public init?(json: JSONValue) {
@@ -18,6 +19,7 @@ extension ServerUICompositionDocument {
             case .string(let value): self = .string(value)
             case .number(let value): self = .number(value)
             case .bool(let value): self = .boolean(value)
+            case .array(let value): self = .list(value)
             default: return nil
             }
         }
@@ -35,6 +37,7 @@ extension ServerUICompositionDocument {
             case number(minimum: Double, maximum: Double, step: Double)
             case boolean
             case choice(options: [Option])
+            case list(item: ServerUIFlowShape, maxItems: Int)
         }
 
         /// The authored option.
@@ -61,6 +64,7 @@ extension ServerUICompositionDocument {
             guard ServerUICompositionShape.validID(id), accepts(initial) else { return false }
             switch rule {
             case .boolean: return true
+            case .list(let item, let maximum): return (1...256).contains(maximum) && item != .any && item != .never && item.problem() == nil && ServerUICompositionJSON.canonical(item.json).utf8.count <= 16_384
             case .string(let maximum): return (1...16_384).contains(maximum)
             case .number(let minimum, let maximum, let step):
                 return minimum >= -1_000_000 && maximum <= 1_000_000 && step >= 0.000_001 && step <= 1_000_000
@@ -78,6 +82,7 @@ extension ServerUICompositionDocument {
             switch (rule, value) {
             case (.string(let length), .string(let value)): return value.utf16.count <= length
             case (.boolean, .boolean): return true
+            case (.list(let item, let maximum), .list(let values)): return values.count <= maximum && values.allSatisfy { item.matches($0) }
             case (.choice(let options), .string(let value)): return options.contains { $0.id == value }
             case (.number(let minimum, let maximum, let step), .number(let value)):
                 guard value.isFinite, minimum.isFinite, maximum.isFinite, step.isFinite,
@@ -280,13 +285,8 @@ extension ServerUICompositionDocument.Component {
         case .remote(let value):
             if case .card(_, _, _, _, _, _, _, _, _, let action) = value.control { return [action] }
             return []
-        case .vacuum(let value):
-            switch value.primitive {
-            case .target(_, _, let destination), .report(let destination), .card(_, _, let destination):
-                return [destination]
-            case .areaEditor(_, let use, _, let discard): return [use, discard]
-            default: return []
-            }
+        case .pictureSurface(let value):
+            return value.layers.compactMap(\.onRegionTap) + [value.selection?.onZonesChange].compactMap { $0 } + value.controls.flatMap(\.buttons).compactMap { if case .perform(let action) = $0.action { return action }; return nil }
         case .stateTile(let value): return value.parts.discs.map(\.action) + (value.action.map { [$0] } ?? [])
         default: return []
         }

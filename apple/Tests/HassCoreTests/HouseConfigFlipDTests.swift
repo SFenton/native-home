@@ -23,9 +23,6 @@ struct HouseConfigFlipDTests {
         config.media.sourceSelect.activeHoldSeconds = 7
         config.media.sourceSelect.activeStates = ["on"]
         config.media.sourceSelect.linkedState = "demo-linked"
-        config.vacuums.autoCleanControls = Array(config.vacuums.autoCleanControls.reversed())
-        config.vacuums.vacuums = Array(config.vacuums.vacuums.dropFirst())
-        config.vacuums.outcomeReconciliations = ["demo_map": [.init(roomId: "demo_room", entityId: "input_text.demo_demo")]]
         config.sprinklers.visibilityEntityId = "input_boolean.demo_sprinklers"
         config.sprinklers.lowBatteryPercent = 35
         config.sprinklers.defaultStartTime = "06:30"
@@ -74,9 +71,6 @@ struct HouseConfigFlipDTests {
             #expect(MediaRemotes.MusicRoom.Revert.hueSync == .zero)
             #expect(MediaRemotes.MusicRoom.xboxActiveHold == .zero)
             #expect(MediaRemotes.MusicRoom.xboxActiveStates.isEmpty)
-            #expect(Vacuums.all.isEmpty)
-            #expect(Vacuums.autoCleanControls.isEmpty)
-            #expect(Vacuums.outcomeReconciliations("any").isEmpty)
             #expect(SprinklersConfig.visibilityEntityId.isEmpty)
             #expect(SprinklersConfig.lowBatteryPercent == 0)
             #expect(SprinklersConfig.defaultStartTime.isEmpty)
@@ -133,10 +127,6 @@ struct HouseConfigFlipDTests {
         let house = Self.changedHouse()
         source.set(house)
         HouseConfigSource.$scoped.withValue(source) {
-            #expect(Vacuums.all == house.vacuums.vacuums)
-            #expect(Vacuums.autoCleanControls == house.vacuums.autoCleanControls)
-            #expect(Vacuums.outcomeReconciliations("demo_map").map(\.entityId) == ["input_text.demo_demo"])
-            #expect(Vacuums.outcomeReconciliations("another_map").isEmpty)
             #expect(SprinklersConfig.visibilityEntityId == "input_boolean.demo_sprinklers")
             #expect(SprinklersConfig.lowBatteryPercent == 35)
             #expect(SprinklersConfig.defaultStartTime == "06:30")
@@ -199,8 +189,6 @@ struct HouseConfigFlipDTests {
         var house = DemoHouse.config
         house.media.pageSections = []
         house.media.remotes = []
-        house.vacuums.vacuums = []
-        house.vacuums.autoCleanControls = []
         house.sprinklers.controllers = []
         house.chores.pages = []
         house.chores.quickLinks = []
@@ -216,8 +204,6 @@ struct HouseConfigFlipDTests {
             #expect(MediaRemotes.all.isEmpty)
             #expect(MediaRemotes.config(id: MediaRemotes.sourceSelectRemoteId) == nil)
             #expect(MediaRemotes.sourceSelectRemote == .unconfigured, "A missing remote answers the unconfigured placeholder")
-            #expect(Vacuums.all.isEmpty)
-            #expect(Vacuums.config(entityId: "vacuum.demo_none") == nil)
             #expect(SprinklersConfig.controllers.isEmpty)
             #expect(ChoresConfig.page("chores") == nil)
             #expect(ChoresConfig.quickLinks.isEmpty)
@@ -233,9 +219,6 @@ struct HouseConfigFlipDTests {
         var house = DemoHouse.config
         let console = house.media.sourceSelect.sources["console"] ?? ""
         house.media.sourceSelect.sources["launcher"] = console
-        var controls = house.vacuums.autoCleanControls
-        controls.append(controls[0])
-        house.vacuums.autoCleanControls = controls
         let source = HouseConfigSource()
         source.set(house)
         HouseConfigSource.$scoped.withValue(source) {

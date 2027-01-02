@@ -64,7 +64,7 @@ public enum ServerUIIngestedCapabilities {
 
     /// A picture's flip and corner buttons, and a sheet's Weather ground, forecast mode lifetime, subtitle and grouped reveal.
     public static let surface: [String] = [
-        "sh.surface-orientation@1", "sh.surface-controls@1", "sh.surface-ground@1", "sh.weather-mode-scope@1",
+        "sh.surface-orientation@1", "sh.surface-controls@1", "sh.picture-surface@1", "sh.local-state-list@1", "sh.surface-ground@1", "sh.weather-mode-scope@1",
         "sh.sheet-subtitle@1", "sh.sheet-reveal@1"
     ]
 

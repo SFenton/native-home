@@ -57,7 +57,6 @@ struct ServerUICompositionCompiler {
     private var bedroomRefs: [(String, [ServerUIBedroomControl.ProviderKind], String)] = []
     private var titleSourceRefs: [(String, String)] = []
     private var remoteRefs: [(String, String)] = []
-    private var vacuumRefs: [(D.VacuumControl, String)] = []
     private var profileRefs: [(String, String)] = []
     private var settingsRefs: [(ServerUISettingsControl, String)] = []
     private var streamRefs: [(String, String)] = []
@@ -71,6 +70,7 @@ struct ServerUICompositionCompiler {
     var formFlowEvaluationOnly = false
     private var nodeCount = 0
     private var localFields: [D.LocalField] = []
+    private var rawDocument: JSONValue = .null
     /// The document's decoded style library, which `state-tile` nodes check their bindings against.
     private var stateLibrary: ServerUIStateStyleLibrary?
     private var localActions: [(String, D.LocalValue, String)] = []
@@ -179,6 +179,7 @@ struct ServerUICompositionCompiler {
         }
         if components.ownsFlows { require("repeat") }
         if components.ownsStreams { require("component-stream-source") }
+        rawDocument = root.value["document"] ?? .null
         var document = try document(root.field("document"))
         checkContinuousFollow(in: try root.field("document").value)
         if let held = root.value["document"], ServerUIAppearanceScan.holdsPair(held) { require(ServerUIAppearanceScan.capability) }
@@ -204,8 +205,6 @@ struct ServerUICompositionCompiler {
         // The tap check reads the document as written, so it joins after the expansion's issues are moved back.
         if let first = ServerUICompositionShape.first(components.remapped(issues) + stackTapIssues) { throw first }
         document.dataSources = components.published(document.dataSources)
-        // The vacuum kinds the generic parts can draw become those parts here, after the document was checked as written.
-        document = ServerUIVacuumLowering.lower(document)
         try Self.checkKnownCapabilities(capabilities, accepting: known)
         guard ServerUITileInkDefault.matches(capabilities, requirements: requirements) else {
             throw Issue(.capabilityManifestMismatch, "/capabilities")
@@ -646,6 +645,12 @@ struct ServerUICompositionCompiler {
         switch try c.s("type") {
         case "string":
             field = try .init(id: id, initial: .string(c.s("initial")), rule: .string(maxLength: c.i("maxLength")))
+        case "list":
+            require("local-state-list")
+            guard let item = ServerUIFlowShape(json: try c.field("item").value) else { throw Issue(.invalidValue, c.path("item")) }
+            if item == .any || item == .never { add(.invalidValue, c.path("item")) }
+            if item.problem() != nil || ServerUICompositionJSON.canonical(item.json).utf8.count > 16_384 { add(.limitExceeded, c.path("item")) }
+            field = try .init(id: id, initial: .list([]), rule: .list(item: item, maxItems: c.i("maxItems")))
         case "boolean":
             field = try .init(id: id, initial: .boolean(c.b("initial")), rule: .boolean)
         case "number":
@@ -720,18 +725,6 @@ struct ServerUICompositionCompiler {
         if model == "media-remote@1" {
             require("media-remote")
             return try .mediaRemote(id: id, providerId: c.field("inputs").s("providerId"))
-        }
-        if model == "vacuum@1" {
-            require("vacuum")
-            let inputs = try c.field("inputs")
-            if inputs.value["orientation"] != nil { require("surface-orientation") }
-            let descriptor: ServerUIVacuumDescriptor
-            do {
-                descriptor = try JSONDecoder().decode(ServerUIVacuumDescriptor.self,
-                    from: Data(ServerUICompositionJSON.canonical(inputs.value).utf8))
-            } catch { throw Issue(.invalidValue, inputs.pointer) }
-            issues += ServerUIVacuumValidation.validate(descriptor, at: inputs.pointer)
-            return .vacuum(id: id, descriptor: descriptor)
         }
         if model == "profile-account@1" {
             require("profile-account")
@@ -1261,7 +1254,7 @@ struct ServerUICompositionCompiler {
     // MARK: - Expressions
 
     /// Folds a parser's diagnostics, source references and capability needs into this compile.
-    private mutating func absorb(_ parser: ServerUIExpressionParser) throws {
+    mutating func absorb(_ parser: ServerUIExpressionParser) throws {
         expressionRefs += parser.references
         optimisticRefs += parser.optimisticReferences
         if parser.usedOperands { require("operands") }
@@ -1642,6 +1635,9 @@ struct ServerUICompositionCompiler {
             if depth != 1 || surfaceKind != .page { add(.invalidCombination, c.path("layout") + "/foldSide") }
         }
         let props = try c.field("props")
+        if try c.s("type") == "picture-surface" {
+            return try .pictureSurface(pictureSurface(c, node: node, props: props))
+        }
         if try c.s("type") == "remote-image" {
             require("remote-image")
             require("http-request")
@@ -2140,86 +2136,6 @@ struct ServerUICompositionCompiler {
                                       feedback: .init(loadingText: feedback.s("loadingText"), errorText: feedback.s("errorText")),
                                       deviceTile: props.value["presentation"] == .string("tile"), personalization: personalization,
                                       deviceFamily: props.optionalString("family").flatMap(ServerUIRemoteFamily.init(rawValue:)) ?? .media))
-        case "vacuum-control":
-            require("vacuum"); require("bindings")
-            let p = try props.field("primitive")
-            let primitive: D.VacuumPrimitive
-            switch try p.s("kind") {
-            case "card":
-                require("vacuum-controls")
-                let commands = try p.field("commands").array().map { try $0.enumeration() as D.VacuumCardCommand }
-                if Set(commands).count != commands.count { add(.invalidCombination, p.path("commands")) }
-                let destination = try action(p.field("destination"))
-                switch destination {
-                case .push, .present: break
-                default: add(.invalidCombination, p.path("destination") + "/type")
-                }
-                primitive = try .card(icon: symbol(p.field("icon")), commands: commands, destination: destination)
-            case "map":
-                require("vacuum-map")
-                primitive = try .map(overlay: p.e("overlay"), height: p.n("height"), runtimeHeight: p.n("runtimeHeight"),
-                                     label: p.s("label"), loading: p.s("loadingText"), unavailable: p.s("unavailableText"), locate: p.b("locate"),
-                                     controls: mapControls(p, locate: p.b("locate")))
-            case "status":
-                require("vacuum-controls")
-                primitive = try .status(metric: p.e("metric"))
-            case "notices":
-                require("vacuum-controls")
-                primitive = .notices
-            case "auto-clean":
-                require("vacuum-auto-clean")
-                primitive = .autoClean
-            case "clear-area":
-                require("vacuum-controls")
-                primitive = try .clearArea(icon: symbol(p.field("icon")))
-            case "settings":
-                require("vacuum-controls")
-                let rows = try p.field("rows").array().map {
-                    try D.VacuumSettingLabel(role: $0.e("role"), title: $0.s("title"), hint: $0.s("hint"))
-                }
-                if Set(rows.map(\.role)).count != rows.count { add(.invalidCombination, p.path("rows")) }
-                primitive = .settings(rows: rows)
-            case "command":
-                require("vacuum-controls")
-                primitive = try .command(kind: p.e("command"), icon: symbol(p.field("icon")))
-            case "choice":
-                require("vacuum-controls")
-                primitive = try .choice(entityId: p.s("entityId"), selection: p.e("selection"))
-            case "consumable":
-                require("vacuum-controls")
-                primitive = try .consumable(entityId: p.s("entityId"))
-            case "report":
-                require("vacuum-outcomes")
-                let destination = try action(p.field("destination"))
-                switch destination {
-                case .push, .present: break
-                default: add(.invalidCombination, p.path("destination") + "/type")
-                }
-                primitive = .report(destination: destination)
-            case "outcomes": require("vacuum-outcomes"); primitive = .outcomes
-            case "target":
-                require("vacuum-controls")
-                let destination = try action(p.field("destination"))
-                switch destination {
-                case .push, .present: break
-                default: add(.invalidCombination, p.path("destination") + "/type")
-                }
-                primitive = try .target(mode: p.e("mode"), icon: symbol(p.field("icon")), destination: destination)
-            case "area-editor":
-                require("vacuum-area"); require("vacuum-map")
-                let use = try action(p.field("onUse")), discard = try action(p.field("onDiscard"))
-                for (intent, key) in [(use, "onUse"), (discard, "onDiscard")] {
-                    switch intent {
-                    case .back, .dismiss: break
-                    default: add(.invalidCombination, p.path(key) + "/type")
-                    }
-                }
-                primitive = try .areaEditor(height: p.n("height"), use: use, discardLabel: p.s("discardLabel"), discard: discard)
-            default: throw Issue(.unknownVariant, p.path("kind"))
-            }
-            let value = try D.VacuumControl(node: node, sourceId: props.s("sourceId"), primitive: primitive)
-            vacuumRefs.append((value, props.pointer))
-            return .vacuum(value)
         case "settings-control":
             require("settings-controls"); require("bindings")
             let kind: ServerUISettingsControl.Kind = try props.e("kind")
@@ -2600,6 +2516,17 @@ struct ServerUICompositionCompiler {
     // MARK: - Whole-document semantics
 
     private mutating func validateReferences(_ document: D) {
+        func localReads(_ raw: JSONValue, _ pointer: String) {
+            if raw["type"] == .string("read"), raw["from"]?["type"] == .string("local-state"), let id = raw["from"]?["stateId"]?.string, let kind = raw["as"]?.string {
+                guard let field = localFields.first(where: { $0.id == id }) else { add(.invalidReference, pointer + "/from/stateId"); return }
+                let scalar = kind == "list" ? "structure" : kind
+                let fieldKind: String = switch field.rule { case .string, .choice: "string"; case .boolean: "boolean"; case .number: "number"; case .list: "structure" }
+                if scalar != fieldKind { add(.bindingType, pointer + "/as") }
+            }
+            if case .object(let fields) = raw { for (key,value) in fields { localReads(value, ServerUICompositionJSON.pointer(pointer,key)) } }
+            if case .array(let values) = raw { for (i,value) in values.enumerated() { localReads(value, "\(pointer)/\(i)") } }
+        }
+        localReads(rawDocument,"/document")
         for (id, value, pointer) in localActions + continuousLiterals {
             if let field = localFields.first(where: { $0.id == id }) {
                 if !field.accepts(value) { add(.bindingType, pointer + "/value") }
@@ -2617,16 +2544,22 @@ struct ServerUICompositionCompiler {
                 }
                 if let scalar, !field.accepts(scalar) { add(.bindingType, ref.pointer + "/value") }
             } else if let type = raw["type"]?.string {
+                if type == "read", raw["from"]?["type"] == .string("local-state"), let id = raw["from"]?["stateId"]?.string, let source = localFields.first(where: { $0.id == id }), case .list = source.rule, raw["as"]?.string != "list" { add(.bindingType, ref.pointer + "/value/as") }
                 let kind: String? = switch type {
-                case "literal": raw["value"].flatMap { switch $0 { case .string: "string"; case .number: "number"; case .bool: "boolean"; default: nil } }
+                case "literal": raw["value"].flatMap { switch $0 { case .string: "string"; case .number: "number"; case .bool: "boolean"; case .array: "structure"; default: nil } }
+                case "list", "object": "structure"
                 case "read": raw["as"]?.string
                 case "format": "string"
                 case "math": "number"
                 case "condition", "choose": nil
                 default: nil
                 }
-                let fieldKind: String = switch field.rule { case .string, .choice: "string"; case .boolean: "boolean"; case .number: "number" }
+                let fieldKind: String = switch field.rule { case .string, .choice: "string"; case .boolean: "boolean"; case .number: "number"; case .list: "structure" }
                 if let kind, kind != fieldKind { add(.bindingType, ref.pointer + "/value") }
+                if case .list(let item, _) = field.rule, raw["type"] == .string("literal"), let values = raw["value"]?.array, !values.allSatisfy({ item.matches($0) }) { add(.bindingType, ref.pointer + "/value") }
+                if case .list(let item, _) = field.rule, raw["type"] == .string("read"), let source = raw["from"]?["stateId"]?.string, let from = localFields.first(where: { $0.id == source }), case .list(let fromItem, _) = from.rule, !fromItem.isAssignable(to: item) { add(.bindingType, ref.pointer + "/value") }
+                if case .list(let item, _) = field.rule, raw["type"] == .string("list"), let values = raw["items"]?.array, values.contains(where: { $0["type"] == .string("literal") && $0["value"].map { !item.matches($0) } == true }) { add(.bindingType, ref.pointer + "/value") }
+
             }
         }
         validateRemainingReferences(document)
@@ -2808,7 +2741,10 @@ struct ServerUICompositionCompiler {
             let shapes = hosts.compactMap { $0.surface.parameters[name].flatMap { routeParameterShape($0).shape(at: path) } }
             guard let first = shapes.first, shapes.allSatisfy({ $0 == first }) else { return nil }
             return first
-        case .read(_, _, let kind), .keyedRead(_, _, let kind, _), .localState(_, let kind):
+        case .localState(let id, let kind):
+            if kind == .list, case .list(let item, _)? = localFields.first(where: { $0.id == id })?.rule { return .array(item) }
+            return kind == .list ? .array(.any) : (kind == .string ? .text : kind == .number ? .float : kind == .boolean ? .boolean : .text(.entityId))
+        case .read(_, _, let kind), .keyedRead(_, _, let kind, _):
             switch kind {
             case .string: return .text
             case .entityID: return .text(.entityId)
@@ -2972,27 +2908,6 @@ struct ServerUICompositionCompiler {
             guard let source = sources[id] else { add(.invalidReference, pointer); continue }
             if case .mediaRemote = source {} else { add(.bindingType, pointer) }
         }
-        for (control, pointer) in vacuumRefs {
-            guard let source = sources[control.sourceId] else { add(.invalidReference, pointer + "/sourceId"); continue }
-            guard case .vacuum(_, let descriptor) = source else { add(.bindingType, pointer + "/sourceId"); continue }
-            let config = descriptor.configuration
-            let valid: Bool
-            switch control.primitive {
-            case .choice(let id, let selection):
-                valid = selection == .rooms ? config.zones.contains { $0.entityId == id }
-                    : config.autoCleanDisabledRooms.contains { $0.entityId == id }
-            case .consumable(let id): valid = config.consumables.contains { $0.entityId == id }
-            case .areaEditor, .clearArea, .command(kind: .cleanArea, icon: _), .target(mode: .area, icon: _, destination: _):
-                valid = config.areaCleaning != nil
-            case .status(metric: .dock): valid = config.dockControls != nil
-            case .autoClean: valid = descriptor.autoCleanControl != nil
-            default: valid = true
-            }
-            if !valid { add(.invalidCombination, pointer + "/primitive") }
-            if case .map(_, _, _, _, _, _, _, let groups?) = control.primitive {
-                issues += Self.mapControlIssues(groups, descriptor: descriptor, at: pointer + "/primitive")
-            }
-        }
         for (id, pointer) in profileRefs {
             guard let source = sources[id] else { add(.invalidReference, pointer); continue }
             if case .profileAccount = source {} else { add(.bindingType, pointer) }
@@ -3079,10 +2994,9 @@ struct ServerUICompositionCompiler {
             case .inventoryList, .todoCollection:
                 add(.invalidReference, pointer + "/from/path")
             case .inventorySummary, .todoCounts,
-                 .vacuum, .householdAwayStatus:
+                 .householdAwayStatus:
                 let fields: [String]
                 switch source {
-                case .vacuum: fields = ["stateText", "batteryText", "phase"]
                 case .householdAwayStatus: fields = ["phase", "mode", "state"]
                 default: fields = ["stateText", "phase"]
                 }

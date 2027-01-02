@@ -33,8 +33,6 @@ final class UKServerUIBindings {
     private(set) var deviceProviders: ServerUIDeviceProviders?
     private(set) var remotes: [String: ServerUIRemoteSession]
     private var remoteProviders: [String: ServerUIRemoteSession]
-    private(set) var vacuums: [String: UKServerUIVacuumSource]
-    private let vacuumEnvironment: UKServerUIVacuumEnvironment
     private(set) var cameras: [String: UKServerUIStreamSource]
     let cameraPool: StreamPool
     private let weatherReader: ServerUIWeatherReader?
@@ -46,7 +44,6 @@ final class UKServerUIBindings {
          bedroomRegistry: UKServerUIBedroomRegistry? = nil,
          remoteProviders: [String: ServerUIRemoteSession] = [:],
          deviceProviders: ServerUIDeviceProviders? = nil,
-         vacuums: UKServerUIVacuumEnvironment = .init(),
          cameraPool: StreamPool = .shared, weatherReader: ServerUIWeatherReader? = nil) {
         self.context = context
         let tally = LogicCost.Tally()
@@ -63,7 +60,6 @@ final class UKServerUIBindings {
             guard case .mediaRemote(let id, let providerID) = $0, let session = remoteProviders[providerID] else { return nil }
             return (id, session)
         })
-        vacuumEnvironment = vacuums
         self.cameraPool = cameraPool
         definitions = Dictionary(uniqueKeysWithValues: sources.map { ($0.id, $0) })
         let climateController = context.caller.map {
@@ -78,12 +74,6 @@ final class UKServerUIBindings {
         devices = Dictionary(uniqueKeysWithValues: sources.compactMap {
             guard case .roomDevice(_, let descriptor) = $0, let caller = context.caller ?? context.connection else { return nil }
             return ($0.id, ServerUIRoomDeviceSource(descriptor: descriptor, store: context.store, caller: caller))
-        })
-        self.vacuums = Dictionary(uniqueKeysWithValues: sources.compactMap {
-            if case .vacuum(_, let descriptor) = $0 {
-                return ($0.id, UKServerUIVacuumSource(descriptor: descriptor, context: context, environment: vacuums))
-            }
-            return nil
         })
         cameras = Dictionary(uniqueKeysWithValues: sources.compactMap {
             guard case .stream(_, let configuration) = $0 else { return nil }
@@ -102,7 +92,6 @@ final class UKServerUIBindings {
         // A dependency change can retarget an otherwise identical model descriptor.
         if !changed.isEmpty, climates.values.contains(where: \.hasPendingIntent)
             || devices.values.contains(where: \.hasPendingIntent)
-            || vacuums.values.contains(where: \.isPinned)
             || cameras.values.contains(where: \.hasPendingIntent) {
             throw UKServerUIRendererError(code: .interactionBlocked, pointer: "/document/dataSources")
         }
@@ -129,11 +118,6 @@ final class UKServerUIBindings {
         remotes = Dictionary(uniqueKeysWithValues: sources.compactMap {
             guard case .mediaRemote(let id, let providerID) = $0, let session = remoteProviders[providerID] else { return nil }
             return (id, session)
-        })
-        vacuums = Dictionary(uniqueKeysWithValues: sources.compactMap { source in
-            guard case .vacuum(_, let descriptor) = source else { return nil }
-            let retained = definitions[source.id] == source ? vacuums[source.id] : nil
-            return (source.id, retained ?? UKServerUIVacuumSource(descriptor: descriptor, context: context, environment: vacuumEnvironment))
         })
         cameras = Dictionary(uniqueKeysWithValues: sources.compactMap { source in
             guard case .stream(_, let configuration) = source else { return nil }
@@ -399,16 +383,6 @@ final class UKServerUIBindings {
             }) else { return .unavailable }
             return .ready(value)
         }
-        if case .vacuum = source {
-            guard let controller = vacuums[read.sourceId]?.controller else { return .unavailable }
-            if context.valuesPending { return .loading }
-            switch read.path {
-            case ["stateText"]: return .ready(.string(VacuumFormat.state(controller.statusState)))
-            case ["batteryText"]: return .ready(.string(controller.batteryLabel))
-            case ["phase"]: return .ready(.string(vacuums[read.sourceId]?.hasPendingCommand == true ? "inFlight" : controller.status.primaryAvailable ? "ready" : "unavailable"))
-            default: return .unavailable
-            }
-        }
         if case .stream = source { return cameras[read.sourceId]?.read(read.path.first ?? "").map { .ready($0) } ?? .unavailable }
         if case .inventorySummary(_, let configuration) = source {
             let text: String
@@ -480,7 +454,7 @@ final class UKServerUIBindings {
             default: return .unavailable
             }
         case .inventorySummary, .todoCounts, .roomDevice, .bedroom,
-             .mediaRemote, .deviceProvider, .sprinklerState, .vacuum, .inventoryList, .todoCollection, .profileAccount, .stream, .settingsProvider, .appState, .pipeline:
+             .mediaRemote, .deviceProvider, .sprinklerState, .inventoryList, .todoCollection, .profileAccount, .stream, .settingsProvider, .appState, .pipeline:
             return .unavailable
         case .homeWeather: return .unavailable
         }

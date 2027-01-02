@@ -75,12 +75,6 @@ import Testing
             == ["iphone-small": 5, "iphone": 5, "iphone-largest": 5, "duo-folded": 5, "duo-open": 5, "ipad": 5])
     }
 
-    @Test func sayNothingForTheDefaultLocateOrAGroupThatFits() {
-        #expect(overflow(ServerUIMapControls.fitGroups(ServerUIMapControls.effective(locate: true, controls: nil)), height: 100).isEmpty)
-        #expect(overflow([g(.topLeading, .row, 2)]).isEmpty)
-        #expect(overflow([g(.topTrailing, .row, 7)]).isEmpty)
-    }
-
     @Test func theSmallestCardKeepsOneButtonPerGroupAndNothingOverlaps() {
         // 124 pt is the smallest card (a 100 pt map and 12 pt on each side): four groups, each at least More.
         let groups = [g(.topLeading, .column, 4), g(.topTrailing, .column, 4), g(.bottomLeading, .column, 4), g(.bottomTrailing, .column, 4)]
@@ -88,13 +82,4 @@ import Testing
         #expect(results.allSatisfy { $0.more && $0.shown == 0 && $0.hidden == 4 })
     }
 
-    @Test func theDefaultIsOneGroupOfOneAtTopLeading() {
-        let groups = ServerUIMapControls.effective(locate: true, controls: nil)
-        #expect(groups.map(\.corner) == [.topLeading])
-        #expect(groups[0].buttons.map(\.id) == ["locate"])
-        #expect(groups[0].buttons[0].identifier == "vacuum.locate")
-        #expect(ServerUIMapControls.effective(locate: false, controls: nil).isEmpty)
-        #expect(ServerUIMapControls.effective(locate: true, controls: []).isEmpty, "authored and empty draws nothing")
-        #expect(MapControlFit.controlSize == 44 && MapControlFit.inset == 8 && MapControlFit.gap == 12)
-    }
 }

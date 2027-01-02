@@ -84,8 +84,8 @@ class ReachTests(unittest.TestCase):
         self.assertEqual(capture.plan_reach(BY_ID["chores"], "reference", "live").method, "steps")
 
     def test_live_quick_links_surfaces_press_from_home_not_by_deep_link(self) -> None:
-        plan = capture.plan_reach(BY_ID["vacuums"], "reference", "live")
-        self.assertEqual((plan.method, plan.steps), ("steps", ["Home", "Quick Links", "Vacuums"]))
+        plan = capture.plan_reach(BY_ID["media"], "reference", "live")
+        self.assertEqual((plan.method, plan.steps), ("steps", ["Home", "Quick Links", "Media"]))
         self.assertEqual(capture.plan_reach(BY_ID["bedroom-tiles"], "reference", "live").method, "deeplink")
 
     def test_bedroom_sheets_never_reach_by_pressing_a_room_tile(self) -> None:

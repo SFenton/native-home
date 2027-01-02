@@ -24,7 +24,7 @@
 | [Climate notice (away, integration warning)](climate/climate-notice/climate-notice.html) | `climate-notice` | shipped | iphone, duo, ipad |  |
 | [Thermostat Hub pill (mode and fan menus)](climate/thermostat-hub-pill/thermostat-hub-pill.html) | `thermostat-hub-pill` | shipped | iphone, duo, ipad |  |
 
-## design (34)
+## design (35)
 
 | Mockup | Id | Status | Surfaces | Relations |
 |---|---|---|---|---|
@@ -53,6 +53,7 @@
 | [Page section header and form header/footer](surfaces/page-section-header/page-section-header.html) | `page-section-header` | shipped | iphone, duo, ipad |  |
 | [PagedRow (native paging row)](grids/paged-row/paged-row.html) | `paged-row` | shipped | iphone, duo, ipad |  |
 | [PendingValueBar (first-run soft bar)](loading/pending-value-bar/pending-value-bar.html) | `pending-value-bar` | shipped | iphone, duo, ipad |  |
+| [Picture surface](surfaces/picture-surface/picture-surface.html) | `picture-surface` | shipped | iphone, duo, ipad |  |
 | [PrimaryButton and PrimaryButtonStyle](controls/primary-button/primary-button.html) | `primary-button` | shipped | iphone, duo, ipad |  |
 | [ScheduleDateFields](forms/schedule-date-fields/schedule-date-fields.html) | `schedule-date-fields` | shipped | iphone, duo, ipad |  |
 | [SegmentedChoice and percent slider row](controls/segmented-choice/segmented-choice.html) | `segmented-choice` | shipped | iphone, duo, ipad |  |
@@ -180,13 +181,6 @@
 |---|---|---|---|---|
 | [Away section, section grid, action button, notice box](vacation/away-section/away-section.html) | `away-section` | shipped | iphone, duo, ipad |  |
 | [Vacation date fields (start, end, range error)](vacation/vacation-date-fields/vacation-date-fields.html) | `vacation-date-fields` | shipped | iphone, duo, ipad |  |
-
-## vacuums (2)
-
-| Mockup | Id | Status | Surfaces | Relations |
-|---|---|---|---|---|
-| [Vacuum tiles, chips and setting rows](vacuums/vacuum-status-chip/vacuum-status-chip.html) | `vacuum-status-chip` | shipped | iphone, duo, ipad |  |
-| [Valetudo map canvas and map frame](vacuums/vacuum-map-canvas/vacuum-map-canvas.html) | `vacuum-map-canvas` | shipped | iphone, duo, ipad |  |
 
 ## widgets (4)
 

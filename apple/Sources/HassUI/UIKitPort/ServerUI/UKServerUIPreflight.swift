@@ -166,12 +166,7 @@ enum UKServerUIPreflight {
                     try symbol(rail.lockedIcon, at: path + "/props/fanRail/lockedIcon")
                     try symbol(rail.unlockedIcon, at: path + "/props/fanRail/unlockedIcon")
                 }
-            case .vacuum(let control):
-                switch control.primitive {
-                case .command(_, let icon), .card(let icon, _, _), .target(_, let icon, _), .clearArea(let icon):
-                    try symbol(icon, at: path + "/props/primitive/icon")
-                default: break
-                }
+            case .pictureSurface: break
             case .video: break
             case .notificationBanner: break
             case .settingsControl(let control): try symbol(control.icon, at: path + "/icon")

@@ -320,7 +320,6 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
          remoteArtwork: @escaping (String, String) -> URL? = { _, _ in nil },
          stagedAssetURL: @escaping (String) -> URL? = { _ in nil },
          viewerResidentId: @escaping () -> String? = { nil },
-         vacuums: UKServerUIVacuumEnvironment = .init(),
          cameraPool: StreamPool = .shared,
          weatherReader: ServerUIWeatherReader? = nil,
          accountProvider: (any UKServerUIAccountProvider)? = nil,
@@ -396,7 +395,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         bindings = UKServerUIBindings(sources: publication.document.dataSources, context: pageContext,
                                       bedroomProviders: prepared.bedrooms, bedroomRegistry: prepared.bedroomRegistry,
                                       remoteProviders: prepared.remotes,
-                                      deviceProviders: prepared.domain, vacuums: vacuums, cameraPool: cameraPool, weatherReader: weatherReader)
+                                      deviceProviders: prepared.domain, cameraPool: cameraPool, weatherReader: weatherReader)
         try bindings.validateBedroomSources(publication.document.dataSources)
         notificationSource = UKServerUINotificationSource(push: context.push)
         callRunner = UKServerUICallRunner(context: pageContext)
@@ -449,10 +448,10 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     }
 
     private static func actionValue(_ value: ServerUICompositionDocument.LocalValue) -> JSONValue {
-        switch value { case .string(let value): .string(value); case .boolean(let value): .bool(value); case .number(let value): .number(value) }
+        switch value { case .string(let value): .string(value); case .boolean(let value): .bool(value); case .number(let value): .number(value); case .list(let value): .array(value) }
     }
     private static func actionLocal(_ value: JSONValue) -> ServerUICompositionDocument.LocalValue? {
-        switch value { case .string(let value): .string(value); case .bool(let value): .boolean(value); case .number(let value): .number(value); default: nil }
+        switch value { case .string(let value): .string(value); case .bool(let value): .boolean(value); case .number(let value): .number(value); case .array(let value): .list(value); default: nil }
     }
 
     @available(*, unavailable)
@@ -569,20 +568,6 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         }
         try validateActionRebindings(candidate.document)
         try validateHomeRebindings(candidate.document)
-        // A map gesture, draft, report route or pending command keeps its exact attachment and ancestors.
-        // Rejecting the affected surface edit is deliberately stricter than silently losing its interaction state.
-        for surface in publication.document.surfaces {
-            func pinned(_ components: [D.Component]) -> Bool {
-                components.contains {
-                    if case .vacuum(let value) = $0 { return bindings.vacuums[value.sourceId]?.isPinned == true }
-                    return pinned($0.childComponents)
-                }
-            }
-            if pinned(surface.components) {
-                let next = (candidate.document.surfaces).first { $0.id == surface.id }
-                if next != surface { throw blocked("/document/pages") }
-            }
-        }
         let nextCameras = cameraAttachments(candidate.document)
         for (id, attachment) in cameraAttachments(publication.document) where nextCameras[id] != attachment {
             if bindings.cameras[attachment.sourceID]?.hasPendingIntent == true { throw blocked("/document/dataSources") }
@@ -1326,10 +1311,10 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                   deferredConfirmation: (() -> ServerUICallService.Resolved?)? = nil,
                   submission: ((UKServerUICallSubmission) -> Void)? = nil,
                   clearing: OptimisticOverlay.ClearRule = .liveChange, revertAfter: TimeInterval? = nil,
-                  completion: (@MainActor (Bool) -> Void)? = nil) {
+                  completion: (@MainActor (Bool) -> Void)? = nil, gestureScope: (item: JSONValue, index: Int)? = nil) {
         // A tap inside a repeat cell reads that cell's `item` and `index`: the scope of the cell the sending view sits in is current while it runs.
         let outerCell = bindings.cell
-        let cell = Self.cellScope(of: source) ?? outerCell
+        let cell = gestureScope.map { UKServerUICellScope(index: $0.index, record: $0.item) } ?? Self.cellScope(of: source) ?? outerCell
         bindings.cell = cell
         defer { bindings.cell = outerCell }
         // An action chosen by rule is resolved here, once, from the house as it is now; no case holding runs nothing.
@@ -1347,7 +1332,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                 guard let self, let page else { return }
                 self.activate(action, from: page, source: source, symbol: symbol, control: control, controlValues: controlValues,
                               site: site, confirmed: confirmed, deferredConfirmation: deferredConfirmation,
-                              submission: submission, clearing: clearing, revertAfter: revertAfter, completion: completion)
+                              submission: submission, clearing: clearing, revertAfter: revertAfter, completion: completion, gestureScope: gestureScope)
             }
             return
         }
@@ -1362,7 +1347,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                 self.activate(action, from: page, source: source, symbol: symbol, control: control,
                               controlValues: controlValues, site: site, confirmed: confirmed,
                               deferredConfirmation: deferredConfirmation, submission: submission,
-                              clearing: clearing, revertAfter: revertAfter, completion: completion)
+                              clearing: clearing, revertAfter: revertAfter, completion: completion, gestureScope: gestureScope)
             }
             return
         }
@@ -1395,7 +1380,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         do {
             try perform(action, from: page, source: source, symbol: symbol, control: control, controlValues: controlValues,
                         site: site, confirmed: confirmed, deferredConfirmation: deferredConfirmation,
-                        submission: submission, clearing: clearing, revertAfter: revertAfter, completion: completion)
+                        submission: submission, clearing: clearing, revertAfter: revertAfter, completion: completion, gestureScope: gestureScope)
         }
         catch let error as UKServerUIRendererError {
             onError(error)
@@ -1472,10 +1457,10 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                  deferredConfirmation: (() -> ServerUICallService.Resolved?)? = nil,
                  submission: ((UKServerUICallSubmission) -> Void)? = nil,
                  clearing: OptimisticOverlay.ClearRule = .liveChange, revertAfter: TimeInterval? = nil,
-                 completion: (@MainActor (Bool) -> Void)? = nil) throws {
+                 completion: (@MainActor (Bool) -> Void)? = nil, gestureScope: (item: JSONValue, index: Int)? = nil) throws {
         // A replay (a discard guard, a pending intent) comes back here with the sending view: its cell is current again.
         let outerCell = bindings.cell, outerPage = bindings.activePage
-        bindings.cell = Self.cellScope(of: source) ?? outerCell
+        bindings.cell = gestureScope.map { UKServerUICellScope(index: $0.index, record: $0.item) } ?? Self.cellScope(of: source) ?? outerCell
         bindings.activePage = page
         defer { bindings.cell = outerCell; bindings.activePage = outerPage }
         guard let resolved = action.resolved(reader(control: control, controlValues: controlValues, page: page)) else {
@@ -1588,7 +1573,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                 let key = site ?? source?.accessibilityIdentifier ?? page.surfaceID
                 let visual = site ?? key
                 var reading = reader(control: control, controlValues: controlValues, page: page)
-                reading.capturedCell = Self.cellScope(of: source)
+                reading.capturedCell = gestureScope.map { UKServerUICellScope(index: $0.index, record: $0.item) } ?? Self.cellScope(of: source)
                 let presentation = page.presentationID.flatMap { id in navigation.snapshot.presentations.first(where: { $0.id == id }) }
                 let presentationID = presentation?.id
                 let frame = presentation.map { $0.frame(at: page.depth) }
@@ -2758,7 +2743,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             }
             if let attempt = self.callRunner.run(site: identifier, call: call, resolved: resolved, entities: entities,
                                                  clearing: clearing, revertAfter: revertAfter, completion: completion,
-                                                 policy: control == nil ? .ignore : .latest) {
+                                                 policy: control == nil ? .ignore : .latest, reading: self.reader(control: control, controlValues: controlValues, page: page)) {
                 submission?(.sent(attempt))
             } else {
                 submission?(.rejected)

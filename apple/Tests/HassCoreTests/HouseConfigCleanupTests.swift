@@ -61,11 +61,4 @@ struct HouseConfigCleanupTests {
         }
     }
 
-    @Test func aRepeatedVacuumZoneKeepsItsFirstOrderInsteadOfTrapping() throws {
-        let zones = try #require(DemoHouse.config.vacuums.vacuums.first { $0.zones.count > 1 }?.zones)
-        let zone = zones[0], other = zones[1]
-        let orders = VacuumController.roomOrders(for: [zone, other, zone])
-        #expect(orders == [zone.entityId: 1, other.entityId: 2])
-        #expect(VacuumController.roomOrders(for: []).isEmpty)
-    }
 }

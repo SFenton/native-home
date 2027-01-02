@@ -25,7 +25,7 @@ The 99% Studio rule: compose and configure generic ServerUI primitives; hardcode
 
 > **Superseded — do not extend; delete when domain migrates to Studio.**
 
-[bedroom-devices](bedroom-devices.md), [room-device-sheets](room-device-sheets.md), [room-overview-sheet](room-overview-sheet.md), [vacuum-sheet](vacuum-sheet.md), [valetudo-map](valetudo-map.md), [vacuum-lowering](vacuum-lowering.md), [media-remote](media-remote.md), [weather](weather.md).
+[bedroom-devices](bedroom-devices.md), [room-device-sheets](room-device-sheets.md), [room-overview-sheet](room-overview-sheet.md), [picture-surface](picture-surface.md), [media-remote](media-remote.md), [weather](weather.md).
 
 ## Pattern Registry
 
@@ -56,7 +56,6 @@ The 99% Studio rule: compose and configure generic ServerUI primitives; hardcode
 | [media-remote.md](media-remote.md) | `HassUI/Features/MediaRemote/MediaRemoteControls.swift` | `src/components/hass/MediaRemoteModalContent.tsx` |
 | [floating-actions.md](floating-actions.md) | `HassDesign/FloatingActionBar.swift`, `HassUI/UIKitPort/Design/UKForm.swift` | `src/components/core/FloatingActionButton.tsx`, `src/components/shell/DashboardFloatingAction.tsx` |
 | [image-card.md](image-card.md) | `HassDesign/ImageCard.swift` | `src/components/hass/recipes/RecipeCard.tsx` |
-| [vacuum-sheet.md](vacuum-sheet.md) | `HassUI/UIKitPort/ServerUI/UKServerUIVacuumView.swift` | `src/components/hass/VacuumCard.tsx` |
 | [overlay.md](overlay.md) | `HassUI/UIKitPort/ServerUI/UKServerUIOverlay.swift` | none (native only) |
 | [server-ui-tab-areas.md](server-ui-tab-areas.md) | `HassUI/UIKitPort/ServerUI/UKServerUITabAreas.swift` | none (native only) |
 | [server-ui-badges.md](server-ui-badges.md) | `HassUI/UIKitPort/ServerUI/UKServerUIBadgeViews.swift` | none (native only) |
@@ -64,8 +63,6 @@ The 99% Studio rule: compose and configure generic ServerUI primitives; hardcode
 | [server-ui-form-flow.md](server-ui-form-flow.md) | `HassCore/ServerUIFormFlow/ServerUIFormFlowEngine.swift`, `HassUI/UIKitPort/ServerUI/UKServerUIFormFlowFactory.swift` | none (native only) |
 | [server-ui-chart-gauge.md](server-ui-chart-gauge.md) | `HassUI/UIKitPort/Design/UKChartView.swift`, `UKLinearGaugeView.swift` | none (the Studio's `chart` and `gauge` nodes) |
 | [dial.md](dial.md) | `HassUI/UIKitPort/Design/UKDialView.swift`, `UKDialControlView.swift`, `UKArcTrackView.swift` | none (the Studio's `dial`, `dial-control` and `arc-track` nodes) |
-| [vacuum-lowering.md](vacuum-lowering.md) | `HassCore/ServerUIComposition/ServerUIVacuumLowering.swift` | `src/components/hass/VacuumCard.tsx` |
-| [valetudo-map.md](valetudo-map.md) | `HassUI/UIKitPort/Features/Vacuums/UKValetudoMapView.swift`, `HassCore/Vacuums/ValetudoMap.swift` | `src/components/hass/ValetudoMapCard.tsx` |
 | [thermostat-dial.md](thermostat-dial.md) | `HassDesign/ThermostatDial/ThermostatDial.swift` | `src/components/hass/CircularControlDial.tsx` |
 | [schedule-date-fields.md](schedule-date-fields.md) | `HassUI/UIKitPort/Design/UKScheduleDateFields.swift` | `NativePickerField` in `ScheduleConfirmationForm` |
 | [alerts.md](alerts.md) | `HassUI/Common/AlertCopy.swift` | none (native only) |

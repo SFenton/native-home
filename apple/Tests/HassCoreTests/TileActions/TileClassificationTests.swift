@@ -32,7 +32,6 @@ struct TileClassificationTests {
         #expect(TileActionKind.lock.restingActionCount == StateStyleActions(.lock, entityId: "l").actions(for: nil).count)
         #expect(TileActionKind.garageDoor.restingActionCount == StateStyleActions(.garageDoor, entityId: "c").actions(for: nil).count)
         #expect(TileActionKind.bathroomFan.restingActionCount == FanRailActions(config: BathroomFanConfig.all[0], lockState: nil).actions(for: nil).count)
-        #expect(TileActionKind.vacuum.restingActionCount == VacuumActions(entityId: "v").actions(for: nil).count)
         let off = EntityState(entityId: MediaRemotes.config(id: "living-room-streamer")!.mediaEntityId, state: "off")
         #expect(TileActionKind.mediaRemote.restingActionCount == MediaTransportActions(config: MediaRemotes.config(id: "living-room-streamer")!).actions(for: off).count)
         #expect(TileActionKind.none.restingActionCount == 0)

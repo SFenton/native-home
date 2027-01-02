@@ -22,7 +22,7 @@
           "label": "relative-time"
         },
         {
-          "ax_match": "(?i)weather|forecast|°",
+          "ax_match": "(?i)weather|forecast|\u00b0",
           "label": "weather"
         },
         {
@@ -885,59 +885,6 @@
       "writes_on_reach": false
     },
     {
-      "area": "vacuums",
-      "capture_class": "dynamic",
-      "deep_link": {
-        "candidate": "fentonhome://liveactivity?url=%2Fsfenton-react-dash%2Fhome%3Fpath%3Dvacuums",
-        "reference": "fentonhome://liveactivity?url=%2Fsfenton-react-dash%2Fhome%3Fpath%3Dvacuums"
-      },
-      "gallery_page": "vacuums",
-      "id": "vacuums",
-      "in_scope": true,
-      "kind": "page",
-      "masks": [
-        {
-          "ax_match": "^\\d{1,2}:\\d{2}(\\s?[AP]M)?$",
-          "label": "clock"
-        },
-        {
-          "ax_match": "\\b\\d+\\s?(s|sec|min|minutes?|h|hours?|d|days?)\\s+ago\\b|\\bnow\\b",
-          "label": "relative-time"
-        }
-      ],
-      "native_reachable": true,
-      "presence": "both",
-      "reach": {
-        "candidate": [
-          {
-            "manual": "Header trailing group: Quick Links button (opens the Quick Links sheet)"
-          },
-          {
-            "press": "Vacuums"
-          }
-        ],
-        "reference": [
-          {
-            "manual": "Header trailing group: Quick Links button (opens the Quick Links sheet)"
-          },
-          {
-            "press": "Vacuums"
-          }
-        ]
-      },
-      "routes": {
-        "candidate": "page-vacuums (route vacuums)",
-        "reference": "Quick Links > Vacuums"
-      },
-      "state_tags": [
-        "vacuum:cleaning",
-        "vacuum:docked",
-        "vacuum:error"
-      ],
-      "title": "Vacuums",
-      "writes_on_reach": false
-    },
-    {
       "area": "food",
       "capture_class": "static",
       "deep_link": {
@@ -1387,7 +1334,7 @@
           "label": "relative-time"
         },
         {
-          "ax_match": "(?i)weather|forecast|°",
+          "ax_match": "(?i)weather|forecast|\u00b0",
           "label": "weather"
         }
       ],
@@ -4696,6 +4643,23 @@
         "auth:fresh"
       ],
       "title": "Authored first-run setup with native consent (3 steps)",
+      "writes_on_reach": false
+    },
+    {
+      "id": "picture-surface",
+      "title": "Picture surface",
+      "area": "design",
+      "kind": "component",
+      "in_scope": true,
+      "presence": "both",
+      "native_reachable": true,
+      "gallery_page": "picture-surface",
+      "capture_class": "static",
+      "routes": {"candidate": null, "reference": null},
+      "deep_link": {"candidate": null, "reference": null},
+      "reach": {"candidate": [], "reference": []},
+      "state_tags": [],
+      "masks": [],
       "writes_on_reach": false
     }
   ]
