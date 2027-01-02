@@ -16,11 +16,14 @@ final class UKCachedImageView: UIView {
     var refreshInterval: TimeInterval? { didSet { if refreshInterval != oldValue { scheduleRefresh() } } }
     private var refreshTask: Task<Void, Never>?
     private var refreshKey: String?
+    private var pendingRevision = false
     private lazy var monitor = OnScreenMonitor(view: self) { [weak self] _ in self?.scheduleRefresh() }
     var url: URL? { didSet { if url != oldValue { urlChanged() } } }
     var revision: String? { didSet {
-        guard revision != oldValue, revision != nil, window != nil, let url, pixelSize > 0 else { return }
-        refreshInPlace(url)
+        guard revision != oldValue, revision != nil else { return }
+        pendingRevision = true
+        guard window != nil, let url, pixelSize > 0 else { return }
+        pendingRevision = false; refreshInPlace(url)
     } }
     var pipeline: ImagePipeline = .shared
     override var contentMode: UIView.ContentMode { didSet { imageView.contentMode = contentMode } }
@@ -28,6 +31,9 @@ final class UKCachedImageView: UIView {
     var onFailure: (() -> Void)?
     /// Whether the view has drawn an image or has nothing to wait for (`contentReadiness`).
     var onReadyChange: ((Bool) -> Void)?
+    var onStateChange: ((Bool, CGSize?) -> Void)?
+    var imageSize: CGSize? { imageView.image?.size }
+    func setDecoded(_ image: UIImage) { imageView.image=image; failed=false; updateReady(); onStateChange?(true,image.size) }
     var hasImage: Bool { imageView.image != nil }
     /// Drawn when there is no URL or nothing loads. While loading the frame stays empty.
     var placeholder: UIView? {
@@ -73,6 +79,7 @@ final class UKCachedImageView: UIView {
 
     private func urlChanged() {
         failed = false
+        onStateChange?(false, nil)
         if url == nil {
             imageView.image = nil
             shownKey = nil
@@ -108,13 +115,14 @@ final class UKCachedImageView: UIView {
             pixelSize = bucket
             startLoading()
             scheduleRefresh()
+            if pendingRevision, window != nil, let url { pendingRevision = false; refreshInPlace(url) }
         }
     }
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
         monitor.windowDidChange()
-        if window != nil { startLoading() } else { loadTask?.cancel(); loadTask = nil }
+        if window != nil { startLoading(); if pendingRevision, pixelSize > 0, let url { pendingRevision = false; refreshInPlace(url) } } else { loadTask?.cancel(); loadTask = nil }
         scheduleRefresh()
     }
 
@@ -156,6 +164,7 @@ final class UKCachedImageView: UIView {
             guard let self, !Task.isCancelled else { return }
             if !yielded {
                 failed = true
+                onStateChange?(true, nil)
                 updatePlaceholder()
                 updateReady()
                 onFailure?()
@@ -187,6 +196,7 @@ final class UKCachedImageView: UIView {
         }
         updatePlaceholder()
         updateReady()
+        onStateChange?(true, image.size)
     }
 }
 

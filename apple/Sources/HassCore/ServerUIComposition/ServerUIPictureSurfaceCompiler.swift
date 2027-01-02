@@ -108,6 +108,7 @@ extension ServerUICompositionCompiler {
                 if mode == .single && maximum != 1 { add(.invalidCombination,raw.path("mode")) }
             } else { add(.bindingType,raw.path("stateId")) }
             selection = try .init(mode:mode,stateId:state,editable:surfaceOperand(raw,"editable","structure"),minimumSize:surfaceOperand(raw,"minimumSize","structure"),frameId:surfaceOperand(raw,"frameId","string",scalar:true))
+            if case .list(_, let maximum)? = field?.rule { selection?.maxItems = maximum }
             if raw.value["style"] != nil { selection?.style = try surfaceStyle(raw.field("style")) }
             if raw.value["onZonesChange"] != nil {
                 if mode == .none { add(.invalidCombination,raw.path("onZonesChange")) }

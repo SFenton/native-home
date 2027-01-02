@@ -37,6 +37,10 @@ public struct SurfaceGeometry: Equatable, Sendable {
         let v = rotate(mirror(.init(p.x - width / 2 - pan.x, p.y - height / 2 - pan.y)), (360 - orientation.rotationDegrees) % 360)
         return .init(v.x / (aspect * unit) + 0.5, v.y / unit + 0.5)
     }
+    public var matrix: SurfaceAffine {
+        let o = project(.init(0,0)), x = project(.init(1,0)), y = project(.init(0,1))
+        return .init(a:(x.x-o.x)/(1000*aspect),b:(x.y-o.y)/(1000*aspect),c:(y.x-o.x)/1000,d:(y.y-o.y)/1000,e:o.x,f:o.y)
+    }
     public func clampPan(_ p: SurfacePoint) -> SurfacePoint {
         let w = ratio.0 * unit, h = ratio.1 * unit
         let x = max(0, (w - min(width,w) * 0.25) / 2), y = max(0, (h - min(height,h) * 0.25) / 2)

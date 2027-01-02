@@ -5,169 +5,147 @@ import UIKit
 
 @MainActor
 final class UKServerUIPictureSurfaceView: UIView, UKGridMeasuring, UIGestureRecognizerDelegate {
-    private let stage = UIView(), image = UKCachedImageView(), vectors = CALayer(), overlay = CALayer(), badges = UIView(), scrim = CALayer(), controls = UKMapControlsView()
-    private let fallback = UILabel()
-    private var regionLayers: [String: CAShapeLayer] = [:], regionKeys: [String: [Double]] = [:]
-    private var pathLayers: [String: CAShapeLayer] = [:], pinLayers: [String: CALayer] = [:], handles: [CALayer] = []
-    private var value: ServerUIPictureSurface?
+    private let stage = UIView(), image = UKCachedImageView(contentMode:.scaleAspectFit), vectors = CALayer(), overlay = CALayer(), badges = UIView(), scrim = CALayer(), controls = UKMapControlsView(), fallback = UILabel()
+    private var regionLayers: [String: CAShapeLayer] = [:], pathLayers: [String: CAShapeLayer] = [:], hatchLayers: [String: CAShapeLayer] = [:], pinLayers: [String: CALayer] = [:], badgeViews: [String: UILabel] = [:], zoneLayers: [CALayer] = []
+    private var regionKeys: [String: [Double]] = [:], pathKeys: [String: [Double]] = [:], hatchKeys: [String: String] = [:]
+    private var hitRegions: [(String,String,[[SurfacePoint]],ServerUIPictureSurface.Layer)] = [], pinRecords: [(String,SurfacePoint,JSONValue,ServerUIPictureSurface.Layer)] = []
+    private var value: ServerUIPictureSurface?, reader: (any ServerUIReading)?
     private weak var page: UKServerUIPage?
-    private var mapControls: UKServerUIMapControls?
-    private var geometry = SurfaceGeometry(width: 1,height: 1,aspect: 1)
+    private var mapControls: UKServerUIMapControls?, geometry = SurfaceGeometry(width:1,height:1,aspect:1)
     private var zones: [JSONValue] = [], draft: SurfaceRect?, gesture = SurfaceAreaEdit.Gesture.none, draw = false
-    private var frameId: String?, activeFrame: String?, oldScroll: Bool?, scroll: UIScrollView?
+    private var frameId: String?, activeFrame: String?, oldScroll: Bool?, scroll: UIScrollView?, failed = false, naturalAspect: Double?, aspectValid = true, aspectLoading = false
     private var panStart = SurfacePoint(0,0), panOrigin = SurfacePoint(0,0), pinchAnchor = SurfacePoint(0,0), pinchScale = 1.0
     private var drag: UKSurfaceDragRecognizer!, pinch: UIPinchGestureRecognizer!, tap: UITapGestureRecognizer!, doubleTap: UITapGestureRecognizer!
+    private var visibleLayers: [String: Bool] = [:]
+    var onCommit: ((String,Int,[Double])->Void)?
     private(set) var debugPathBuildCount = 0, debugEntityWriteCount = 0
+    private var ready: Bool { !unavailable && !(value?.image != nil && !image.hasImage) && aspectValid }
+    private var unavailable: Bool { reader.flatMap { value?.unavailableWhen?.evaluate($0) == .yes } ?? false }
+    private var editable: Bool { value?.selection.map { $0.mode != .none } == true }
+    private var boundsRect: SurfaceRect { reader.flatMap { value?.selection?.editable?.evaluate($0).json }.flatMap(rect) ?? .whole }
+    private var minimum: SurfacePoint { reader.flatMap { value?.selection?.minimumSize?.evaluate($0).json }.flatMap(point) ?? .init(0.02,0.02) }
+    private var live: [(Int,JSONValue,SurfaceRect)] { zones.enumerated().compactMap { i,z in guard let r = rect(z["rect"]), frameId == nil || z["frameId"]?.string == frameId else { return nil }; return (i,z,r) } }
     override init(frame: CGRect) {
-        super.init(frame: frame); clipsToBounds = true; layer.cornerCurve = .continuous
-        stage.isUserInteractionEnabled = false; stage.addSubview(image); addSubview(stage)
-        layer.addSublayer(vectors); vectors.zPosition = 5; layer.addSublayer(overlay); overlay.zPosition = 10; addSubview(badges); badges.layer.zPosition = 11; badges.isUserInteractionEnabled = false
-        layer.addSublayer(scrim); scrim.zPosition = 15; scrim.backgroundColor = UIColor(red:38/255,green:38/255,blue:40/255,alpha:0.28).cgColor; scrim.isHidden = true
-        addSubview(controls); controls.layer.zPosition = 20
-        fallback.textAlignment = .center; fallback.numberOfLines = 0; fallback.textColor = .white; fallback.isHidden = true; addSubview(fallback)
-        drag = UKSurfaceDragRecognizer(target:nil,action:nil); drag.delegate = self; drag.onStart = { [weak self] in self?.begin($0) }; drag.onChange = { [weak self] in self?.change($0) }; drag.onEnd = { [weak self] in self?.end() }; drag.onCancel = { [weak self] in self?.cancel() }; addGestureRecognizer(drag)
-        pinch = UIPinchGestureRecognizer(target:self,action:#selector(pinched)); pinch.delegate = self; addGestureRecognizer(pinch)
-        tap = UITapGestureRecognizer(target:self,action:#selector(tapped)); tap.delegate = self; addGestureRecognizer(tap)
-        doubleTap = UITapGestureRecognizer(target:self,action:#selector(reset)); doubleTap.numberOfTapsRequired = 2; doubleTap.delegate = self; addGestureRecognizer(doubleTap)
+        super.init(frame:frame); clipsToBounds=true; layer.cornerCurve = .continuous
+        stage.isUserInteractionEnabled=false; stage.layer.anchorPoint = .zero; stage.addSubview(image); stage.layer.addSublayer(vectors); addSubview(stage)
+        layer.addSublayer(overlay); overlay.zPosition=10; addSubview(badges); badges.layer.zPosition=11; badges.isUserInteractionEnabled=false
+        layer.addSublayer(scrim); scrim.zPosition=15; scrim.backgroundColor=UIColor(red:38/255,green:38/255,blue:40/255,alpha:0.28).cgColor; scrim.isHidden=true
+        addSubview(controls); controls.layer.zPosition=20; fallback.textAlignment = .center; fallback.numberOfLines=0; fallback.textColor = .white; fallback.isHidden=true; fallback.layer.zPosition=25; addSubview(fallback)
+        image.onStateChange={ [weak self] done,size in guard let self else { return }; if let size, size.height>0 { self.naturalAspect=size.width/size.height; self.failed=false } else if done, !self.image.hasImage { self.failed=true }; self.state(); self.setNeedsLayout() }
+        drag=UKSurfaceDragRecognizer(target:nil,action:nil); drag.delegate=self; drag.onStart={ [weak self] in self?.begin($0) }; drag.onChange={ [weak self] in self?.change($0) }; drag.onEnd={ [weak self] in self?.end() }; drag.onCancel={ [weak self] in self?.cancel() }; addGestureRecognizer(drag)
+        pinch=UIPinchGestureRecognizer(target:self,action:#selector(pinched)); pinch.delegate=self; addGestureRecognizer(pinch)
+        tap=UITapGestureRecognizer(target:self,action:#selector(tapped)); tap.delegate=self; addGestureRecognizer(tap)
+        doubleTap=UITapGestureRecognizer(target:self,action:#selector(reset)); doubleTap.numberOfTapsRequired=2; doubleTap.delegate=self; addGestureRecognizer(doubleTap)
     }
-    @available(*, unavailable) required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-    func configure(_ value: ServerUIPictureSurface, page: UKServerUIPage) {
-        self.value = value; self.page = page
-        layer.cornerRadius = value.corner == .card ? 22 : 0
-        accessibilityIdentifier = value.node.id
-        let reader = page.renderer?.reader()
-        let dark = traitCollection.userInterfaceStyle == .dark
-        backgroundColor = value.background.map { color($0,dark) } ?? (dark ? UIColor(red:38/255,green:38/255,blue:40/255,alpha:1) : UKInk.moduleThin)
-        if let reader { geometry.orientation = value.orientation; if let aspect = value.contentAspect?.evaluate(reader).json?.number { geometry.aspect = max(0.05,min(20,aspect)) } }
-        if let imageValue = value.image, let reader {
-            switch imageValue {
-            case .entity(let source, let entity, let revision, let refresh):
-                let id = source.flatMap { page.renderer?.bindings.entityID(for:$0,reader:reader).value } ?? entity?.evaluate(reader).json?.string
-                let attribute = id.flatMap { page.context.store.entity($0).state?.attributes["entity_picture"]?.string }
-                image.url = id.flatMap { id in page.context.connection.flatMap { $0.server }.flatMap { ServerUIEntityPictureURL.make(server:$0,entity:id,attribute:attribute) } }
-                image.revision = revision?.evaluate(reader).json?.string; image.refreshInterval = refresh.map(TimeInterval.init)
-            case .http(let ref, let refresh):
-                let values = ref.params.mapValues { $0.evaluate(reader).json }; let params = values.compactMapValues { $0 }
-                image.url = params.count == values.count ? page.context.connection.flatMap { $0.server }.flatMap { ServerUIHttpImageURL.make(server:$0,requestId:ref.requestId,params:params) } : nil
-                image.refreshInterval = refresh.map(TimeInterval.init)
+    @available(*, unavailable) required init?(coder:NSCoder) { fatalError() }
+    func configure(_ value:ServerUIPictureSurface,page:UKServerUIPage) { self.page=page; configure(value,reader:page.renderer?.reader(),controls:true) }
+    func configure(_ value:ServerUIPictureSurface,reader:(any ServerUIReading)?=nil,controls useControls:Bool=false) {
+        self.value=value; self.reader=reader; geometry.orientation=value.orientation; layer.cornerRadius=value.corner == .card ? 22 : 0; accessibilityIdentifier=value.node.id
+        let dark=traitCollection.userInterfaceStyle == .dark; backgroundColor=value.background.map { color($0,dark) } ?? (dark ? UIColor(red:38/255,green:38/255,blue:40/255,alpha:1) : UKInk.moduleThin)
+        if let operand=value.contentAspect { let raw=reader.flatMap { operand.evaluate($0).json }; aspectValid=raw?.number.map { $0.isFinite && $0>=0.05 && $0<=20 } ?? false; aspectLoading = reader.flatMap { if case .loading = operand.evaluate($0) { return true }; return false } ?? false; if let n=raw?.number, aspectValid { geometry.aspect=n } } else { aspectValid=true; if let n=naturalAspect { geometry.aspect=max(0.05,min(20,n)) } }
+        if let source=value.image, let reader {
+            switch source {
+            case .entity(let source,let entity,let revision,let refresh):
+                let id=source.flatMap { page?.renderer?.bindings.entityID(for:$0,reader:reader as? UKServerUIReader).value } ?? entity?.evaluate(reader).json?.string
+                let attr=id.flatMap { page?.context.store.entity($0).state?.attributes["entity_picture"]?.string }; let url=id.flatMap { id in page?.context.connection.flatMap { $0.server }.flatMap { ServerUIEntityPictureURL.make(server:$0,entity:id,attribute:attr) } }; if image.url != url { failed=false; naturalAspect=nil }; image.url=url; image.revision=revision?.evaluate(reader).json?.string; image.refreshInterval=refresh.map(TimeInterval.init)
+            case .http(let ref,let refresh):
+                let values=ref.params.mapValues { $0.evaluate(reader).json }; let params=values.compactMapValues { $0 }; let url=params.count==values.count ? page?.context.connection.flatMap { $0.server }.flatMap { ServerUIHttpImageURL.make(server:$0,requestId:ref.requestId,params:params) } : nil; if image.url != url { failed=false; naturalAspect=nil }; image.url=url; image.refreshInterval=refresh.map(TimeInterval.init)
             }
-        } else { image.url = nil }
-        if let selection = value.selection, let reader {
-            frameId = selection.frameId?.evaluate(reader).json?.string
-            if frameId != activeFrame { cancel(); activeFrame = frameId }
-            zones = reader.localState(selection.stateId)?.array ?? []
-        }
-        let unavailable = reader.flatMap { value.unavailableWhen?.evaluate($0) == .yes } ?? false
-        fallback.isHidden = !unavailable && (value.image == nil || image.hasImage)
-        fallback.text = unavailable ? value.unavailableText : value.loadingText
-        let dimmed = reader.flatMap { value.dimmedWhen?.evaluate($0) == .yes } ?? false
-        stage.alpha = dimmed ? 0.72 : 1; overlay.opacity = dimmed ? 0.72 : 1; badges.alpha = dimmed ? 0.72 : 1; scrim.isHidden = !dimmed
-        drag.isEnabled = value.panZoom != nil || value.selection.map { $0.mode != .none } == true
-        pinch.isEnabled = value.panZoom != nil; doubleTap.isEnabled = pinch.isEnabled; tap.isEnabled = value.layers.contains { $0.onRegionTap != nil }
-        mapControls = UKServerUIMapControls(page:page,owner:value.node.id,onSurfaceCommand:{ [weak self] in self?.command($0) },surfaceCommandState:{ [weak self] in self?.commandState($0) ?? (false,false) })
-        mapControls?.sender = self
-        controls.onPress = { [weak self] id in guard let self, let button = self.value?.controls.flatMap(\.buttons).first(where:{ $0.id == id }) else { return }; self.mapControls?.press(button) }
-        controls.apply(value.controls.map { .init(corner:$0.corner,axis:$0.axis,items:$0.buttons.compactMap { mapControls?.item($0) }) })
-        if let reader { renderLayers(reader) }
-        setNeedsLayout(); invalidateIntrinsicContentSize()
+        } else if value.image==nil { image.url=nil; failed=false }
+        if let selection=value.selection { frameId=reader.flatMap { selection.frameId?.evaluate($0).json?.string }; if frameId != activeFrame { cancel(); activeFrame=frameId }; zones=reader?.localState(selection.stateId)?.array ?? [] }
+        if useControls,let page { mapControls=UKServerUIMapControls(page:page,owner:value.node.id,onSurfaceCommand:{ [weak self] in self?.command($0) },surfaceCommandState:{ [weak self] in self?.commandState($0) ?? (false,false) }); mapControls?.sender=self; controls.onPress={ [weak self] id in guard let self,let b=self.value?.controls.flatMap(\.buttons).first(where:{ $0.id==id }) else { return }; self.mapControls?.press(b) }; refreshControls() }
+        state(); renderLayers(); setNeedsLayout(); invalidateIntrinsicContentSize()
     }
-    func gridHeight(forWidth width: CGFloat) -> CGFloat { switch value?.size { case .height(let h)?: return h; case .ratio(let r)?: return width/r; default: return 220 } }
-    override var intrinsicContentSize: CGSize { CGSize(width:UIView.noIntrinsicMetric,height:bounds.width > 0 ? gridHeight(forWidth:bounds.width) : UIView.noIntrinsicMetric) }
-    override func layoutSubviews() {
-        super.layoutSubviews(); stage.frame = bounds; image.frame = stage.bounds; overlay.frame = bounds; vectors.frame = bounds; scrim.frame = bounds; badges.frame = bounds; controls.frame = bounds; fallback.frame = bounds.insetBy(dx:20,dy:20)
-        geometry.width = bounds.width; geometry.height = bounds.height; position()
+    func setImage(_ image:UIImage) { self.image.setDecoded(image); naturalAspect=image.size.width/image.size.height; failed=false; state(); setNeedsLayout() }
+    func setRecords(_ id:String,_ records:[JSONValue]) { overrides[id]=records; renderLayers(); position() }
+    private var overrides:[String:[JSONValue]]=[:]
+    private func state() {
+        let ready=self.ready, dimmed=reader.flatMap { value?.dimmedWhen?.evaluate($0) == .yes } ?? false
+        fallback.isHidden=ready; fallback.text=unavailable || (value?.image != nil && failed) || (value?.contentAspect != nil && !aspectValid) ? value?.unavailableText : value?.loadingText
+        if value?.contentAspect != nil && !aspectValid { fallback.text=aspectLoading ? value?.loadingText : value?.unavailableText }
+        stage.isHidden = !ready; overlay.isHidden = !ready; badges.isHidden = !ready; stage.alpha=dimmed ? 0.72 : 1; overlay.opacity=dimmed ? 0.72 : 1; badges.alpha=dimmed ? 0.72 : 1; scrim.isHidden = !dimmed || !ready
+        drag.isEnabled=ready && (value?.panZoom != nil || editable); pinch.isEnabled=ready && value?.panZoom != nil; doubleTap.isEnabled=pinch.isEnabled; tap.isEnabled=ready && value?.layers.contains { $0.onRegionTap != nil } == true
+        refreshControls(); accessibilityElements=nil
     }
-    private func color(_ ink: ServerUIInk, _ dark: Bool) -> UIColor { let c = ink.color(isDark:dark); return UIColor(red:CGFloat(c.rgb.red)/255,green:CGFloat(c.rgb.green)/255,blue:CGFloat(c.rgb.blue)/255,alpha:c.alpha) }
-    private func point(_ raw: JSONValue?) -> SurfacePoint? { guard let a = raw?.array, a.count == 2, let x = a[0].number, let y = a[1].number else { return nil }; return .init(x,y) }
-    private func rect(_ raw: JSONValue?) -> SurfaceRect? { guard let a = raw?.array, a.count == 4 else { return nil }; let v = a.compactMap(\.number); return v.count == 4 ? .init(v) : nil }
-    private func renderLayers(_ reader: UKServerUIReader) {
-        var regions = Set<String>(), paths = Set<String>(), pins = Set<String>()
-        for layer in value?.layers ?? [] {
-            if layer.visibility?.isShown(reader,previous:true) == false { continue }
-            guard let items = layer.items.evaluate(reader).json?.array else { continue }
-            for raw in items.prefix(layer.kind == .regions ? 128 : layer.kind == .paths ? 32 : 64) {
-                let id = raw["id"]?.string ?? UUID().uuidString
+    private func refreshControls() { guard let value else { return }; if let mapControls { controls.apply(value.controls.map { .init(corner:$0.corner,axis:$0.axis,items:$0.buttons.compactMap { mapControls.item($0) }) }); return }; controls.apply(value.controls.map { .init(corner:$0.corner,axis:$0.axis,items:$0.buttons.map { .init(id:$0.id,symbol:$0.look.icon.name,label:$0.look.label,hint:$0.hint,value:nil,identifier:$0.identifier,isEnabled:commandStateForButton($0)) }) }) }
+    private func commandStateForButton(_ b:ServerUIMapControlButton)->Bool { if case .surface(let c)=b.action { return commandState(c).enabled }; return true }
+    func gridHeight(forWidth width:CGFloat)->CGFloat { switch value?.size { case .height(let h)?: return h; case .ratio(let r)?: return width/r; default:return 220 } }
+    override var intrinsicContentSize:CGSize { CGSize(width:UIView.noIntrinsicMetric,height:bounds.width>0 ? gridHeight(forWidth:bounds.width) : UIView.noIntrinsicMetric) }
+    override func layoutSubviews() { super.layoutSubviews(); geometry.width=bounds.width; geometry.height=bounds.height; let w=1000*geometry.aspect; stage.bounds=CGRect(x:0,y:0,width:w,height:1000); image.frame=stage.bounds; vectors.frame=stage.bounds; overlay.frame=bounds; scrim.frame=bounds; badges.frame=bounds; controls.frame=bounds; fallback.frame=bounds.insetBy(dx:20,dy:20); position() }
+    private func color(_ ink:ServerUIInk,_ dark:Bool)->UIColor { let c=ink.color(isDark:dark); return UIColor(red:CGFloat(c.rgb.red)/255,green:CGFloat(c.rgb.green)/255,blue:CGFloat(c.rgb.blue)/255,alpha:c.alpha) }
+    private func point(_ raw:JSONValue?)->SurfacePoint? { guard let a=raw?.array,a.count==2,let x=a[0].number,let y=a[1].number,x.isFinite,y.isFinite else { return nil }; return .init(x,y) }
+    private func rect(_ raw:JSONValue?)->SurfaceRect? { guard let a=raw?.array,a.count==4 else { return nil }; let v=a.compactMap(\.number); guard v.count==4,v.allSatisfy(\.isFinite),v[0]<v[2],v[1]<v[3] else { return nil }; return .init(v) }
+    private func ring(_ raw:JSONValue)->[SurfacePoint]? { guard let a=raw.array,a.count>=3 else { return nil }; let p=a.compactMap { point($0) }; return p.count==a.count ? p : nil }
+    private func layerVisible(_ layer:ServerUIPictureSurface.Layer)->Bool { guard let visibility=layer.visibility, let reader else { return true }; let shown=visibility.isShown(reader,previous:visibleLayers[layer.id]); visibleLayers[layer.id]=shown; return shown }
+    private func records(_ layer:ServerUIPictureSurface.Layer)->[JSONValue] { if let values=overrides[layer.id] { return values }; return reader.flatMap { layer.items.evaluate($0).json?.array } ?? [] }
+    private func renderLayers() {
+        var regions=Set<String>(),paths=Set<String>(),pins=Set<String>(),badgesSeen=Set<String>(),hatchesSeen=Set<String>(); hitRegions=[]; pinRecords=[]
+        for layer in value?.layers ?? [] where layerVisible(layer) {
+            var seen=Set<String>(), points=0, count=0; let cap=layer.kind == .regions ? 128 : layer.kind == .paths ? 32 : 64
+            for raw in records(layer) {
+                guard count<cap,raw.isObject else { continue }; let id=raw["id"]?.string
+                if layer.kind != .paths && id==nil { continue }; if let id,seen.contains(id) { continue }; let key=id ?? "\(layer.id)-\(count)"
                 if layer.kind == .regions {
-                    guard let rings = raw["polygons"]?.array?.prefix(64).map({ $0.array?.compactMap { point($0) } ?? [] }), rings.contains(where:{ $0.count >= 3 }) else { continue }
-                    regions.insert(id); let key = rings.flatMap { $0.flatMap(\.array) }
-                    let shape = regionLayers[id] ?? CAShapeLayer(); if regionLayers[id] == nil { regionLayers[id] = shape; vectors.addSublayer(shape) }
-                    if regionKeys[id] != key {
-                        regionKeys[id] = key; debugPathBuildCount += 1; let path = UIBezierPath(); for ring in rings where ring.count >= 3 { let points = ring.map { SurfacePoint($0.x*1000,$0.y*1000) }; path.move(to:.init(x:points[0].x,y:points[0].y)); for p in points.dropFirst() { path.addLine(to:.init(x:p.x,y:p.y)) }; path.close() }; shape.path = path.cgPath
+                    guard let ringsRaw=raw["polygons"]?.array else { continue }; let rings=ringsRaw.prefix(64).compactMap(ring); guard !rings.isEmpty else { continue }; let cost=rings.reduce(0) { $0+$1.count }; if points+cost>8192 { continue }; points+=cost; count+=1; if let id { seen.insert(id) }; regions.insert(key)
+                    let shape=regionLayers[key] ?? CAShapeLayer(); if regionLayers[key]==nil { regionLayers[key]=shape; vectors.addSublayer(shape) }; let geometryKey=rings.flatMap { $0.flatMap(\.array) }
+                    if regionKeys[key] != geometryKey { regionKeys[key]=geometryKey; debugPathBuildCount+=1; let path=UIBezierPath(); for ring in rings { let p=ring.map { CGPoint(x:$0.x*1000*geometry.aspect,y:$0.y*1000) }; path.move(to:p[0]); for v in p.dropFirst() { path.addLine(to:v) }; path.close() }; shape.path=path.cgPath }
+                    let dark=traitCollection.userInterfaceStyle == .dark; let selected=layer.selected.flatMap { reader?.evaluate($0) }?.array?.firstIndex(of:.string(key)); let base=layer.style, selectedStyle=selected != nil ? layer.selectedStyle : nil
+                    shape.fillRule = .evenOdd; shape.fillColor=(selectedStyle?.fill ?? base.fill).map { color($0,dark).cgColor }; shape.strokeColor=(selectedStyle?.stroke ?? base.stroke).map { color($0,dark).cgColor }; shape.lineWidth=((selectedStyle?.strokeWidth ?? base.strokeWidth) ?? 1)/max(0.001,geometry.scale); shape.lineDashPattern=(selectedStyle?.dash ?? base.dash).map { $0.map { NSNumber(value:$0/max(0.001,geometry.scale)) } }; shape.lineCap = .round; shape.lineJoin = .round
+                    if let hatch=selectedStyle?.hatch ?? base.hatch { hatchesSeen.insert(key); let h=hatchLayers[key] ?? CAShapeLayer(); if hatchLayers[key]==nil { hatchLayers[key]=h; vectors.addSublayer(h) }; let hash="\(hatch.spacing)-\(geometry.hatchMirror)"; if hatchKeys[key] != hash { hatchKeys[key]=hash; let path=UIBezierPath(); let step=hatch.spacing/max(0.001,geometry.scale); var x = -1000.0; while x<1000*geometry.aspect+1000 { let y = geometry.hatchMirror ? -1.0 : 1.0; path.move(to:CGPoint(x:x,y:0)); path.addLine(to:CGPoint(x:x+1000,y:1000*y)); x+=step }; h.path=path.cgPath; debugPathBuildCount+=1 }; let mask=CAShapeLayer(); mask.path=shape.path; mask.fillRule = .evenOdd; h.mask=mask; h.strokeColor=color(hatch.ink,dark).cgColor; h.lineWidth=1/max(0.001,geometry.scale) }
+                    if layer.onRegionTap != nil { hitRegions.append((key,raw["label"]?.string ?? "",rings,layer)) }
+                    if layer.badge != nil && selected != nil || layer.showsLabel {
+                        let b=badgeViews[key] ?? UILabel(); if badgeViews[key] == nil { badgeViews[key]=b; badges.addSubview(b) }; badgesSeen.insert(key); b.textAlignment = .center; b.font = .boldSystemFont(ofSize:13); b.textColor = dark ? .white : .black; b.backgroundColor = dark ? UIColor(red:20/255,green:20/255,blue:20/255,alpha:1) : .white; b.layer.cornerRadius=11; b.clipsToBounds=true; b.isAccessibilityElement=false
+                        let badge: String?; if case .value(let operand)? = layer.badge { badge=reader?.scoped(item:raw,index:count-1).evaluate(operand)?.string } else if layer.badge == .selectionOrder, let selected { badge="\(selected+1)" } else { badge=nil }; b.text=badge ?? (layer.showsLabel ? raw["label"]?.string : nil); let center = point(raw["center"]) ?? .init(0.5,0.5); let p=geometry.project(center); b.frame=CGRect(x:p.x-(badge == nil ? 44 : 11),y:p.y-11,width:badge == nil ? 88 : 22,height:22)
                     }
-                    let dark = traitCollection.userInterfaceStyle == .dark, selected = layer.selected?.evaluate(reader).json?.array?.contains(.string(id)) == true
-                    shape.fillRule = .evenOdd; shape.fillColor = (selected ? layer.selectedStyle?.fill ?? layer.style.fill : layer.style.fill).map { color($0,dark).cgColor }; shape.strokeColor = (selected ? layer.selectedStyle?.stroke ?? layer.style.stroke : layer.style.stroke).map { color($0,dark).cgColor }; shape.lineWidth = ((selected ? layer.selectedStyle?.strokeWidth ?? layer.style.strokeWidth : layer.style.strokeWidth) ?? 1) / max(0.001,geometry.scale)
                 } else if layer.kind == .paths {
-                    guard let points = raw["points"]?.array?.compactMap({ point($0) }), points.count >= 2 else { continue }; paths.insert(id)
-                    let shape = pathLayers[id] ?? CAShapeLayer(); if pathLayers[id] == nil { pathLayers[id] = shape; vectors.addSublayer(shape) }
-                    let key = points.flatMap(\.array); if regionKeys[id] != key { regionKeys[id] = key; debugPathBuildCount += 1; let path = UIBezierPath(); let p = points.map { SurfacePoint($0.x*1000,$0.y*1000) }; path.move(to:.init(x:p[0].x,y:p[0].y)); for v in p.dropFirst() { path.addLine(to:.init(x:v.x,y:v.y)) }; shape.path = path.cgPath }
-                    shape.fillColor = UIColor.clear.cgColor; shape.strokeColor = layer.style.stroke.map { color($0,traitCollection.userInterfaceStyle == .dark).cgColor }; shape.lineWidth = layer.style.strokeWidth ?? 1; shape.opacity = Float(layer.opacity ?? 1)
-                } else if layer.kind == .pins, let p = point(raw["at"]) {
-                    pins.insert(id); let pin = pinLayers[id] ?? CALayer(); if pinLayers[id] == nil { pinLayers[id] = pin; overlay.addSublayer(pin) }; let v = geometry.project(p); pin.frame = CGRect(x:v.x-6,y:v.y-6,width:12,height:12); pin.cornerRadius = 6; pin.backgroundColor = layer.tint.map { color($0,traitCollection.userInterfaceStyle == .dark).cgColor }
+                    guard let a=raw["points"]?.array,a.count>=2 else { continue }; let p=a.compactMap { point($0) }; guard p.count==a.count,points+p.count<=8192 else { continue }; points+=p.count; count+=1; if let id { seen.insert(id) }; paths.insert(key); let shape=pathLayers[key] ?? CAShapeLayer(); if pathLayers[key]==nil { pathLayers[key]=shape; vectors.addSublayer(shape) }; let geometryKey=p.flatMap(\.array); if pathKeys[key] != geometryKey { pathKeys[key]=geometryKey; debugPathBuildCount+=1; let path=UIBezierPath(); let pts=p.map { CGPoint(x:$0.x*1000*geometry.aspect,y:$0.y*1000) }; path.move(to:pts[0]); for v in pts.dropFirst() { path.addLine(to:v) }; shape.path=path.cgPath }; shape.fillColor=UIColor.clear.cgColor; shape.strokeColor=layer.style.stroke.map { color($0,traitCollection.userInterfaceStyle == .dark).cgColor }; shape.lineWidth=(layer.style.strokeWidth ?? 1)/max(0.001,geometry.scale); shape.lineDashPattern=layer.style.dash.map { $0.map { NSNumber(value:$0/max(0.001,geometry.scale)) } }; shape.opacity=Float(layer.opacity ?? 1); shape.lineCap = .round; shape.lineJoin = .round
+                } else if let p=point(raw["at"]),let id { guard seen.insert(id).inserted else { continue }; count+=1; pins.insert(id); pinRecords.append((id,p,raw,layer)); let pin=pinLayers[id] ?? CALayer(); if pinLayers[id]==nil { pinLayers[id]=pin; overlay.addSublayer(pin) }; let size=layer.size ?? 12; let v=geometry.project(p); pin.frame=CGRect(x:v.x-size/2,y:v.y-size/2,width:size,height:size); pin.cornerRadius=size/2; pin.backgroundColor=layer.disc.map { color($0,traitCollection.userInterfaceStyle == .dark).cgColor }; pin.borderColor=layer.halo.map { color($0,traitCollection.userInterfaceStyle == .dark).cgColor }; pin.borderWidth=layer.halo == nil ? 0 : 2
+                    pin.sublayers?.forEach { $0.removeFromSuperlayer() }; let symbol=raw["symbol"]?.string ?? layer.symbol?.icon.name; if let symbol,let ui=UIImage(systemName:symbol) { let l=CALayer(); l.frame=pin.bounds.insetBy(dx:3,dy:3); l.contents=ui.cgImage; pin.addSublayer(l) }; if let angle=raw["angle"]?.number,angle.isFinite { let arrow=CAShapeLayer(),path=UIBezierPath(); path.move(to:CGPoint(x:size/2,y:0)); path.addLine(to:CGPoint(x:size/2-3,y:7)); path.addLine(to:CGPoint(x:size/2+3,y:7)); path.close(); arrow.path=path.cgPath; arrow.fillColor=layer.tint.map { color($0,traitCollection.userInterfaceStyle == .dark).cgColor }; arrow.position=CGPoint(x:size/2,y:size/2); arrow.bounds=CGRect(x:0,y:0,width:size,height:size); arrow.transform=CATransform3DMakeRotation(geometry.pinAngle(angle) * .pi / 180,0,0,1); pin.addSublayer(arrow) }
                 }
             }
         }
-        for (key, layer) in regionLayers where !regions.contains(key) { layer.removeFromSuperlayer(); regionLayers.removeValue(forKey:key); regionKeys.removeValue(forKey:key) }
-        for (key, layer) in pathLayers where !paths.contains(key) { layer.removeFromSuperlayer(); pathLayers.removeValue(forKey:key); regionKeys.removeValue(forKey:key) }
-        for (key, layer) in pinLayers where !pins.contains(key) { layer.removeFromSuperlayer(); pinLayers.removeValue(forKey:key) }
+        for (k,l) in hatchLayers where !hatchesSeen.contains(k) { l.removeFromSuperlayer(); hatchLayers.removeValue(forKey:k); hatchKeys.removeValue(forKey:k) }
+        for (k,l) in regionLayers where !regions.contains(k) { l.removeFromSuperlayer(); regionLayers.removeValue(forKey:k); regionKeys.removeValue(forKey:k) }
+        for (k,l) in pathLayers where !paths.contains(k) { l.removeFromSuperlayer(); pathLayers.removeValue(forKey:k); pathKeys.removeValue(forKey:k) }
+        for (k,l) in pinLayers where !pins.contains(k) { l.removeFromSuperlayer(); pinLayers.removeValue(forKey:k) }
+        for (k,l) in badgeViews where !badgesSeen.contains(k) { l.removeFromSuperview(); badgeViews.removeValue(forKey:k) }
     }
     private func position() {
-        CATransaction.begin(); CATransaction.setDisableActions(true)
-        let origin = geometry.project(.init(0,0)), x = geometry.project(.init(1,0)), y = geometry.project(.init(0,1)); vectors.transform = CATransform3DMakeAffineTransform(CGAffineTransform(a:(x.x-origin.x)/1000,b:(x.y-origin.y)/1000,c:(y.x-origin.x)/1000,d:(y.y-origin.y)/1000,tx:origin.x,ty:origin.y))
-        if let reader = page?.renderer?.reader() { renderLayers(reader) }
-        handles.forEach { $0.removeFromSuperlayer() }; handles = []
-        for raw in zones {
-            guard frameId == nil || raw["frameId"]?.string == frameId, let rect = rect(raw["rect"]) else { continue }
-            for corner in rect.corners { let p = geometry.project(corner); let h = CALayer(); h.frame = CGRect(x:p.x-8,y:p.y-8,width:16,height:16); h.cornerRadius = 8; h.backgroundColor = UIColor.white.cgColor; h.borderWidth = 2; h.borderColor = UIColor.systemBlue.cgColor; overlay.addSublayer(h); handles.append(h) }
-        }
+        CATransaction.begin(); CATransaction.setDisableActions(true); let m=geometry.matrix; stage.layer.setAffineTransform(CGAffineTransform(a:m.a,b:m.b,c:m.c,d:m.d,tx:m.e,ty:m.f)); stage.frame.origin = .zero
+        if let reader { _=reader; renderLayers() }
+        zoneLayers.forEach { $0.removeFromSuperlayer() }; zoneLayers=[]
+        let list=live.map { $0.2 } + (draft.map { [$0] } ?? []); for r in list { let corners=r.corners.map { geometry.project($0) }; let path=UIBezierPath(); path.move(to:CGPoint(x:corners[0].x,y:corners[0].y)); for p in corners.dropFirst() { path.addLine(to:CGPoint(x:p.x,y:p.y)) }; path.close(); let shape=CAShapeLayer(); shape.path=path.cgPath; shape.fillColor=UIColor.systemBlue.withAlphaComponent(0.18).cgColor; shape.strokeColor=UIColor.systemBlue.cgColor; shape.lineWidth=2; if value?.selection?.mode == .none { shape.lineDashPattern=[7,5] }; overlay.addSublayer(shape); zoneLayers.append(shape); if editable && !draw { for p in corners { let h=CALayer(); h.frame=CGRect(x:p.x-8,y:p.y-8,width:16,height:16); h.cornerRadius=8; h.backgroundColor=UIColor.white.cgColor; h.borderWidth=2; h.borderColor=UIColor.systemBlue.cgColor; overlay.addSublayer(h); zoneLayers.append(h) } } }
         CATransaction.commit()
     }
-    private func commandState(_ c: ServerUIPictureSurface.SurfaceCommand) -> (visible: Bool, enabled: Bool) {
-        switch c { case .resetView: return (true,geometry.scale != 1 || geometry.pan != .init(0,0)); case .zoomIn: return (true,geometry.scale < (value?.panZoom?.maxScale ?? 1)); case .zoomOut: return (true,geometry.scale > (value?.panZoom?.minScale ?? 1)); case .toggleDraw: return (true,value?.selection?.mode != .none); case .clearZones: return (true,!zones.isEmpty) }
-    }
-    private func command(_ c: ServerUIPictureSurface.SurfaceCommand) {
-        switch c { case .resetView: reset(); case .zoomIn: geometry = geometry.zoomAt(geometry.scale*1.5,anchor:.init(bounds.midX,bounds.midY),min:value?.panZoom?.minScale ?? 1,max:value?.panZoom?.maxScale ?? 10); case .zoomOut: geometry = geometry.zoomAt(geometry.scale/1.5,anchor:.init(bounds.midX,bounds.midY),min:value?.panZoom?.minScale ?? 1,max:value?.panZoom?.maxScale ?? 10); case .toggleDraw: draw.toggle(); case .clearZones: write([],"clear",-1,[]) }; position()
-    }
-    @objc private func reset() { geometry.scale = 1; geometry.pan = .init(0,0); position() }
-    private func scrollGate(_ active: Bool) { if active { var v = superview; while let next = v { if let s = next as? UIScrollView { scroll = s; oldScroll = s.isScrollEnabled; s.isScrollEnabled = false; break }; v = next.superview } } else if let scroll, let oldScroll { scroll.isScrollEnabled = oldScroll; self.scroll = nil; self.oldScroll = nil } }
-    private func begin(_ p: CGPoint) { guard !controls.point(inside:p,with:nil) else { return }; scrollGate(true); panStart = .init(p.x,p.y); panOrigin = geometry.pan; let point = geometry.unproject(panStart); gesture = SurfaceAreaEdit.begin(point,zones.compactMap { rect($0["rect"]) },draw:draw,geometry,pan:value?.panZoom != nil) }
-    private func change(_ p: CGPoint) {
-        let point = SurfacePoint(p.x,p.y)
-        switch gesture {
-        case .draw(let start): let q = geometry.unproject(point); draft = .init(min(start.x,q.x),min(start.y,q.y),max(start.x,q.x),max(start.y,q.y))
-        case .move(let i, let origin, let start): let q = geometry.unproject(point); draft = SurfaceAreaEdit.move(origin,.init(q.x-start.x,q.y-start.y)); _ = i
-        case .resize(_, let corner, let origin): draft = SurfaceAreaEdit.resize(origin,corner,geometry.unproject(point))
-        case .pan: geometry.pan = geometry.clampPan(.init(panOrigin.x+point.x-panStart.x,panOrigin.y+point.y-panStart.y)); position()
-        case .none: break
-        }
-    }
-    private func end() { if let draft { let rect = SurfaceAreaEdit.commit(draft); var next = zones; if value?.selection?.mode == .single { next = [] }; if case .move(let i, _, _) = gesture { if next.indices.contains(i) { next[i] = zone(rect) } } else if case .resize(let i, _, _) = gesture { if next.indices.contains(i) { next[i] = zone(rect) } } else { next.append(zone(rect)) }; write(next,"draw",next.count-1,rect.array) }; draft = nil; gesture = .none; scrollGate(false) }
-    private func cancel() { draft = nil; gesture = .none; scrollGate(false) }
-    private func zone(_ rect: SurfaceRect) -> JSONValue { .object(["rect":.array(rect.array.map(JSONValue.number)),"frameId":.string(frameId ?? "")]) }
-    private func write(_ next: [JSONValue], _ change: String, _ index: Int, _ rect: [Double]) {
-        guard let selection = value?.selection, let page, let renderer = page.renderer else { return }
-        debugEntityWriteCount += 1
-        do { try renderer.localState.set(.list(next),for:selection.stateId) } catch { return }
-        zones = next; if let action = selection.onZonesChange { let item = JSONValue.object(["change":.string(change),"index":.number(Double(index)),"rect":.array(rect.map(JSONValue.number)),"frameId":.string(frameId ?? ""),"count":.number(Double(next.count))]); renderer.activate(action,from:page,source:self,gestureScope:(item,index)) }; position()
-    }
-    @objc private func pinched(_ recognizer: UIPinchGestureRecognizer) {
-        let p = recognizer.location(in:self)
-        switch recognizer.state { case .began: scrollGate(true); pinchAnchor = .init(p.x,p.y); pinchScale = geometry.scale; cancel(); case .changed: geometry = geometry.zoomAt(pinchScale*recognizer.scale,anchor:pinchAnchor,min:value?.panZoom?.minScale ?? 1,max:value?.panZoom?.maxScale ?? 10); position(); case .ended,.cancelled,.failed: scrollGate(false); default: break }
-    }
-    @objc private func tapped(_ recognizer: UITapGestureRecognizer) {
-        guard let page, let renderer = page.renderer, let reader = page.renderer?.reader() else { return }
-        let p = recognizer.location(in:self), hit = geometry.unproject(.init(p.x,p.y))
-        for layer in (value?.layers ?? []).reversed() where layer.onRegionTap != nil {
-            let items = layer.items.evaluate(reader).json?.array ?? []
-            for raw in items.reversed() {
-                guard let id = raw["id"]?.string, let rings = raw["polygons"]?.array?.map({ $0.array?.compactMap { point($0) } ?? [] }), SurfaceGeometry.inRegion(hit,rings) else { continue }
-                if layer.tapEnabledWhen?.evaluate(reader.scoped(item:raw,index:0)) == .no { continue }
-                renderer.activate(layer.onRegionTap!,from:page,source:self,gestureScope:(.object(["id":.string(id),"label":.string(raw["label"]?.string ?? "")]),0)); return
-            }
-        }
-    }
-    override func willMove(toWindow newWindow: UIWindow?) { if newWindow == nil { cancel() }; super.willMove(toWindow:newWindow) }
-    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool { !controls.point(inside:touch.location(in:controls),with:nil) }
-    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { (gestureRecognizer === drag && other === pinch) || (gestureRecognizer === pinch && other === drag) }
-    func panZoom(_ scale: Double, _ x: Double, _ y: Double) { geometry.scale = scale; geometry.pan = geometry.clampPan(.init(x,y)); position() }
+    private func commandState(_ c:ServerUIPictureSurface.SurfaceCommand)->(visible:Bool,enabled:Bool) { guard ready else { return (true,false) }; switch c { case .resetView:return (true,geometry.scale != 1 || geometry.pan != .init(0,0)); case .zoomIn:return (true,geometry.scale<(value?.panZoom?.maxScale ?? 1)); case .zoomOut:return (true,geometry.scale>(value?.panZoom?.minScale ?? 1)); case .toggleDraw:return (true,editable); case .clearZones:return (true,!live.isEmpty) } }
+    func command(_ c:ServerUIPictureSurface.SurfaceCommand) { guard commandState(c).enabled else { return }; switch c { case .resetView:reset(); case .zoomIn:geometry=geometry.zoomAt(geometry.scale*1.5,anchor:.init(bounds.midX,bounds.midY),min:value?.panZoom?.minScale ?? 1,max:value?.panZoom?.maxScale ?? 10); case .zoomOut:geometry=geometry.zoomAt(geometry.scale/1.5,anchor:.init(bounds.midX,bounds.midY),min:value?.panZoom?.minScale ?? 1,max:value?.panZoom?.maxScale ?? 10); case .toggleDraw:draw.toggle(); case .clearZones:write([],"clear",-1,[]) }; position(); refreshControls() }
+    @objc private func reset() { geometry.scale=1; geometry.pan = .init(0,0); position(); refreshControls() }
+    private func scrollGate(_ active:Bool) { if active { var v=superview; while let next=v { if let s=next as? UIScrollView { scroll=s; oldScroll=s.isScrollEnabled; s.isScrollEnabled=false; break }; v=next.superview } } else if let scroll,let oldScroll { scroll.isScrollEnabled=oldScroll; self.scroll=nil; self.oldScroll=nil } }
+    private func begin(_ p:CGPoint) { guard ready,!controls.point(inside:p,with:nil) else { return }; scrollGate(true); panStart = .init(p.x,p.y); panOrigin=geometry.pan; let canDraw=draw && (value?.selection?.maxItems.map { live.count < $0 } ?? true); gesture=SurfaceAreaEdit.begin(geometry.unproject(panStart),live.map(\.2),draw:canDraw,geometry,pan:value?.panZoom != nil,editable:boundsRect,minimum:minimum) }
+    private func change(_ p:CGPoint) { let point=SurfacePoint(p.x,p.y); if case .pan=gesture { geometry.pan=geometry.clampPan(.init(panOrigin.x+point.x-panStart.x,panOrigin.y+point.y-panStart.y)) } else { draft=SurfaceAreaEdit.update(gesture,geometry.unproject(point),editable:boundsRect,minimum:minimum) }; position() }
+    private func end() { if let draft { let r=SurfaceAreaEdit.commit(draft,editable:boundsRect,minimum:minimum); var next=live.map(\.1); var index=next.count; var change="draw"; switch gesture { case .move(let i,_,_),.resize(let i,_,_): if next.indices.contains(i) { index=i; next[i]=zone(r); change="edit" }; default: if value?.selection?.mode == .single { next=[zone(r)]; index=0 } else { next.append(zone(r)) } }; write(next,change,index,r.array) }; draft=nil; gesture = .none; scrollGate(false); position() }
+    private func cancel() { draft=nil; gesture = .none; scrollGate(false); position() }
+    private func zone(_ r:SurfaceRect)->JSONValue { .object(["rect":.array(r.array.map(JSONValue.number)),"frameId":.string(frameId ?? "")]) }
+    private func write(_ next:[JSONValue],_ change:String,_ index:Int,_ rect:[Double]) { guard let selection=value?.selection else { return }; if let page,let renderer=page.renderer { do { try renderer.localState.set(.list(next),for:selection.stateId) } catch { return } }; zones=next; debugEntityWriteCount+=1; onCommit?(change,index,rect); if let action=selection.onZonesChange,let page,let renderer=page.renderer { let item=JSONValue.object(["change":.string(change),"index":.number(Double(index)),"rect":.array(rect.map(JSONValue.number)),"frameId":.string(frameId ?? ""),"count":.number(Double(next.count))]); renderer.activate(action,from:page,source:self,gestureScope:(item,index)) }; position() }
+    @objc private func pinched(_ r:UIPinchGestureRecognizer) { guard ready else { return }; let p=r.location(in:self); switch r.state { case .began:scrollGate(true); pinchAnchor = .init(p.x,p.y); pinchScale=geometry.scale; cancel(); case .changed:geometry=geometry.zoomAt(pinchScale*r.scale,anchor:pinchAnchor,min:value?.panZoom?.minScale ?? 1,max:value?.panZoom?.maxScale ?? 10); position(); case .ended,.cancelled,.failed:scrollGate(false); default:break } }
+    @objc private func tapped(_ r:UITapGestureRecognizer) { if let p=hit(r.location(in:self)),let page,let renderer=page.renderer { renderer.activate(p.0,from:page,source:self,gestureScope:(p.1,p.2)) } }
+    func hit(_ p:CGPoint)->(ServerUICompositionDocument.Action,JSONValue,Int)? { guard ready else { return nil }; let q=geometry.unproject(.init(p.x,p.y)); for (id,label,rings,layer) in hitRegions.reversed() where layerVisible(layer) { if SurfaceGeometry.inRegion(q,rings) { if let reader,layer.tapEnabledWhen?.evaluate(reader.scoped(item:.object(["id":.string(id),"label":.string(label)]),index:0)) == .no { continue }; return (layer.onRegionTap!,.object(["id":.string(id),"label":.string(label)]),0) } }; return nil }
+    func panZoom(_ scale:Double,_ x:Double,_ y:Double) { geometry.scale=scale; geometry.pan=geometry.clampPan(.init(x,y)); position() }
+    func testDrag(_ start:CGPoint,_ end:CGPoint) { begin(start); change(end); self.end() }
+    override var accessibilityElements:[Any]? { get { var elements:[Any]=[]; if ready { let surface=SurfaceElement(self,label:value?.label.literal ?? "Picture surface"); elements.append(surface); for (id,label,rings,_) in hitRegions { let e=RegionElement(self,id:id,label:label,rings:rings); elements.append(e) }; for (i,_,r) in live { elements.append(ZoneElement(self,index:i,rect:r)) } }; if let buttons=controls.accessibilityElements { elements+=buttons }; return elements } set {} }
+    private final class SurfaceElement:UIAccessibilityElement { weak var view:UKServerUIPictureSurfaceView?; init(_ v:UKServerUIPictureSurfaceView,label:String) { view=v; super.init(accessibilityContainer:v); accessibilityLabel=label; accessibilityTraits = .none; accessibilityFrameInContainerSpace=v.bounds; var actions:[UIAccessibilityCustomAction]=[]; if v.value?.panZoom != nil { for (name,c) in [("Zoom In",ServerUIPictureSurface.SurfaceCommand.zoomIn),("Zoom Out",.zoomOut),("Reset Zoom",.resetView)] { actions.append(UIAccessibilityCustomAction(name:name,actionHandler:{ _ in v.command(c); return true })) } }; accessibilityCustomActions=actions } }
+    private final class RegionElement:UIAccessibilityElement { weak var view:UKServerUIPictureSurfaceView?; let id:String; init(_ v:UKServerUIPictureSurfaceView,id:String,label:String,rings:[[SurfacePoint]]) { self.id=id; view=v; super.init(accessibilityContainer:v); accessibilityLabel=label.isEmpty ? id : label; accessibilityTraits = .button; let points=rings.flatMap { $0 }.map { v.geometry.project($0) }; if let minX=points.map(\.x).min(),let maxX=points.map(\.x).max(),let minY=points.map(\.y).min(),let maxY=points.map(\.y).max() { accessibilityFrameInContainerSpace=CGRect(x:minX,y:minY,width:maxX-minX,height:maxY-minY) }; if let order=v.value?.layers.compactMap({ $0.selected }).first.flatMap({ v.reader?.evaluate($0) })?.array?.firstIndex(of:.string(id)) { accessibilityTraits.insert(.selected); accessibilityValue="Order \(order+1)" } }
+        override func accessibilityActivate()->Bool { guard let view,let region=view.hitRegions.first(where:{ $0.0==id }),let action=region.3.onRegionTap,let page=view.page,let renderer=page.renderer else { return false }; renderer.activate(action,from:page,source:view,gestureScope:(.object(["id":.string(id),"label":.string(region.1)]),0)); return true } }
+    private final class ZoneElement:UIAccessibilityElement { weak var view:UKServerUIPictureSurfaceView?; let index:Int; init(_ v:UKServerUIPictureSurfaceView,index:Int,rect:SurfaceRect) { view=v; self.index=index; super.init(accessibilityContainer:v); accessibilityLabel="Area \(index+1)"; let a=v.geometry.project(.init(rect.x1,rect.y1)),b=v.geometry.project(.init(rect.x2,rect.y2)); accessibilityFrameInContainerSpace=CGRect(x:min(a.x,b.x),y:min(a.y,b.y),width:abs(b.x-a.x),height:abs(b.y-a.y)); var actions:[UIAccessibilityCustomAction]=[]; for (name,d) in [("Move Left",SurfacePoint(-1,0)),("Move Right",.init(1,0)),("Move Up",.init(0,-1)),("Move Down",.init(0,1))] { actions.append(UIAccessibilityCustomAction(name:name,actionHandler:{ _ in v.nudge(index,d); return true })) }; for (name,d) in [("Make Larger",1.0),("Make Smaller",-1.0)] { actions.append(UIAccessibilityCustomAction(name:name,actionHandler:{ _ in v.resize(index,d); return true })) }; actions.append(UIAccessibilityCustomAction(name:"Delete",actionHandler:{ _ in v.remove(index); return true })); accessibilityCustomActions=actions } }
+    private func nudge(_ index:Int,_ direction:SurfacePoint) { guard live.indices.contains(index) else { return }; let r=SurfaceAreaEdit.nudge(live[index].2,direction,geometry,minimum,boundsRect); edit(index,r) }
+    private func resize(_ index:Int,_ direction:Double) { guard live.indices.contains(index) else { return }; let r=live[index].2; let d=direction*max(0.02,min(minimum.x,minimum.y)/2); edit(index,SurfaceAreaEdit.commit(.init(r.x1,r.y1,r.x2+d,r.y2+d),editable:boundsRect,minimum:minimum)) }
+    private func edit(_ index:Int,_ rect:SurfaceRect) { var next=live.map(\.1); next[index]=zone(rect); write(next,"edit",index,rect.array) }
+    private func remove(_ index:Int) { var next=live.map(\.1); guard next.indices.contains(index) else { return }; next.remove(at:index); write(next,"remove",index,[]) }
+    override func willMove(toWindow newWindow:UIWindow?) { if newWindow==nil { cancel() }; super.willMove(toWindow:newWindow) }
+    func gestureRecognizer(_ g:UIGestureRecognizer,shouldReceive touch:UITouch)->Bool { !controls.point(inside:touch.location(in:controls),with:nil) }
+    func gestureRecognizer(_ g:UIGestureRecognizer,shouldRecognizeSimultaneouslyWith other:UIGestureRecognizer)->Bool { (g===drag && other===pinch)||(g===pinch && other===drag) }
 }
+private extension JSONValue { var isObject: Bool { if case .object = self { return true }; return false } }
+private extension ServerUIReading { func evaluate(_ operand:ServerUIOperand)->JSONValue? { operand.evaluate(self).json } }
+private extension ServerUICompositionDocument.StringValue { var literal:String? { if case .literal(let value)=self { return value }; return nil } }
 #endif

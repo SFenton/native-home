@@ -32,7 +32,7 @@ public struct ServerUIPictureSurface: Equatable, Sendable {
     }
     public struct Selection: Equatable, Sendable {
         public enum Mode: String, Sendable { case none, single, multi }
-        public var mode: Mode; public var stateId: String; public var editable: ServerUIOperand?
+        public var mode: Mode; public var stateId: String; public var maxItems: Int? = nil; public var editable: ServerUIOperand?
         public var minimumSize: ServerUIOperand?; public var frameId: ServerUIOperand?
         public var style: Style?; public var onZonesChange: ServerUICompositionDocument.Action?
     }

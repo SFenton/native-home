@@ -28,10 +28,19 @@ public enum SurfaceAreaEdit {
         switch (360-t.orientation.rotationDegrees)%360 { case 90: v = .init(-v.y,v.x); case 180: v = .init(-v.x,-v.y); case 270: v = .init(v.y,-v.x); default: break }
         return move(rect,.init(v.x*max(0.02,m.x/2),v.y*max(0.02,m.y/2)),e)
     }
-    public static func begin(_ p: SurfacePoint, _ zones: [SurfaceRect], draw: Bool, _ t: SurfaceGeometry, pan: Bool) -> Gesture {
+    public static func begin(_ p: SurfacePoint, _ zones: [SurfaceRect], draw: Bool, _ t: SurfaceGeometry, pan: Bool, editable: SurfaceRect = .whole, minimum: SurfacePoint = .init(0.02,0.02)) -> Gesture {
+        guard p.x >= editable.x1 && p.x <= editable.x2 && p.y >= editable.y1 && p.y <= editable.y2 else { return pan ? .pan : .none }
         if draw { return .draw(p) }
         for (i,rect) in zones.enumerated().reversed() { let corner = t.handleHit(t.project(p),rect); if corner >= 0 { return .resize(i,corner,rect) } }
         for (i,rect) in zones.enumerated().reversed() where SurfaceGeometry.inside(p,rect) { return .move(i,rect,p) }
         return pan ? .pan : .none
+    }
+    public static func update(_ gesture: Gesture, _ point: SurfacePoint, editable: SurfaceRect = .whole, minimum: SurfacePoint = .init(0.02,0.02)) -> SurfaceRect? {
+        switch gesture {
+        case .draw(let start): return commit(.init(min(start.x,point.x),min(start.y,point.y),max(start.x,point.x),max(start.y,point.y)),editable:editable,minimum:minimum)
+        case .move(_, let origin, let start): return move(origin,.init(point.x-start.x,point.y-start.y),editable)
+        case .resize(_, let corner, let origin): return resize(origin,corner,point,editable,minimum)
+        default: return nil
+        }
     }
 }
