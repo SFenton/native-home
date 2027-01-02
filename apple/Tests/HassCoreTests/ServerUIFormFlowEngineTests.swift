@@ -139,9 +139,31 @@ struct ServerUIFormFlowEngineTests {
         reader.state = "ready"; reader.records = [.object(["id": .string("d1")])]; engine.reconcile()
         #expect(engine.draft["choice"] == .string("d1"))
         #expect(!engine.choiceInvalid("choice"))
-        #expect(engine.options("choice").map(\.value) == ["s1", "d1"])
+        #expect(engine.options("choice").map(\.value) == ["d1"])
+        engine.set("choice", .string("s1"))
+        #expect(engine.choiceInvalid("choice"))
+        engine.clear("choice")
         engine.set("choice", .string("missing"))
         #expect(engine.choiceInvalid("choice"))
+    }
+
+    @Test func resolvedEmptyChoicesRemoveStaleDraftAndBlockSubmit() {
+        let reader = ChoiceReading(); let host = ServerUIFormFlowManualHost()
+        let dynamic = ServerUIFormFlow.OptionsFrom(from: .records("choices"), valuePath: ["id"])
+        let key = ServerUIFormFlow.DraftKey(key: "choice", kind: .choice, options: [.init(value: "s1", label: "Static")], optionsFrom: dynamic)
+        let definition = flow(operations: [operation("op0")], draft: [key])
+        reader.state = "ready"; reader.records = [.object(["id": .string("d1")])]
+        let engine = ServerUIFormFlowEngine(flow: definition, reader: reader, host: host)
+        engine.set("choice", .string("d1"))
+        #expect(engine.draft["choice"] == .string("d1"))
+        #expect(engine.canSubmit)
+        reader.records = []; engine.reconcile()
+        #expect(engine.choiceState("choice") == "empty")
+        #expect(engine.options("choice").isEmpty)
+        #expect(engine.draft["choice"] == nil)
+        #expect(engine.choiceInvalid("choice"))
+        #expect(!engine.canSubmit)
+        #expect(!engine.snapshot().canSubmit)
     }
 
     @Test func uploadPathExtractsResponseAndRejectsMissing() throws {

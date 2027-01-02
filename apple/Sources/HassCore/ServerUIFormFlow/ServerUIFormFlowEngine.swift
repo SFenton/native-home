@@ -725,11 +725,9 @@ public final class ServerUIFormFlowEngine {
                 continue
             }
             if state == "empty" || (state == "ready" && values.isEmpty) {
-                choiceStates[definition.key] = "empty"; choices[definition.key] = definition.options ?? []
-                if let (buffered, byUser) = bufferedChoices.removeValue(forKey: definition.key) {
-                    if let value = coerce(buffered, for: definition) { draft[definition.key] = value; if byUser { touched.insert(definition.key) } else { assigned.insert(definition.key) }; invalidChoices.remove(definition.key) }
-                    else { invalidChoices.insert(definition.key) }
-                }
+                choiceStates[definition.key] = "empty"; choices[definition.key] = []
+                if bufferedChoices.removeValue(forKey: definition.key) != nil { invalidChoices.insert(definition.key) }
+                if draft.removeValue(forKey: definition.key) != nil { invalidChoices.insert(definition.key) }
                 continue
             }
             var options: [ServerUIFormFlow.Option] = []; var seen = Set<String>()
@@ -741,8 +739,7 @@ public final class ServerUIFormFlowEngine {
                 let label = (config.labelPath.map { Self.path(item, $0) } ?? raw)?.string ?? value
                 options.append(.init(value: value, label: label))
             }
-            let dynamic = options
-            options = (definition.options ?? []) + dynamic.filter { option in !(definition.options ?? []).contains { $0.value == option.value } }
+            choiceStates[definition.key] = options.isEmpty ? "empty" : "ready"
             choices[definition.key] = options
             if let (buffered, byUser) = bufferedChoices.removeValue(forKey: definition.key) {
                 if let value = coerce(buffered, for: definition) { draft[definition.key] = value; if byUser { touched.insert(definition.key) } else { assigned.insert(definition.key) }; invalidChoices.remove(definition.key) }
