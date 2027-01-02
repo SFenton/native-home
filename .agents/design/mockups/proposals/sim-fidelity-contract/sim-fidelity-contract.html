@@ -265,9 +265,9 @@
   Mock.mount({
     kind: 'proposal', id: 'sim-fidelity-contract', title: 'Tile ink, state words and grid groups', status: 'proposed',
     summary: 'Owner requests 2026-11-16 (task sim-fidelity): white tile icons and text by default, customizable state strings, and a generic group-by-state option on grids. Three capabilities a published document declares: sh.tile-ink-default@1, sh.state-words@1 and sh.grid-state-groups@1. The app-UI gate parked the ink and the group heading for the owner, so each is drawn as three options with one recommended; the state words editor is picked. Spec: build/design/sim-fidelity-contract.md. Not built.',
-    source: ['apple/Sources/HassDesign/TileFaceInk.swift', 'apple/Sources/HassDesign/ColorFamily.swift', 'apple/Sources/HassCore/Rooms/RoomOverview.swift', 'apple/Sources/HassUI/UIKitPort/Features/Home/UKRoomOverview.swift', 'apple/Sources/HassUI/UIKitPort/Design/UKLayoutViews.swift', 'apple/Sources/HassUI/UIKitPort/Design/UKDynamicGrid.swift'],
-    spec: ['.agents/patterns/entity-tile.md', '.agents/patterns/room-overview-sheet.md', '.agents/patterns/dynamic-grid.md', '.agents/design/motion.md'],
-    patterns: ['entity-tile', 'room-overview-sheet', 'dynamic-grid', 'optimistic-actions'],
+    source: ['apple/Sources/HassDesign/TileFaceInk.swift', 'apple/Sources/HassDesign/ColorFamily.swift', 'apple/Sources/HassUI/UIKitPort/Design/UKLayoutViews.swift', 'apple/Sources/HassUI/UIKitPort/Design/UKDynamicGrid.swift'],
+    spec: ['.agents/patterns/entity-tile.md', '.agents/patterns/dynamic-grid.md', '.agents/design/motion.md'],
+    patterns: ['entity-tile', 'dynamic-grid', 'optimistic-actions'],
     hig: ['Color', 'Dark Mode', 'Labels', 'Typography', 'Accessibility', 'Collections', 'Lists and tables', 'VoiceOver', 'Designing for iPhone Duo'],
     kitComponents: ['GlassTile', 'BrightnessTile', 'TileGrid', 'PageSectionHeader', 'HassModal'],
     devices: ['iphone', 'duo-folded', 'duo-unfolded-portrait', 'duo-unfolded-landscape', 'ipad-portrait', 'ipad-landscape'],

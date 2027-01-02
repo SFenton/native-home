@@ -17,7 +17,7 @@ import Testing
     private func bytes(policy: String = Self.policy, capabilities: [String]? = nil,
                        extra: [String: Any] = [:]) throws -> Data {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("ServerUICompositionFixture.json")
-        var root = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        var root = try #require(JSONSerialization.jsonObject(with: ServerUIContractCorpusTests.data( file)) as? [String: Any])
         var document = try #require(root["document"] as? [String: Any])
         var bootstrap = try #require(JSONSerialization.jsonObject(with: Data(policy.utf8)) as? [String: Any])
         bootstrap.merge(extra) { _, new in new }

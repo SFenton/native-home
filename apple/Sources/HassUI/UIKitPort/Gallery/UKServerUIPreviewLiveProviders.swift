@@ -40,7 +40,7 @@ final class UKServerUIPreviewLiveProviders: UKServerUIAccountProvider {
         let responder: any HassServiceResponding
         let account: any UKServerUIAccountProvider
         let shellHeader: UKServerUIShellHeaderSource
-        let roomResidentId: @MainActor () -> String?
+        let viewerResidentId: @MainActor () -> String?
     }
 
     /// The person Home Assistant says is signed in; `nil` until it answers (``awaitInputs(timeout:)``; a test sets it).
@@ -203,7 +203,7 @@ final class UKServerUIPreviewLiveProviders: UKServerUIAccountProvider {
         .init(state: { [weak self] in
             guard let self else { return .init(profileName: nil) }
             return .init(profileName: user?.name,
-                attentionCount: ShellAttention.count(store: live.connection.store, viewerUserId: user?.id),
+                badgeText: nil,
                 isOffline: live.connection.isOffline)
         })
     }
@@ -244,7 +244,7 @@ final class UKServerUIPreviewLiveProviders: UKServerUIAccountProvider {
         let supplied = UKServerUIProductionProviders.supplementalProviders(for: publication, bedrooms: bedrooms, remotes: remotes)
         return Supply(settings: settings, records: records, collections: collections, bedrooms: supplied.bedrooms,
                       remotes: supplied.remotes, canEditBedroom: user?.isAdmin == true, responder: services,
-                      account: self, shellHeader: shellHeader, roomResidentId: { [weak self] in self?.roomResidentID })
+                      account: self, shellHeader: shellHeader, viewerResidentId: { [weak self] in self?.roomResidentID })
     }
 
     /// The host every Data Flow of this preview runs on: the production host over the preview's connection, whose service call is refused.

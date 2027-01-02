@@ -416,7 +416,7 @@ final class ServerUIShellRendererTests: XCTestCase {
         XCTAssertThrowsError(try UKServerUIRenderer.preflight(publication, collections: ["sample-items": rows]))
         let state = ShellRecordSource()
         let source = UKServerUIShellHeaderSource(state: {
-            .init(profileName: "Example Person", attentionCount: state.items.count, isOffline: state.failure != nil,
+            .init(profileName: "Example Person", badgeText: state.items.isEmpty ? nil : String(state.items.count), isOffline: state.failure != nil,
                   reconnectingPresent: state.failure != nil, reconnectingLit: state.failure != nil)
         })
         let host = try UKServerUIRenderer(publication: publication, context: UKContext(store: EntityStore()),

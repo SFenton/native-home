@@ -1,7 +1,7 @@
 # Home (page)
-> **What:** the At a Glance overview as the app draws it today: status chips, weather, guests, cameras. **Read when:** you change Home, the status rail, the weather card, or the camera grid, or need a reference for a page built with the kit.
+> **What:** the At a Glance overview as the app draws it today: authored status pills, weather, guests, cameras. **Read when:** you change Home, the status rail, the weather card, or the camera grid, or need a reference for a page built with the kit.
 - Mockup: [home.html](home.html) · status shipped (#183) (rail above both columns, unfolded Duo tab bar, weather header option D, reconnecting arc) · reviewed 2026-10-23
-- Source: `apple/Sources/HassUI/Features/Home/HomeScreen.swift`, `StatusRail.swift`, `CameraGrid.swift`, `GuestPresenceSection.swift`, `HomeColumns.swift`, `Weather/` · Spec: `.agents/pages/home/spec.md`, `ios.md` · Patterns: status-rail, dynamic-grid, page-backdrop, header-edge-fade, entity-tile, content-gate, motion
+- Source: `apple/Sources/HassUI/Features/Home/HomeScreen.swift`, `StatusRail.swift`, `CameraGrid.swift`, `GuestPresenceSection.swift`, `HomeColumns.swift`, `Weather/` · Spec: `.agents/patterns/status-pill.md`, `status-rail.md` · Patterns: status-rail, dynamic-grid, page-backdrop, header-edge-fade, entity-tile, content-gate, motion
 - States covered: default, loading (first sign-in, pulsing bars), refreshing (identical by design), error (entities unavailable), offline, reconnecting (arc), long-text (ticker), guests, ax5
 - Motion: chip colour fade, chip off, weather number roll, weather ticker, reconnecting arc fade, sign-in arrival, pending pulse. Transitions: Security sheet, camera viewer sheet, tab cut, flyout
 - Devices: iPhone, Duo folded, Duo unfolded landscape (two columns on the hinge) and portrait, iPad portrait and landscape (one column)

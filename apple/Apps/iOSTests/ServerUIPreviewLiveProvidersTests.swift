@@ -207,7 +207,7 @@ final class ServerUIPreviewLiveProvidersTests: XCTestCase {
         let room = house.bedroom
         XCTAssertEqual(Set(supply.bedrooms.keys), Set([room.wakeLight.id] + room.beds.map(\.id)), "Bedroom")
         XCTAssertFalse(supply.canEditBedroom)
-        XCTAssertEqual(supply.roomResidentId(), viewer.key)
+        XCTAssertEqual(supply.viewerResidentId(), viewer.key)
         guard case .ready(let name, let server, _) = supply.account.account else { return XCTFail("Account") }
         XCTAssertEqual(name, viewer.name)
         XCTAssertEqual(server, "home.example.com")

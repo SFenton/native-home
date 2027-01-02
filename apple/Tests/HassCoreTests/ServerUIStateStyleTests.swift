@@ -13,11 +13,11 @@ struct ServerUIStateStyleTests {
         .appendingPathComponent("ContractCorpus", isDirectory: true)
 
     private static func json(_ path: String) throws -> JSONValue {
-        try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: corpus.appendingPathComponent(path)))
+        try JSONDecoder().decode(JSONValue.self, from: ServerUIContractCorpusTests.data( corpus.appendingPathComponent(path)))
     }
 
     private static func publication(_ name: String) throws -> ServerUICompositionPublication {
-        try ServerUICompositionPublication.decode(Data(contentsOf: corpus.appendingPathComponent("accept/state-style-\(name).json")))
+        try ServerUICompositionPublication.decode(ServerUIContractCorpusTests.data( corpus.appendingPathComponent("accept/state-style-\(name).json")))
     }
 
     private static func tile(_ publication: ServerUICompositionPublication) throws -> ServerUICompositionDocument.StateTile {
@@ -147,7 +147,7 @@ struct ServerUIStateStyleTests {
     @Test func anUnknownStyleIdIsRejected() throws {
         let path = Self.corpus.appendingPathComponent("reject/state-style-unknown-style-id.json")
         #expect(throws: ServerUICompositionError(.invalidReference, "/document/pages/2/components/0/binding/styleId")) {
-            try ServerUICompositionPublication.decode(Data(contentsOf: path))
+            try ServerUICompositionPublication.decode(ServerUIContractCorpusTests.data( path))
         }
     }
 

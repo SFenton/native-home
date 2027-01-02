@@ -35,14 +35,6 @@ public struct ServerUIStateWords: Equatable, Sendable {
     /// The keys each tile can draw; a key it cannot draw is refused, so no document holds a dead word.
     /// The keys a brightness light control draws.
     public static let brightnessKeys: Set<Key> = [.off, .unavailable, .level]
-    /// The keys a room overview draws for a `home-status@1` projection: lights say `on` for one light and `count` for more.
-    public static func overviewKeys(projection: String) -> Set<Key> {
-        switch projection {
-        case "lights": [.on, .off, .unavailable, .count]
-        default: [.unavailable]
-        }
-    }
-
     /// The word for `key`, if authored.
     public subscript(key: Key) -> String? {
         switch key {

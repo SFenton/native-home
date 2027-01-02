@@ -60,7 +60,7 @@ enum UKFormFlowGallery {
                 backdrop: backdrop,
                 records: records,
                 formFlowHost: host,
-                roomResidentId: { fixtures.viewerKey },
+                viewerResidentId: { fixtures.viewerKey },
                 accountProvider: fixtures,
                 shellHeader: fixtures.header
             )

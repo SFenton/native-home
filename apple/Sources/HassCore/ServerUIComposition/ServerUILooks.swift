@@ -45,6 +45,21 @@ public struct ServerUIConditional<Value: Equatable & Sendable>: Equatable, Senda
 
 /// Resolvers for the slots that follow an entity's text: a color, a symbol name, a text, a badge and a progress.
 public enum ServerUILooks {
+    public enum BadgeFace: Equatable, Sendable {
+        case loading
+        case face(text: String?, spoken: String?)
+    }
+    public static func badgeFace(_ badge: ServerUICompositionDocument.Badge?, in environment: some ServerUIReading) -> BadgeFace {
+        guard let badge else { return .face(text: nil, spoken: nil) }
+        let watched = BadgeReading(base: environment)
+        let text = Self.badge(badge.value, in: watched)
+        let spoken = badge.spoken?.evaluate(watched)
+        if case .loading = text, watched.loading { return .loading }
+        if spoken == .loading, watched.loading { return .loading }
+        let words = spoken?.json?.string?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if case .value(let value) = text { return .face(text: value, spoken: value == nil ? nil : (words?.isEmpty == false ? words : nil)) }
+        return .face(text: nil, spoken: nil)
+    }
     /// The color a `bound-color` slot draws: `nil` is the fallback.
     ///
     /// The value is read as text. Loading is "not yet"; text that is a tier 1 color (``ServerUIColorText``) becomes the clamped color of
@@ -55,6 +70,31 @@ public enum ServerUILooks {
         if found == .loading { return .loading }
         guard case .string(let text)? = found.json, let parsed = ServerUIColorText.parse(text) else { return .value(nil) }
         return .value(ServerUIColorText.clamped(parsed, role: role))
+    }
+
+    private final class BadgeLoading { var seen = false }
+    private struct BadgeReading<Base: ServerUIReading>: ServerUIReading {
+        let base: Base
+        let flag = BadgeLoading()
+        var loading: Bool { flag.seen }
+        var viewer: ServerUIViewer? { let value = base.viewer; if value == nil { flag.seen = true }; return value }
+        var item: JSONValue? { base.item }
+        var index: Int? { base.index }
+        var section: ServerUISectionScope? { base.section }
+        var clock: ServerUIClock? { base.clock }
+        var locale: Locale? { base.locale }
+        var isFlow: Bool { base.isFlow }
+        func read(sourceId: String, path: [String]) -> ServerUIReadResult { track(base.read(sourceId: sourceId, path: path)) }
+        func read(sourceId: String, path: [String], key: String?) -> ServerUIReadResult { track(base.read(sourceId: sourceId, path: path, key: key)) }
+        func readRaw(sourceId: String) -> ServerUIReadResult { track(base.readRaw(sourceId: sourceId)) }
+        func readChanged(sourceId: String) -> ServerUIReadResult { track(base.readChanged(sourceId: sourceId)) }
+        func viewerPersonState() -> ServerUIReadResult { track(base.viewerPersonState()) }
+        func readStateText(sourceId: String, path: [String]) -> ServerUIReadResult { track(base.readStateText(sourceId: sourceId, path: path)) }
+        func parameter(_ name: String) -> JSONValue? { base.parameter(name) }
+        func presentArg(_ name: String) -> JSONValue? { base.presentArg(name) }
+        func localState(_ stateId: String) -> JSONValue? { base.localState(stateId) }
+        func drawsSymbol(_ name: String) -> Bool { base.drawsSymbol(name) }
+        private func track(_ value: ServerUIReadResult) -> ServerUIReadResult { if value == .loading { flag.seen = true }; return value }
     }
 
     /// The symbol name a `bound-symbol` slot draws: `nil` is the fallback.

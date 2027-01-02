@@ -17,7 +17,7 @@ struct ServerUIChartTests {
     }
 
     private static func decode(_ file: String) throws -> ServerUICompositionPublication {
-        try ServerUICompositionPublication.decode(Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent(file)))
+        try ServerUICompositionPublication.decode(ServerUIContractCorpusTests.data( ServerUIContractCorpusTests.directory.appendingPathComponent(file)))
     }
 
     /// Every chart and gauge in a document, wherever a container holds it.
@@ -150,7 +150,7 @@ struct ServerUIChartTests {
 
     @Test(arguments: [("accept/chart-bar.json", "sh.chart@1"), ("accept/linear-gauge-span.json", "sh.linear-gauge@1")])
     func aNodeWithoutItsDeclaredIdIsRefused(_ file: String, _ id: String) throws {
-        let bytes = try Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent(file))
+        let bytes = try ServerUIContractCorpusTests.data( ServerUIContractCorpusTests.directory.appendingPathComponent(file))
         guard case .object(var envelope)? = try? JSONDecoder().decode(JSONValue.self, from: bytes),
               case .array(let declared)? = envelope["capabilities"] else { Issue.record("an envelope"); return }
         envelope["capabilities"] = .array(declared.filter { $0 != .string(id) })

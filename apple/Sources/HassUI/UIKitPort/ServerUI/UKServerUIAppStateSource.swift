@@ -35,6 +35,7 @@ final class UKServerUIAppStateSource {
 
     @ObservationIgnored private weak var push: PushCoordinator?
     @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private(set) var visits: PageVisitStore
     @ObservationIgnored nonisolated(unsafe) private var ticker: Task<Void, Never>?
     @ObservationIgnored private var tick = ServerUIMinuteTick()
     @ObservationIgnored nonisolated(unsafe) private var secondTicker: Task<Void, Never>?
@@ -48,9 +49,10 @@ final class UKServerUIAppStateSource {
     // Foundation tokens are removed by deinit; registration is confined to init.
     @ObservationIgnored private nonisolated(unsafe) var tokens: [NSObjectProtocol] = []
 
-    init(push: PushCoordinator?, defaults: UserDefaults = .standard) {
+    init(push: PushCoordinator?, defaults: UserDefaults = .standard, visits: PageVisitStore = .init()) {
         self.push = push
         self.defaults = defaults
+        self.visits = visits
         let center = NotificationCenter.default
         let refreshOS: @Sendable (Notification) -> Void = { [weak self] _ in MainActor.assumeIsolated { self?.refreshOS() } }
         tokens = [
@@ -78,8 +80,9 @@ final class UKServerUIAppStateSource {
     /// What reading `field` of `topic` gives, and the one place a read starts what that topic needs: the clock's tick, the first gather.
     ///
     /// A value is gathered before it is read, so the first read answers with it instead of `loading` and a re-run.
-    func read(_ topic: ServerUIAppState.Topic, field: String) -> ServerUIReadResult {
+    func read(_ topic: ServerUIAppState.Topic, field: String, key: String? = nil) -> ServerUIReadResult {
         switch topic {
+        case .pageVisits: return ServerUIAppState(visits: visits.visits).read(topic, field: field, key: key)
         case .window: return ServerUIAppState(window: window).read(topic, field: field)
         case .clock:
             noteClockRead()

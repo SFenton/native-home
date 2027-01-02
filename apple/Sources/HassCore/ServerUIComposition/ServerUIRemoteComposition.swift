@@ -16,9 +16,9 @@ extension ServerUICompositionDocument {
         /// Whether the control is a device tile rather than a pad.
         public var deviceTile = false
         /// Room personalization of a device tile.
-        public var personalization: RoomPersonalization? = nil
+        public var personalization: ViewerPersonalization? = nil
         /// The room-card family a device tile belongs to.
-        public var deviceFamily: RoomCardKind = .media
+        public var deviceFamily: ServerUIRemoteFamily = .media
     }
 
     /// Fixed copy for a remote's loading and failure states.

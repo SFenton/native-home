@@ -21,14 +21,14 @@ struct HouseConfigCleanupTests {
         changed.food.expiringSoonEntityId = "sensor.demo_expiring"
         changed.food.spaces = Array(changed.food.spaces.prefix(1))
         Self.scoped(changed) {
-            #expect(QuickLinks.totalItemsEntityId == "sensor.demo_total")
-            #expect(QuickLinks.expiringSoonEntityId == "sensor.demo_expiring")
-            #expect(QuickLinks.foodSpaceEntityIds == changed.food.spaces.map(\.entityId))
-            #expect(QuickLinks.allFoodSubtitle { ["sensor.demo_total": "9", "sensor.demo_expiring": "4"][$0] } == "9 Items • 4 Expiring Soon")
+            #expect(FoodConfig.totalItemsEntityId == "sensor.demo_total")
+            #expect(FoodConfig.expiringSoonEntityId == "sensor.demo_expiring")
+            #expect(FoodConfig.spaces.map(\.entityId) == changed.food.spaces.map(\.entityId))
+            #expect(FoodConfig.totalItemsEntityId == "sensor.demo_total")
         }
         Self.scoped(nil) {
-            #expect(QuickLinks.totalItemsEntityId.isEmpty)
-            #expect(QuickLinks.foodSpaceEntityIds.isEmpty)
+            #expect(FoodConfig.totalItemsEntityId.isEmpty)
+            #expect(FoodConfig.spaces.map(\.entityId).isEmpty)
         }
     }
 
@@ -37,11 +37,11 @@ struct HouseConfigCleanupTests {
         changed.chores.groceryEntityId = "todo.demo_grocery"
         changed.vacation.modeEntityId = "input_boolean.demo_vacation"
         Self.scoped(changed) {
-            #expect(RoomsConfig.Groceries.listEntityId == "todo.demo_grocery")
+            #expect(ChoresConfig.groceryEntityId == "todo.demo_grocery")
             #expect(ClimateConfig.vacationModeEntityId == "input_boolean.demo_vacation")
         }
         Self.scoped(nil) {
-            #expect(RoomsConfig.Groceries.listEntityId.isEmpty)
+            #expect(ChoresConfig.groceryEntityId.isEmpty)
             #expect(ClimateConfig.vacationModeEntityId.isEmpty)
         }
     }

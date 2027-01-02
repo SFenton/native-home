@@ -438,49 +438,9 @@ final class ServerUIHomeHostedTests: XCTestCase {
         XCTAssertEqual(weather.driver.forecasts.liveResources["Weather.timer"], 0)
     }
 
-    func testStatusOpensTheConfiguredOverviewPushesDetailAndReturnsWithoutSendingACommand() throws {
-        let caller = HostedCaller(), (host, window, root) = try makeHost(caller: caller)
-        defer { window.isHidden = true }
-        let chip = try XCTUnwrap(root.nodes["fixture-chip"]?.view as? UKStatusChipView)
-        XCTAssertEqual(chip.accessibilityLabel, "Study lights, All Off")
-        XCTAssertTrue(chip.accessibilityTraits.contains(.button))
-        chip.sendActions(for: .touchUpInside)
-        HostedPage.until { host.modal?.presentingViewController != nil && host.modal?.transitionCoordinator == nil }
-        let modal = try XCTUnwrap(host.modal)
-        let overview = try XCTUnwrap(modal.topViewController as? UKServerUIPage)
-        let room = try XCTUnwrap(overview.nodes["fixture-room"]?.view as? UKGlassTileView)
-        XCTAssertTrue(room.accessibilityActivate())
-        HostedPage.until { modal.transitionCoordinator == nil }
-        let detail = try XCTUnwrap(modal.topViewController as? UKServerUIPage)
-        XCTAssertEqual(detail.surfaceID, "fixture-detail")
-        XCTAssertNotNil(detail.nodes["fixture-light"])
-        XCTAssertTrue(detail.accessibilityPerformEscape())
-        HostedPage.until { modal.transitionCoordinator == nil }
-        XCTAssertTrue(modal.topViewController === overview)
-        try host.perform(.dismiss(scope: .currentModal), from: overview)
-        HostedPage.until { host.modal == nil }
-        XCTAssertTrue(root.nodes["fixture-chip"]?.view === chip)
-        XCTAssertTrue(caller.calls.isEmpty, "Navigation does not invoke a lighting intent")
-    }
 
-    func testLiveStatusAndAX5ReuseTheChipRailAndWeatherSource() throws {
-        let (host, window, root) = try makeHost(caller: HostedCaller())
-        defer { window.isHidden = true }
-        let chip = try XCTUnwrap(root.nodes["fixture-chip"]?.view as? UKStatusChipView)
-        let rail = try XCTUnwrap(root.nodes["fixture-rail"]?.view as? UKChipRailView)
-        let source = try XCTUnwrap(host.bindings.weather["fixture-weather"])
-        host.pageContext.store.apply([EntityState(entityId: "light.demo_study", state: "on")])
-        HostedPage.until { chip.accessibilityLabel == "Study lights, 1 On" }
-        window.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
-        HostedPage.layoutTracked()
-        XCTAssertEqual(rail.mode, .wrap)
-        XCTAssertTrue(root.nodes["fixture-chip"]?.view === chip)
-        XCTAssertTrue(root.nodes["fixture-rail"]?.view === rail)
-        host.bindings.apply(host.publication.document.dataSources)
-        XCTAssertTrue(host.bindings.weather["fixture-weather"] === source)
-        XCTAssertEqual(chip.accessibilityLabel, "Study lights, 1 On")
-        XCTAssertGreaterThan(chip.frame.height, 0)
-    }
+
+
 
     func testPublicationReplacesAReusedIDWithItsNewControlFamilyAndRetainsUnchangedChildren() throws {
         let (host, window, root) = try makeHost(caller: HostedCaller())
@@ -697,66 +657,7 @@ final class ServerUIHomeHostedTests: XCTestCase {
         return try XCTUnwrap(host.modal?.topViewController as? UKServerUIPage)
     }
 
-    func testWeatherGroundFollowsWeatherAndSunBehindTheSameAccessibleSheet() throws {
-        let baseline = try json()
-        let ground = "/document/modals/1/layout/ground"
-        let scene: JSONValue = .object(["type": .string("scene"), "preset": .string("weather-atmosphere@1"),
-                                       "sourceId": .string("fixture-weather")])
-        var value = try ServerUIRendererFixture.changing(baseline, path: ground, to: scene)
-        let capabilities = (try publication().capabilities + ["sh.surface-ground@1"]).sorted()
-        value = try ServerUIRendererFixture.changing(value, path: "/capabilities", to: .array(capabilities.map(JSONValue.string)))
-        let caller = HostedCaller()
-        let (host, window, root) = try makeHost(caller: caller, value: value)
-        defer { window.isHidden = true }
-        let store = host.pageContext.store
-        store.apply([EntityState(entityId: "weather.demo_forecast", state: "sunny"),
-                     EntityState(entityId: "sun.demo_sun", state: "above_horizon")])
-        let summary = try XCTUnwrap(root.nodes["fixture-summary"]?.view)
-        let openForecast = try XCTUnwrap(HostedPage.descendants(of: summary).first {
-            $0.accessibilityIdentifier == "home.weather.card"
-        } as? UIControl)
-        openForecast.sendActions(for: .touchUpInside)
-        XCTAssertTrue(HostedPage.until { host.modal?.presentingViewController != nil && host.modal?.transitionCoordinator == nil })
-        let page = try XCTUnwrap(host.modal?.topViewController as? UKServerUIPage)
-        let atmosphere = try XCTUnwrap(page.weatherAtmosphere)
-        let hourly = try XCTUnwrap(page.nodes["fixture-hourly"]?.view)
-        let scroll = try XCTUnwrap(page.pageScroll)
-        HostedPage.layoutTracked()
-        XCTAssertTrue(page.view.subviews.first === atmosphere, "The rail and forecast content stay above the full-bleed ground.")
-        XCTAssertEqual(atmosphere.frame, page.view.bounds)
-        XCTAssertTrue(atmosphere.accessibilityElementsHidden)
-        XCTAssertFalse(atmosphere.isAccessibilityElement)
-        XCTAssertFalse(atmosphere.isUserInteractionEnabled)
-        XCTAssertEqual(atmosphere.scene, .sunny)
-        XCTAssertEqual(page.view.backgroundColor, atmosphere.baseColor)
 
-        store.apply([EntityState(entityId: "sun.demo_sun", state: "below_horizon")])
-        XCTAssertTrue(HostedPage.until { atmosphere.scene == .night })
-        XCTAssertEqual(page.view.backgroundColor, atmosphere.baseColor)
-        let normalGround = atmosphere.baseColor
-        page.traitOverrides.accessibilityContrast = .high
-        XCTAssertTrue(HostedPage.until { atmosphere.baseColor != normalGround })
-        XCTAssertEqual(page.view.backgroundColor, atmosphere.baseColor)
-        store.apply([EntityState(entityId: "weather.demo_forecast", state: "rainy")])
-        XCTAssertTrue(HostedPage.until { atmosphere.scene == .rain })
-        XCTAssertEqual(page.view.backgroundColor, atmosphere.baseColor)
-        store.apply([EntityState(entityId: "weather.demo_forecast", state: "unavailable")])
-        XCTAssertTrue(HostedPage.until { atmosphere.scene == .neutral })
-        XCTAssertTrue(host.modal?.topViewController === page)
-        XCTAssertTrue(page.weatherAtmosphere === atmosphere)
-        XCTAssertTrue(page.nodes["fixture-hourly"]?.view === hourly)
-        XCTAssertTrue(page.pageScroll === scroll)
-        XCTAssertTrue(caller.calls.isEmpty)
-
-        try host.perform(.dismiss(scope: .currentModal), from: page)
-        XCTAssertTrue(HostedPage.until { host.modal == nil })
-        XCTAssertTrue(atmosphere.isHidden)
-        let lights = try XCTUnwrap(root.nodes["fixture-chip"]?.view as? UKStatusChipView)
-        lights.sendActions(for: .touchUpInside)
-        XCTAssertTrue(HostedPage.until { host.modal?.presentingViewController != nil && host.modal?.transitionCoordinator == nil })
-        let overview = try XCTUnwrap(host.modal?.topViewController as? UKServerUIPage)
-        XCTAssertNil(overview.weatherAtmosphere)
-    }
 
     func testExtractedWeatherCardSpeaksAuthoredEmptyCopyAndKeepsItsHeaderAction() throws {
         let card = UKWeatherCardContentView(isNarrow: false, onOpen: nil)

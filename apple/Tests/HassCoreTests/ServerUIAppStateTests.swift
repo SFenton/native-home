@@ -14,6 +14,7 @@ import Testing
                   "canSendMail": "boolean", "phase": "string"],
             .notifications: ["permission": "string", "timeSensitive": "string", "phase": "string"],
             .preferences: ["showCountOnIcon": "boolean", "notificationBannerDismissed": "boolean", "phase": "string"],
+            .pageVisits: ["phase": "string", "lastVisitedAt": "string"],
         ]
         for topic in ServerUIAppState.Topic.allCases {
             #expect(ServerUIAppState.fields(topic).mapValues(\.rawValue) == studio[topic], "\(topic)")
@@ -105,44 +106,6 @@ import Testing
     @Test func aSourceWithNoReadFieldsCannotBeReadByAnOperand() {
         #expect(ServerUIModelReads.check(.profileAccount(id: "a"), path: ["state"], kind: .string) == .notReadable)
         #expect(ServerUIModelReads.check(.mediaRemote(id: "m", providerId: "x"), path: ["state"], kind: nil) == .notReadable)
-    }
-}
-
-@Suite struct ServerUIHomeStatusCountsTests {
-    typealias D = ServerUICompositionDocument
-
-    private func configuration(_ projection: D.HomeStatus.Projection, ids: [String]) -> D.HomeStatus {
-        .init(projection: projection, format: .summary, entityIds: ids, rangeEntityId: nil,
-              labels: .init(idle: "Idle", active: "Detected", countSuffix: " On", loading: "Reading",
-                            unavailable: "Unavailable", empty: "None", hidden: "Hidden"))
-    }
-
-    @Test func countTotalAndUnavailableCountReflectTheMembers() {
-        let ids = ["light.demo_a", "light.demo_b", "light.demo_c"]
-        let states = ["light.demo_a": "on", "light.demo_b": "off", "light.demo_c": "unavailable"]
-        let value = ServerUIHomeStatus.project(configuration(.lights, ids: ids)) { EntityState(entityId: $0, state: states[$0] ?? "off") }
-        #expect(value.count == 1 && value.total == 3 && value.unavailableCount == 1)
-    }
-
-    @Test func aMissingMemberIsUnavailableAndAllMissingMeansNoCount() {
-        let ids = ["light.demo_a", "light.demo_b"]
-        let partial = ServerUIHomeStatus.project(configuration(.lights, ids: ids)) { $0 == "light.demo_a" ? EntityState(entityId: $0, state: "on") : nil }
-        #expect(partial.count == 1 && partial.total == 2 && partial.unavailableCount == 1)
-        let none = ServerUIHomeStatus.project(configuration(.lights, ids: ids)) { _ in nil }
-        #expect(none.count == nil && none.total == 2 && none.unavailableCount == 2)
-    }
-
-    @Test func loadingAndRedactedHaveNoCountAndAnEmptyStatusCountsZero() {
-        let ids = ["light.demo_a"]
-        #expect(ServerUIHomeStatus.project(configuration(.lights, ids: ids), pending: true) { _ in nil }.count == nil)
-        #expect(ServerUIHomeStatus.project(configuration(.lights, ids: ids), redacted: true) { _ in nil }.count == nil)
-        let empty = ServerUIHomeStatus.project(configuration(.lights, ids: [])) { _ in nil }
-        #expect(empty.count == 0 && empty.total == 0 && empty.unavailableCount == 0)
-    }
-
-    @Test func aProjectionWithNoNotionOfActiveHasNoCount() {
-        let reading = ServerUIHomeStatus.project(configuration(.entity, ids: ["sensor.demo_a"])) { EntityState(entityId: $0, state: "70") }
-        #expect(reading.count == nil && reading.total == 1)
     }
 }
 

@@ -13,7 +13,7 @@ struct ServerUIAppearanceTests {
         .appendingPathComponent("ContractCorpus", isDirectory: true)
 
     private static func publication(_ name: String) throws -> ServerUICompositionPublication {
-        try ServerUICompositionPublication.decode(Data(contentsOf: corpus.appendingPathComponent("accept/\(name).json")))
+        try ServerUICompositionPublication.decode(ServerUIContractCorpusTests.data( corpus.appendingPathComponent("accept/\(name).json")))
     }
 
     private static func json(_ text: String) throws -> JSONValue { try JSONDecoder().decode(JSONValue.self, from: Data(text.utf8)) }
@@ -106,48 +106,10 @@ struct ServerUIAppearanceTests {
         #expect(refused == nil)
     }
 
-    @Test func aGlyphPairComesThroughTheCompilerAsAnExactFill() throws {
-        let publication = try Self.publication("appearance-glyph")
-        #expect(publication.capabilities.contains("sh.solid-appearance@1"))
-        let chip = try #require(publication.document.pages[2].surface.components.compactMap { component -> ServerUICompositionDocument.StatusChip? in
-            if case .statusChip(let chip) = component { return chip }
-            return nil
-        }.first)
-        let glyph = try #require(chip.states.first?.appearance.glyph)
-        #expect(glyph == .solidAppearance(light: Self.purple, dark: Self.lilac))
-        #expect(chip.states.first?.appearance.fill == .standard)
-    }
-
-    @Test func aPairBesideABoundColourIsOnlyItsFallbackAndAConditionCaseHoldsOne() throws {
-        func glyph(_ name: String) throws -> (value: ServerUICompositionDocument.TileFill?, rule: ServerUIDynamicLook<ServerUICompositionDocument.TileFill>?) {
-            let publication = try Self.publication(name)
-            let chip = try #require(publication.document.pages[2].surface.components.compactMap { component -> ServerUICompositionDocument.StatusChip? in
-                if case .statusChip(let chip) = component { return chip }
-                return nil
-            }.first)
-            let appearance = try #require(chip.states.first?.appearance)
-            return (appearance.glyph, appearance.glyphRule)
-        }
-        let bound = try glyph("appearance-bound-color-fallback")
-        #expect(bound.value == .solidAppearance(light: Self.purple, dark: Self.lilac))
-        guard case .bound? = bound.rule else { Issue.record("the glyph follows the entity's colour"); return }
-        let conditional = try glyph("appearance-conditional")
-        #expect(conditional.value != nil)
-        guard case .conditional(let cases)? = conditional.rule else { Issue.record("the glyph follows a rule"); return }
-        #expect(cases.first?.then == .solidAppearance(light: Self.purple, dark: Self.lilac))
-    }
-
-    @Test func aRoomCardColourKeepsItsDarkMemberAndAnEqualPairKeepsNone() throws {
-        let publication = try Self.publication("appearance-room-state-colors")
-        let definition = try #require(publication.document.pages[2].surface.components.compactMap { component -> ServerUICompositionDocument.RoomCard? in
-            if case .roomCard(let card) = component { return card }
-            return nil
-        }.first)
-        let color = try #require(ServerUIRooms.card(definition, entityId: "light.demo_x").stateColors["on"])
-        #expect(color.red == 1 && color.green == 204.0 / 255 && color.blue == 0)
-        #expect(color.dark == RoomColor.Dark(255, 214, 10))
-        let same = try Self.publication("appearance-identical-colors")
-        #expect(same.capabilities.contains("sh.solid-appearance@1"))
+    @Test func aGlyphPairComesThroughTheGenericRuleDecoder() throws {
+        var decoder = ServerUIRuleDecoder()
+        let pair = try Self.json(#"{"type":"solid-appearance","light":{"type":"solid-rgb","red":156,"green":109,"blue":195},"dark":{"type":"solid-rgb","red":200,"green":140,"blue":250}}"#)
+        #expect(decoder.fill(pair, at: "/glyph")?.0 == .solidAppearance(light: Self.purple, dark: Self.lilac))
     }
 
     @Test func aStateStyleRuleKeepsBothMembersOfItsFillPair() throws {
@@ -161,7 +123,7 @@ struct ServerUIAppearanceTests {
     }
 
     @Test func aDocumentThatHoldsAPairMustDeclareItsCapability() throws {
-        let data = try Data(contentsOf: Self.corpus.appendingPathComponent("accept/appearance-fill.json"))
+        let data = try ServerUIContractCorpusTests.data( Self.corpus.appendingPathComponent("accept/appearance-fill.json"))
         let text = try #require(String(data: data, encoding: .utf8))
         #expect(throws: (any Error).self) {
             _ = try ServerUICompositionPublication.decode(Data(text.replacingOccurrences(of: "\"sh.solid-appearance@1\",", with: "").utf8))

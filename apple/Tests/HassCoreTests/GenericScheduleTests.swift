@@ -8,7 +8,7 @@ import Testing
 struct GenericScheduleTests {
     private func definition() throws -> ServerUIScheduleEditor {
         let url = ServerUIContractCorpusTests.directory.appendingPathComponent("accept/schedule-editor-fields.json")
-        let publication = try ServerUICompositionPublication.decode(Data(contentsOf: url))
+        let publication = try ServerUICompositionPublication.decode(ServerUIContractCorpusTests.data( url))
         guard case .scheduleEditor(let editor) = publication.document.pages[0].surface.components[0] else { throw Failure.missing }
         return editor
     }

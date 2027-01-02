@@ -26,7 +26,7 @@ struct ServerUILayoutTests {
     private func component(_ file: String, at index: Int = 0) throws -> D.Component {
         let url = ServerUIContractCorpusTests.directory.appendingPathComponent(file)
         let publication = try HouseConfigSource.$scoped.withValue(HouseConfigSource.demoForLayout) {
-            try ServerUICompositionPublication.decode(Data(contentsOf: url))
+            try ServerUICompositionPublication.decode(ServerUIContractCorpusTests.data( url))
         }
         return publication.document.pages[2].surface.components[index]
     }
@@ -88,7 +88,7 @@ struct ServerUILayoutTests {
 
     @Test func anUnsetSpanReadsAsOneColumnAndTheGridDecides() throws {
         let url = ServerUIContractCorpusTests.directory.appendingPathComponent("accept/overlay-five-anchors.json")
-        var object = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        var object = try #require(JSONSerialization.jsonObject(with: ServerUIContractCorpusTests.data( url)) as? [String: Any])
         func strip(_ value: Any) -> Any {
             if var dictionary = value as? [String: Any] {
                 if (dictionary["layout"] as? [String: Any])?["span"] != nil { dictionary["layout"] = [String: Any]() }
@@ -102,7 +102,7 @@ struct ServerUILayoutTests {
         let publication = try HouseConfigSource.$scoped.withValue(HouseConfigSource.demoForLayout) { try ServerUICompositionPublication.decode(bytes) }
         let nodes = publication.document.pages[2].surface.components
         #expect(nodes.allSatisfy { $0.node.span == 1 && $0.node.hasAutomaticWidth })
-        let authored = try HouseConfigSource.$scoped.withValue(HouseConfigSource.demoForLayout) { try ServerUICompositionPublication.decode(Data(contentsOf: url)) }
+        let authored = try HouseConfigSource.$scoped.withValue(HouseConfigSource.demoForLayout) { try ServerUICompositionPublication.decode(ServerUIContractCorpusTests.data( url)) }
         #expect(authored.document.pages[2].surface.components.contains { !$0.node.hasAutomaticWidth })
     }
 

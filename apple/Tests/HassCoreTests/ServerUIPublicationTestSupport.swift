@@ -12,7 +12,7 @@ enum ServerUIPublicationFixtures {
     static func envelope(name: String? = nil) throws -> [String: Any] {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("ServerUICompositionFixture.json")
-        var object = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        var object = try #require(JSONSerialization.jsonObject(with: ServerUIContractCorpusTests.data( url)) as? [String: Any])
         if let name {
             var document = try #require(object["document"] as? [String: Any])
             document["name"] = name

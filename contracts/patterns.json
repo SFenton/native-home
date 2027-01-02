@@ -48,12 +48,31 @@
       "status": "current",
       "doc": ".agents/patterns/repeat-collection.md",
       "summary": "configured record lists, grids and strips with keyed cell reuse.",
-      "keywords": ["repeat", "collection", "keyed rows"],
+      "keywords": [
+        "repeat",
+        "collection",
+        "keyed rows"
+      ],
       "web": [],
-      "canonical": {"apple": [{"path": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIRepeatCollection.swift", "symbol": "UKServerUIRepeatCollection"}]},
-      "owns": ["apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIRepeat*.swift"],
+      "canonical": {
+        "apple": [
+          {
+            "path": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIRepeatCollection.swift",
+            "symbol": "UKServerUIRepeatCollection"
+          }
+        ]
+      },
+      "owns": [
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIRepeat*.swift"
+      ],
       "guards": [],
-      "related": {"patterns": ["list-row-removal", "check-row", "optimistic-actions"]},
+      "related": {
+        "patterns": [
+          "list-row-removal",
+          "check-row",
+          "optimistic-actions"
+        ]
+      },
       "supersedes": [],
       "supersededBy": null
     },
@@ -111,15 +130,37 @@
       "status": "current",
       "doc": ".agents/patterns/action-toast.md",
       "summary": "one scene-owned floating Undo and action-failure card; never steals focus.",
-      "keywords": ["undo", "toast", "action", "notice", "failure"],
+      "keywords": [
+        "undo",
+        "toast",
+        "action",
+        "notice",
+        "failure"
+      ],
       "web": [],
-      "canonical": {"apple": [
-        {"path": "apple/Sources/HassUI/UIKitPort/Design/UKActionToast.swift", "symbol": "UKActionToastView"},
-        {"path": "apple/Sources/HassUI/UIKitPort/Design/UKNoticeCard.swift", "symbol": "UKNoticeCard"}
-      ]},
-      "owns": ["apple/Sources/HassUI/UIKitPort/Design/UKActionToast.swift", "apple/Sources/HassUI/UIKitPort/Design/UKNoticeCard.swift"],
+      "canonical": {
+        "apple": [
+          {
+            "path": "apple/Sources/HassUI/UIKitPort/Design/UKActionToast.swift",
+            "symbol": "UKActionToastView"
+          },
+          {
+            "path": "apple/Sources/HassUI/UIKitPort/Design/UKNoticeCard.swift",
+            "symbol": "UKNoticeCard"
+          }
+        ]
+      },
+      "owns": [
+        "apple/Sources/HassUI/UIKitPort/Design/UKActionToast.swift",
+        "apple/Sources/HassUI/UIKitPort/Design/UKNoticeCard.swift"
+      ],
       "guards": [],
-      "related": {"patterns": ["optimistic-actions", "alerts"]},
+      "related": {
+        "patterns": [
+          "optimistic-actions",
+          "alerts"
+        ]
+      },
       "supersedes": [],
       "supersededBy": null
     },
@@ -476,11 +517,11 @@
         "apple/Sources/HassDesign/ThermostatTileFace.swift",
         "apple/Sources/HassDesign/ColorFamily*.swift",
         "apple/Sources/HassDesign/FinishColor.swift",
-        "apple/Sources/HassDesign/RoomPalette.swift",
         "apple/Sources/HassDesign/LitTile.swift",
         "apple/Sources/HassDesign/BrightnessTile.swift",
         "apple/Sources/HassDesign/TileFaceInk.swift",
-        "apple/Sources/HassDesign/TileTextFit.swift"
+        "apple/Sources/HassDesign/TileTextFit.swift",
+        "apple/Sources/HassDesign/RoomPalette.swift"
       ],
       "guards": [
         {
@@ -1242,39 +1283,6 @@
       "supersededBy": null
     },
     {
-      "id": "room-overview-sheet",
-      "title": "Room overview sheet",
-      "status": "current",
-      "doc": ".agents/patterns/room-overview-sheet.md",
-      "summary": "the room-by-room sheets behind Home's Lights chip, and the room detail they push.",
-      "keywords": [
-        "room overview",
-        "lights sheet",
-        "room detail"
-      ],
-      "web": [
-        "src/pages/AtAGlancePage.tsx",
-        "LightsSheet"
-      ],
-      "canonical": {
-        "apple": [
-          {
-            "path": "apple/Sources/HassCore/Rooms/RoomOverview.swift",
-            "symbol": "RoomOverview"
-          }
-        ]
-      },
-      "owns": [
-        "apple/Sources/HassUI/UIKitPort/Features/Home/UKRoomOverview.swift"
-      ],
-      "guards": [],
-      "related": {
-        "patterns": []
-      },
-      "supersedes": [],
-      "supersededBy": null
-    },
-    {
       "id": "schedule-date-fields",
       "title": "Schedule date fields",
       "status": "current",
@@ -1302,8 +1310,7 @@
         ]
       },
       "owns": [
-        "apple/Sources/HassDesign/ScheduleDate*.swift"
-      ,
+        "apple/Sources/HassDesign/ScheduleDate*.swift",
         "apple/Sources/HassUI/UIKitPort/Design/UKDatePickerLine.swift",
         "apple/Sources/HassUI/UIKitPort/Design/UKWeekdayPicker.swift",
         "apple/Sources/HassUI/UIKitPort/Design/UKLabeledField.swift"
@@ -1444,7 +1451,7 @@
       "title": "Status pill",
       "status": "current",
       "doc": ".agents/patterns/status-pill.md",
-      "summary": "a read-only labeled value with a toned icon.",
+      "summary": "a labeled status value with a toned icon and optional authored navigation.",
       "keywords": [
         "status",
         "pill",
@@ -1462,6 +1469,10 @@
           {
             "path": "apple/Sources/HassDesign/StatusPill.swift",
             "symbol": "StatusPill"
+          },
+          {
+            "path": "apple/Sources/HassUI/UIKitPort/Design/UKStatusPillView.swift",
+            "symbol": "UKStatusPillView"
           }
         ]
       },
@@ -1478,7 +1489,7 @@
       "title": "Status rail",
       "status": "current",
       "doc": ".agents/patterns/status-rail.md",
-      "summary": "the horizontal chip row under a page title.",
+      "summary": "the horizontal row of interactive status pills under a page title.",
       "keywords": [
         "chip",
         "status rail",
@@ -1506,9 +1517,7 @@
       ],
       "guards": [],
       "related": {
-        "patterns": [
-          "room-overview-sheet"
-        ]
+        "patterns": []
       },
       "supersedes": [],
       "supersededBy": null
@@ -2027,20 +2036,6 @@
               "xbox",
               "xboxOff"
             ],
-            "RoomGroups": [
-              "allLights"
-            ],
-            "RoomNavigation": [
-              "items",
-              "paletteIndex"
-            ],
-            "RoomOverview": [
-              "lightEntityIds"
-            ],
-            "RoomsConfig": [
-              "dishwasherProgramEntityId",
-              "pages"
-            ],
             "ScriptPowerActions": [
               "all",
               "toggleScript"
@@ -2535,9 +2530,24 @@
       "status": "current",
       "doc": ".agents/patterns/continuous-commit.md",
       "summary": "one generic paced reducer for swipe, dial and authored slider values.",
-      "keywords": ["commit", "drag", "release", "slider", "dial", "swipe", "pacing"],
+      "keywords": [
+        "commit",
+        "drag",
+        "release",
+        "slider",
+        "dial",
+        "swipe",
+        "pacing"
+      ],
       "web": [],
-      "canonical": {"apple": [{"path": "apple/Sources/HassDesign/ContinuousCommit.swift", "symbol": "ContinuousCommit"}]},
+      "canonical": {
+        "apple": [
+          {
+            "path": "apple/Sources/HassDesign/ContinuousCommit.swift",
+            "symbol": "ContinuousCommit"
+          }
+        ]
+      },
       "owns": [
         "apple/Sources/HassDesign/ContinuousCommit.swift",
         "apple/Sources/HassDesign/ContinuousFollow.swift",
@@ -2561,14 +2571,63 @@
         "apple/Tests/HassTestSupport/DelayedMockServiceCaller.swift"
       ],
       "guards": [
-        {"id": "no-domain-drag-engine", "glob": "apple/Sources/HassDesign/ContinuousCommit.swift", "regex": "\\b(light|fan|climate|cover|media_player)\\.|\\bpercentage_step\\b|\\bbrightness\\b", "allow": [], "debt": {}, "message": "Continuous commit is generic."},
-        {"id": "no-domain-drag-runtime", "glob": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIContinuousCommit.swift", "regex": "\\b(light|fan|climate|cover|media_player)\\.|\\bpercentage_step\\b|\\bbrightness\\b", "allow": [], "debt": {}, "message": "Continuous commit is generic."},
-        {"id": "no-domain-drag-swipe", "glob": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUITileSwipe.swift", "regex": "\\b(light|fan|climate|cover|media_player)\\.|\\bpercentage_step\\b|\\bbrightness\\b", "allow": [], "debt": {}, "message": "Continuous commit is generic."},
-        {"id": "no-domain-drag-dial", "glob": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIDialControl.swift", "regex": "\\b(light|fan|climate|cover|media_player)\\.|\\bpercentage_step\\b|\\bbrightness\\b", "allow": [], "debt": {}, "message": "Continuous commit is generic."},
-        {"id": "no-domain-drag-slider", "glob": "apple/Sources/HassUI/UIKitPort/Design/UKValueSliderRow.swift", "regex": "\\b(light|fan|climate|cover|media_player)\\.|\\bpercentage_step\\b|\\bbrightness\\b", "allow": [], "debt": {}, "message": "Continuous commit is generic."},
-        {"id": "no-domain-drag-dial-view", "glob": "apple/Sources/HassUI/UIKitPort/Design/UKDialControlView.swift", "regex": "\\b(light|fan|climate|cover|media_player)\\.|\\bpercentage_step\\b|\\bbrightness\\b", "allow": [], "debt": {}, "message": "Continuous commit is generic."}
+        {
+          "id": "no-domain-drag-engine",
+          "glob": "apple/Sources/HassDesign/ContinuousCommit.swift",
+          "regex": "\\b(light|fan|climate|cover|media_player)\\.|\\bpercentage_step\\b|\\bbrightness\\b",
+          "allow": [],
+          "debt": {},
+          "message": "Continuous commit is generic."
+        },
+        {
+          "id": "no-domain-drag-runtime",
+          "glob": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIContinuousCommit.swift",
+          "regex": "\\b(light|fan|climate|cover|media_player)\\.|\\bpercentage_step\\b|\\bbrightness\\b",
+          "allow": [],
+          "debt": {},
+          "message": "Continuous commit is generic."
+        },
+        {
+          "id": "no-domain-drag-swipe",
+          "glob": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUITileSwipe.swift",
+          "regex": "\\b(light|fan|climate|cover|media_player)\\.|\\bpercentage_step\\b|\\bbrightness\\b",
+          "allow": [],
+          "debt": {},
+          "message": "Continuous commit is generic."
+        },
+        {
+          "id": "no-domain-drag-dial",
+          "glob": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIDialControl.swift",
+          "regex": "\\b(light|fan|climate|cover|media_player)\\.|\\bpercentage_step\\b|\\bbrightness\\b",
+          "allow": [],
+          "debt": {},
+          "message": "Continuous commit is generic."
+        },
+        {
+          "id": "no-domain-drag-slider",
+          "glob": "apple/Sources/HassUI/UIKitPort/Design/UKValueSliderRow.swift",
+          "regex": "\\b(light|fan|climate|cover|media_player)\\.|\\bpercentage_step\\b|\\bbrightness\\b",
+          "allow": [],
+          "debt": {},
+          "message": "Continuous commit is generic."
+        },
+        {
+          "id": "no-domain-drag-dial-view",
+          "glob": "apple/Sources/HassUI/UIKitPort/Design/UKDialControlView.swift",
+          "regex": "\\b(light|fan|climate|cover|media_player)\\.|\\bpercentage_step\\b|\\bbrightness\\b",
+          "allow": [],
+          "debt": {},
+          "message": "Continuous commit is generic."
+        }
       ],
-      "related": {"patterns": ["tile-swipe", "dial", "tap-feedback", "optimistic-actions"]},
+      "related": {
+        "patterns": [
+          "tile-swipe",
+          "dial",
+          "tap-feedback",
+          "optimistic-actions"
+        ]
+      },
       "supersedes": [],
       "supersededBy": null
     },
@@ -2733,8 +2792,7 @@
         "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIFormFlow*.swift",
         "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUICameraRow.swift",
         "apple/Sources/HassUI/UIKitPort/ServerUI/UKFormBusyRow.swift",
-        "apple/Sources/HassUI/UIKitPort/ServerUI/UKFormStepFooter.swift"
-      ,
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKFormStepFooter.swift",
         "apple/Sources/HassUI/UIKitPort/Design/UKAttachmentsView.swift",
         "apple/Sources/HassUI/UIKitPort/Design/UKStringListView.swift",
         "apple/Sources/HassUI/UIKitPort/Design/UKRepeatingRowsView.swift"

@@ -21,7 +21,7 @@ enum VacuumLoweringFixture {
     /// The descriptor as JSON, with a dock, two consumables and an Auto-Clean pause switch.
     static func descriptorJSON(dock hasDock: Bool = true) throws -> [String: Any] {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("ServerUIVacuumDescriptorFixture.json")
-        var json = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        var json = try #require(JSONSerialization.jsonObject(with: ServerUIContractCorpusTests.data( url)) as? [String: Any])
         if hasDock {
             json["dockControls"] = ["cleanScript": "script.demo_dock_clean", "dryScript": "script.demo_dock_dry",
                                     "dockStatusEntityId": dock, "mopAttachmentEntityId": "binary_sensor.demo_mop"]
@@ -42,7 +42,7 @@ enum VacuumLoweringFixture {
                             visibleWhen: [String: Any]? = nil, gridColumns: Int? = nil,
                             additionalSources: [[String: Any]] = []) throws -> ServerUICompositionPublication {
         let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-        var root = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: folder.appendingPathComponent("ServerUICompositionFixture.json"))) as? [String: Any])
+        var root = try #require(JSONSerialization.jsonObject(with: ServerUIContractCorpusTests.data( folder.appendingPathComponent("ServerUICompositionFixture.json"))) as? [String: Any])
         var document = try #require(root["document"] as? [String: Any])
         var sources = try #require(document["dataSources"] as? [[String: Any]])
         sources.append(["id": "source-robot", "kind": "model", "model": "vacuum@1", "inputs": try descriptorJSON(dock: hasDock)])

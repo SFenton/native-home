@@ -23,8 +23,14 @@ enum UKServerUITileInk {
     ///   - ink: The tile's fields (`glyphTint`, `discGlyphTint`, `cellFit`).
     ///   - fillInk: The ink of the state line on the state's style fill; `nil` for a tile that has no style (the default white).
     ///   - model: The model the state style produced.
-    static func apply(_ ink: ServerUITileInk, fillInk: StateFillInk?, to model: inout UKGlassTileModel) {
+    static func apply(_ ink: ServerUITileInk, fillInk: StateFillInk?, to model: inout UKGlassTileModel, reader: (any ServerUIReading)? = nil) {
         model.glyphTint = ink.glyphTint.map(AppearanceFill.init)
+        if let rule = ink.glyphRule, let reader {
+            let base = ink.glyphTint.map { ServerUICompositionDocument.TileFill.solidAppearance(light: $0.light, dark: $0.dark) } ?? .standard
+            if case .value(let fill) = rule.resolve(base: base, role: .glyph, in: reader) {
+                model.glyphTint = fill.appearances.map { AppearanceFill(ServerUITileInk.Tint(light: $0.light, dark: $0.dark)) }
+            }
+        }
         model.discGlyphTint = ink.discGlyphTint.map(AppearanceFill.init)
         model.keepsNaturalHeight = ink.keepsNaturalHeight
         model.softFillInk = fillInk == .soft

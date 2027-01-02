@@ -92,7 +92,7 @@ struct AuthoredTileInkTests {
         let muted = TileFaceInk.glyphToken(style: .off, appearance: appearance, finish: .solid, isEnabled: false, family: .neutral, tintGlyph: .white)
         #expect(muted == TileFaceInk.mutedToken(appearance: appearance))
         let colored = TileFaceStyle.colored(0x785AA0)
-        #expect(TileFaceInk.secondaryToken(style: colored, appearance: appearance, finish: .solid, surface: .page, hasWash: false) == RoomPalette.inkToken)
-        #expect(RoomPalette.inkToken == .white)
+        #expect(TileFaceInk.secondaryToken(style: colored, appearance: appearance, finish: .solid, surface: .page, hasWash: false) == HassRGB.white)
+        #expect(HassRGB.white == .white)
     }
 }

@@ -14,7 +14,7 @@ struct HouseConfigCacheTests {
     private func rewrite(_ edit: (inout HouseConfigCache.File) -> Void) throws {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .secondsSince1970
-        var file = try decoder.decode(HouseConfigCache.File.self, from: Data(contentsOf: url))
+        var file = try decoder.decode(HouseConfigCache.File.self, from: ServerUIContractCorpusTests.data( url))
         edit(&file)
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .secondsSince1970

@@ -41,7 +41,7 @@ struct DemoHouseExportTests {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("demo-export-\(UUID().uuidString)/demo-house.json")
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         try DemoHouse.writeExport(to: url)
-        #expect(try Data(contentsOf: url) == DemoHouse.exportJSON())
+        #expect(try ServerUIContractCorpusTests.data( url) == DemoHouse.exportJSON())
     }
 
     /// Not a check: `tools/test_ha/export_demo_house.sh` sets `DEMO_HOUSE_EXPORT` to write the real file.

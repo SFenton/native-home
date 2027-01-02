@@ -43,7 +43,7 @@ struct ServerUIDialControlTests {
 
     @Test func aTypedDialCannotBePublishedWithoutItsCapability() throws {
         let url = ServerUIContractCorpusTests.directory.appendingPathComponent("accept/dialctl-typed-temperature.json")
-        let json = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url))
+        let json = try JSONDecoder().decode(JSONValue.self, from: ServerUIContractCorpusTests.data( url))
         guard case .object(var envelope) = json else {
             Issue.record("Expected a publication envelope")
             return
@@ -120,7 +120,7 @@ struct ServerUIDialControlTests {
 
     @Test(arguments: cases)
     func compilesAsTheStudioCompilesIt(_ item: ServerUILayoutCorpusTests.Case) throws {
-        let bytes = try Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent(item.file))
+        let bytes = try ServerUIContractCorpusTests.data( ServerUIContractCorpusTests.directory.appendingPathComponent(item.file))
         let declared = try JSONDecoder().decode(Envelope.self, from: bytes).capabilities
         let shipped = Set(ServerUICompositionPublication.supportedCapabilities)
         let result: Result<ServerUICompositionPublication, any Error> = HouseConfigSource.$scoped.withValue(Self.demoHouse) {
@@ -156,7 +156,7 @@ struct ServerUIDialControlTests {
 
     private func fixture(_ file: String) throws -> JSONValue {
         let url = ServerUIContractCorpusTests.directory.appendingPathComponent("accept/\(file)")
-        return try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url))
+        return try JSONDecoder().decode(JSONValue.self, from: ServerUIContractCorpusTests.data( url))
     }
 
     private func decode(_ json: JSONValue) throws -> ServerUICompositionPublication {

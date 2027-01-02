@@ -14,7 +14,7 @@ private extension JSONValue {
 
     func fixture() throws -> JSONValue {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("ServerUIRemoteFixture.json")
-        return try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url))
+        return try JSONDecoder().decode(JSONValue.self, from: ServerUIContractCorpusTests.data( url))
     }
 
     func decode(_ value: JSONValue) throws -> ServerUICompositionPublication {
@@ -94,7 +94,7 @@ private extension JSONValue {
     @Test func remoteAppLowersToAnAtomAndRejectsAnExtraCommand() throws {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("ContractCorpus/accept/fixture-remote-composition.json")
-        let bytes = try Data(contentsOf: url)
+        let bytes = try ServerUIContractCorpusTests.data( url)
         let generic = try ServerUICompositionPublication.decode(bytes)
         let root = try JSONDecoder().decode(JSONValue.self, from: bytes)
         var document = try #require(root["document"]?.dictionary)

@@ -100,9 +100,6 @@ public struct SummaryCounts: Equatable, Sendable {
         self.expiredFood = expiredFood
     }
 
-    /// The header Profile button's badge: overdue plus expired (``ProfileSummary/badgeCount(overdue:expiredFood:vacationMode:)``).
-    public var attention: Int { overdue + expiredFood }
-
     /// The badge on `tab`.
     public func badge(for tab: SummaryTab) -> Int { tab.badge(overdue: overdue, expiredFood: expiredFood) }
 }

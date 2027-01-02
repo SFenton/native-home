@@ -17,6 +17,7 @@ public struct ServerUIAppState: Equatable, Sendable {
     /// The closed list of topics.
     public enum Topic: String, Sendable, CaseIterable {
         case window, clock, os, notifications, preferences
+        case pageVisits = "page-visits"
     }
 
     /// A window dimension as a size class.
@@ -90,20 +91,22 @@ public struct ServerUIAppState: Equatable, Sendable {
     public var os: OS?
     public var notifications: Notifications?
     public var preferences: Preferences?
+    public var visits: PageVisits?
 
     /// Creates the state; a topic that is `nil` has not been gathered and reads `loading`.
     public init(window: Window? = nil, clock: ServerUIClock? = nil, os: OS? = nil, notifications: Notifications? = nil,
-                preferences: Preferences? = nil) {
+                preferences: Preferences? = nil, visits: PageVisits? = nil) {
         self.window = window
         self.clock = clock
         self.os = os
         self.notifications = notifications
         self.preferences = preferences
+        self.visits = visits
     }
 
     // MARK: The read vocabulary
 
-    /// The read fields of each topic and the kind each reads as. Each is `since: 1`; a later field would need `sh.app-state@2`.
+    /// The read fields of each topic; page visits require `sh.app-state@2`.
     public static func fields(_ topic: Topic) -> [String: ServerUICompositionDocument.ScalarKind] {
         switch topic {
         case .window:
@@ -115,15 +118,20 @@ public struct ServerUIAppState: Equatable, Sendable {
              "canSendMail": .boolean, "phase": .string]
         case .notifications: ["permission": .string, "timeSensitive": .string, "phase": .string]
         case .preferences: ["showCountOnIcon": .boolean, "notificationBannerDismissed": .boolean, "phase": .string]
+        case .pageVisits: ["phase": .string, "lastVisitedAt": .string]
         }
     }
 
     /// What reading `field` of `topic` gives: its value, `loading` while the topic has not been gathered, or `unavailable` for a field the
     /// topic does not have (the compiler refuses such a read, so this guards a hand-made path).
-    public func read(_ topic: Topic, field: String) -> ServerUIReadResult {
+    public func read(_ topic: Topic, field: String, key: String? = nil) -> ServerUIReadResult {
         guard Self.fields(topic)[field] != nil else { return .unavailable }
         if field == "phase" { return .value(.string(isGathered(topic) ? "ready" : "loading")) }
         switch topic {
+        case .pageVisits:
+            guard let visits else { return .loading }
+            guard let key, let value = visits.visits[key] else { return .unavailable }
+            return .value(.string(value))
         case .window:
             guard let window else { return .loading }
             switch field {
@@ -168,6 +176,7 @@ public struct ServerUIAppState: Equatable, Sendable {
         case .os: os != nil
         case .notifications: notifications != nil
         case .preferences: preferences != nil
+        case .pageVisits: visits != nil
         }
     }
 

@@ -25,7 +25,7 @@
   Mock.mount({
     kind: 'flow', id: 'quick-links-to-page', title: 'Quick Links to a page (sheet closes, then push)', area: 'shell', status: 'shipped',
     summary: 'The Quick Links header button opens a large sheet of seven tiles. Rooms and Security System open inside the sheet (a pushed level with Back); every other tile names a page, so it closes every level of the sheet in one dismissal and the page pushes onto the section\'s stack only after the sheet has gone, so the push never races the dismissal. The rule is generic (owner 2026-11-18): a page link in any sheet closes the sheet and the landed page carries Quick Links, Profile and the tab navigator; only a level stays in the sheet. A page already on the stack is popped to; the page under the sheet only closes. A page homed under a tab (rooms, Food, Vacuums, Media and Custom Lights under Home) opens under that tab from any tab: after the sheet closes the tab changes as a cut with the page already on top of the home tab\'s stack, Back pops within that tab, and the tab left behind keeps the page the sheet opened over.',
-    source: ['apple/Sources/HassUI/UIKitPort/App/Shell/UKShellHeaderItems.swift', 'apple/Sources/HassCore/Rooms/RoomNavigation.swift'],
+    source: ['apple/Sources/HassUI/UIKitPort/App/Shell/UKShellHeaderItems.swift', 'apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIPage.swift'],
     spec: ['.agents/pages/rooms/ios.md', '.agents/design/direction-g.md', '.agents/patterns/modal-sheet.md', '.agents/design/motion.md'],
     patterns: ['modal-sheet', 'entity-tile', 'dynamic-grid', 'motion'],
     hig: ['Sheets', 'Navigation and search', 'Toolbars', 'Tab bars', 'Motion'],

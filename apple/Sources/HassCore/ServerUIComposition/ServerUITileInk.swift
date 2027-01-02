@@ -38,6 +38,7 @@ public struct ServerUITileInk: Equatable, Sendable {
 
     /// The icon's colour on a face that is neither filled nor an error; nil keeps the grey.
     public var glyphTint: Tint?
+    public var glyphRule: ServerUIDynamicLook<ServerUICompositionDocument.TileFill>?
     /// The button icons' colour on a face that is not filled; nil keeps white.
     public var discGlyphTint: Tint?
     /// The tile's fit in its cell.

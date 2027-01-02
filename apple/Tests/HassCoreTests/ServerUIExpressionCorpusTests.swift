@@ -25,7 +25,7 @@ struct ServerUIExpressionCorpusTests {
     nonisolated static let cases: [Case] = {
         let names = ((try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []).filter { $0.hasSuffix(".json") && !$0.hasPrefix("form-flow-") && !$0.hasPrefix("action-engine-") && !$0.hasPrefix("repeat-collection-") }.sorted()
         return names.compactMap { name in
-            guard let data = try? Data(contentsOf: directory.appendingPathComponent(name)),
+            guard let data = try? ServerUIContractCorpusTests.data( directory.appendingPathComponent(name)),
                   let file = try? JSONDecoder().decode(JSONValue.self, from: data),
                   case .object(let subject)? = file["subject"], case .object(let env)? = file["env"],
                   let expected = file["expected"] else { return nil }
@@ -58,9 +58,7 @@ struct ServerUIExpressionCorpusTests {
     /// files record. They are not waiting for an id: `badge-cap-unavailable-hides` uses no `spoken` field. A rule with no source loading and nothing
     /// to read gives no value in the Studio (`resolveBadge`, `evaluator.ts`), and `loading` in `ServerUILooks.badge`, which keeps what the badge showed.
     /// `theKnownDisagreementsStillDisagreeAsRecorded` fails when either side moves, which is the cue to resolve the case and delete the entry.
-    nonisolated static let knownDisagreements: [String: JSONValue] = [
-        "badge-cap-unavailable-hides": .object(["status": .string("loading")]),
-    ]
+    nonisolated static let knownDisagreements: [String: JSONValue] = [:]
 
     @Test(arguments: knownDisagreements.keys.sorted())
     func theKnownDisagreementsStillDisagreeAsRecorded(_ name: String) throws {
@@ -246,9 +244,16 @@ struct ServerUIExpressionCorpusTests {
         }
         if let slot = subject["badge"] {
             let value: ServerUIOperand? = slot["type"]?.string == "value" ? try operand(slot["value"]) : nil
-            switch ServerUILooks.badge(value, in: env) {
+            if slot["spoken"] != nil, let value {
+                let badge = ServerUICompositionDocument.Badge(value: value, spoken: try operand(slot["spoken"]))
+                switch ServerUILooks.badgeFace(badge, in: env) {
+                case .loading: return .object(["status": .string("loading")])
+                case .face(let text, let spoken): return .object(["status": .string("value"), "text": text.map(JSONValue.string) ?? .null, "spoken": spoken.map(JSONValue.string) ?? .null])
+                }
+            }
+            switch ServerUILooks.badgeFace(value.map { .init(value: $0) }, in: env) {
             case .loading: return .object(["status": .string("loading")])
-            case .value(let text): return .object(["status": .string("value"), "text": text.map(JSONValue.string) ?? .null])
+            case .face(let text, _): return .object(["status": .string("value"), "text": text.map(JSONValue.string) ?? .null])
             }
         }
         if let rule = subject["enabled"] {

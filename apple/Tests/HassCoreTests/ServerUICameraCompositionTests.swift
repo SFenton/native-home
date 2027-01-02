@@ -10,8 +10,8 @@ import Testing
 
     private func fixture() throws -> [String: Any] {
         let directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-        var root = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: directory.appendingPathComponent("ServerUICompositionFixture.json"))) as? [String: Any])
-        let camera = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: directory.appendingPathComponent("ServerUICameraFixture.json"))) as? [String: Any])
+        var root = try #require(JSONSerialization.jsonObject(with: ServerUIContractCorpusTests.data( directory.appendingPathComponent("ServerUICompositionFixture.json"))) as? [String: Any])
+        let camera = try #require(JSONSerialization.jsonObject(with: ServerUIContractCorpusTests.data( directory.appendingPathComponent("ServerUICameraFixture.json"))) as? [String: Any])
         var document = try #require(root["document"] as? [String: Any])
         var sources = try #require(document["dataSources"] as? [[String: Any]])
         sources.append(try #require(camera["source"] as? [String: Any]))
@@ -69,7 +69,7 @@ import Testing
 
     @Test func authoredCameraPreviewLowersExactlyAndKeepsTheCameraAttachmentGuard() throws {
         let url = ServerUIContractCorpusTests.directory.appendingPathComponent("accept/camera-tile-face.json")
-        let bytes = try Data(contentsOf: url)
+        let bytes = try ServerUIContractCorpusTests.data( url)
         let generic = try P.decode(bytes)
         let root = try #require(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
         let document = try #require(root["document"] as? [String: Any])

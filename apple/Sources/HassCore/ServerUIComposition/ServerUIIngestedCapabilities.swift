@@ -21,7 +21,7 @@ public enum ServerUIIngestedCapabilities {
     ///
     /// `sh.pipeline-operands@1` is listed with the flow lane (``flow``): the fixed-digit and title-case formats of `ni-grammar2` need it.
     public static let grammar: [String] = [
-        "sh.conditions@1", "sh.app-state@1", "sh.home-status-counts@1", "sh.list-read@1", "sh.raw-state@1",
+        "sh.conditions@1", "sh.app-state@1", "sh.list-read@1", "sh.raw-state@1",
         "sh.bound-options-read@1", "sh.tile-disc-rules@1", "sh.grid-min-columns@1", "sh.bound-row-parts@1", "sh.check-face@1",
         "sh.room-device-expressions@1",
     ]
@@ -93,7 +93,7 @@ public enum ServerUIIngestedCapabilities {
     public static let tileSwipeOptions = "sh.tile-swipe-options@2"
     public static let tileLayoutOptions = "sh.tile-layout-options@2"
     public static let tileContract: [String] = ["sh.tile-swipe@1", tileLayoutOptions, tileSwipeOptions,
-                                                "sh.overview-glyph-tint@1", "sh.state-words@1", ServerUITileInkDefault.capability, "sh.grid-state-groups@1"]
+                                                "sh.state-words@1", ServerUITileInkDefault.capability, "sh.grid-state-groups@1"]
 
     /// The circular gauge and the arc with a marker (lane `ne-dial-arc`): ticks, letters, a flag and a pointer on a sweep with text in the middle, and
     /// a curve with a horizon and a marker; the weather panel's compass, barometer and sun arc draw through them.
@@ -109,7 +109,9 @@ public enum ServerUIIngestedCapabilities {
     public static let climatePresentation = ["sh.bound-climate-toggle@1", "sh.bound-climate-menus@1"]
     public static let genericTiles = ["sh.inline-alert@1", "sh.tile-artwork@1"]
     /// A Tile Grid populated by a typed navigation collection.
-    public static let navigationItemsGrid = ["sh.grid-navigation-items@1"]
+    public static let navigationItemsGrid: [String] = []
+    public static let w12 = ["sh.shell-profile@1", "sh.badge-nodes@1", "sh.badge-spoken@1", "sh.app-state@2",
+                             "sh.push-item@1", "sh.navigation-tile-values@1", "sh.status-pill-parts@1", "sh.tile-ink-rules@1"]
     /// A Video with an optional provider-owned control strip.
     public static let videoCameraSource = ["sh.video-camera-source@1"]
     public static let weatherCurrentReads = ["sh.weather-current-reads@1"]
@@ -145,5 +147,5 @@ public enum ServerUIIngestedCapabilities {
     public static let formInputs = ["sh.form-flow-fields@1", "sh.form-attachments@1", "sh.schedule-editor-modes@1", "sh.bound-input@1"]
 
     /// Every ingested capability, in lane order.
-    public static var all: [String] { grammar + components + layout + rules + flow + styleFills + appearance + tileInk + tileGround + tileBody + styleGlyphTint + surface + styleParts + tileContract + continuousCommit + continuousFollow + flowRepeat + flowAverage + textKeep + dataParts + gaugeParts + dialControl + climatePresentation + genericTiles + navigationItemsGrid + videoCameraSource + weatherCurrentReads + weatherForecastReads + weatherBriefingReads + weatherProjections + edgeOperands + counting + sheetLevels + [sheetModalPush] + foldSides + pageChrome + formFlow + scheduleEditor + actionEngine + http + w04 + formInputs }
+    public static var all: [String] { grammar + components + layout + rules + flow + styleFills + appearance + tileInk + tileGround + tileBody + styleGlyphTint + surface + styleParts + tileContract + continuousCommit + continuousFollow + flowRepeat + flowAverage + textKeep + dataParts + gaugeParts + dialControl + climatePresentation + genericTiles + navigationItemsGrid + videoCameraSource + weatherCurrentReads + weatherForecastReads + weatherBriefingReads + weatherProjections + edgeOperands + counting + sheetLevels + [sheetModalPush] + foldSides + pageChrome + formFlow + scheduleEditor + actionEngine + http + w04 + formInputs + w12 }
 }

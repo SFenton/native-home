@@ -136,6 +136,13 @@ struct UKServerUIReader: ServerUIReading {
     }
 
     func read(sourceId: String, path: [String]) -> ServerUIReadResult { read(sourceId: sourceId, path: path, unavailableIsText: false) }
+    func read(sourceId: String, path: [String], key: String?) -> ServerUIReadResult {
+        guard let key else { return read(sourceId: sourceId, path: path) }
+        return MainActor.assumeIsolated {
+            guard case .appState(_, let topic)? = bindings.definitions[sourceId] else { return .unavailable }
+            return bindings.appState.read(topic, field: path.first ?? "", key: key)
+        }
+    }
     func readRecords(providerId: String) -> (state: String, records: [JSONValue]) {
         MainActor.assumeIsolated {
             guard let collection = bindings.flowCollection?(providerId) else { return ("unavailable", []) }

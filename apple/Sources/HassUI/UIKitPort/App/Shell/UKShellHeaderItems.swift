@@ -48,7 +48,9 @@ final class UKShellHeaderItems {
     /// What the items show.
     struct State: Equatable {
         var profileName: String?
-        var attentionCount = 0
+        var badgeText: String? = nil
+        var badgeSpoken: String? = nil
+        var profileLook: ServerUICompositionDocument.ProfileLook = .photo
         var isOffline = false
         var reconnectingPresent = false
         var reconnectingLit = false
@@ -111,16 +113,16 @@ final class UKShellHeaderItems {
         let symbol = UIImage(systemName: "square.grid.2x2", withConfiguration: UIImage.SymbolConfiguration(font: UKShellFont.preferred(.body, weight: .medium)))
         let item: UIBarButtonItem
         if UKGlassEra.hasGlass, #available(iOS 26.0, *) {
-            item = UIBarButtonItem(primaryAction: UIAction(title: QuickLinks.title, image: symbol) { _ in action() })
+            item = UIBarButtonItem(primaryAction: UIAction(title: "Quick Links", image: symbol) { _ in action() })
         } else {
             let view = UKMaterialCircleButton(image: symbol)
             view.onTap = action
             item = UIBarButtonItem(customView: view)
-            item.menuRepresentation = UIAction(title: QuickLinks.title, image: UIImage(systemName: "square.grid.2x2")) { _ in action() }
+            item.menuRepresentation = UIAction(title: "Quick Links", image: UIImage(systemName: "square.grid.2x2")) { _ in action() }
         }
         // The bar shows the glyph; the title names it in the bar's "…" menu.
-        item.title = QuickLinks.title
-        item.accessibilityLabel = QuickLinks.title
+        item.title = "Quick Links"
+        item.accessibilityLabel = "Quick Links"
         item.accessibilityIdentifier = "quickLinks.open"
         item.largeContentSizeImage = UIImage(systemName: "square.grid.2x2")
         return item
@@ -142,11 +144,13 @@ final class UKShellHeaderItems {
     /// The rail's Profile image: the person's photo or monogram as a template-free image, since the bar tints a template image to
     /// one colour and draws a custom view through its foreground treatment. The person symbol stays until a name or photo is known.
     private func refreshRailImage(name: String?) {
-        let key = (name: name, photo: railPhoto?.identity)
+        let key = (name: name, photo: last?.profileLook == .photo ? railPhoto?.identity : nil)
         if let rendered = railRendered, rendered.name == key.name, rendered.photo == key.photo { return }
         railRendered = key
         let diameter: CGFloat = 30
-        if let photo = railPhoto {
+        if last?.profileLook == .symbol {
+            railProfileItem.image = UIImage(systemName: "person.crop.circle", withConfiguration: UIImage.SymbolConfiguration(font: UKShellFont.preferred(.title3)))
+        } else if let photo = railPhoto, last?.profileLook == .photo {
             let renderer = UIGraphicsImageRenderer(size: CGSize(width: diameter, height: diameter))
             let image = renderer.image { _ in
                 let rect = CGRect(x: 0, y: 0, width: diameter, height: diameter)
@@ -183,17 +187,17 @@ final class UKShellHeaderItems {
         let animated = last != nil
         last = state
         let oneGroup = ShellHeaderGrouping.resolve(inVerticalBar: state.inVerticalBar) == .oneGroup
-        profileView.configure(name: state.profileName, attentionCount: state.attentionCount, isOffline: state.isOffline,
+        profileView.configure(name: state.profileName, badgeText: state.badgeText, badgeSpoken: state.badgeSpoken, profileLook: state.profileLook, isOffline: state.isOffline,
                               grouped: oneGroup, animated: animated)
         arcView.configure(lit: state.reconnectingLit, isFirstConnect: state.isFirstConnect, besideQuickLinks: !oneGroup, animated: animated)
         if UKGlassEra.hasGlass, #available(iOS 26.0, *), oneGroup {
             // One glass group in the rail: Profile then Quick Links with no spacer; the arc stays in the horizontal header (`UIBarButtonItemGroup.rail`).
-            railProfileItem.accessibilityValue = ProfileButton.accessibilityValue(name: state.profileName, attentionCount: state.attentionCount,
+            railProfileItem.accessibilityValue = ProfileButton.accessibilityValue(name: state.profileName, badgeText: state.badgeSpoken ?? state.badgeText,
                                                                                  isOffline: state.isOffline)
             refreshRailImage(name: state.profileName)
             // The bar's Large Content Viewer shows an item's title, so the count rides on it (the "…" menu reads the same).
-            railProfileItem.title = ProfileSummary.badgeText(state.attentionCount).map { "\(Self.profileMenuTitle), \($0)" } ?? Self.profileMenuTitle
-            railProfileItem.badge = Self.badge(ProfileSummary.badgeText(state.attentionCount), category: state.contentSize)
+            railProfileItem.title = state.badgeText.map { "\(Self.profileMenuTitle), \($0)" } ?? Self.profileMenuTitle
+            railProfileItem.badge = Self.badge(state.badgeText, category: state.contentSize)
             var result = [railProfileItem, quickLinks]
             if state.reconnectingPresent { result.append(arcItem) }
             return result

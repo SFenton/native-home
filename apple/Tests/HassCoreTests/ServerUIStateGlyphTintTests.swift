@@ -13,7 +13,7 @@ struct ServerUIStateGlyphTintTests {
         .appendingPathComponent("ContractCorpus", isDirectory: true)
 
     private static func publication(_ name: String) throws -> ServerUICompositionPublication {
-        try ServerUICompositionPublication.decode(Data(contentsOf: corpus.appendingPathComponent("accept/state-style-glyph-tint-\(name).json")))
+        try ServerUICompositionPublication.decode(ServerUIContractCorpusTests.data( corpus.appendingPathComponent("accept/state-style-glyph-tint-\(name).json")))
     }
 
     private static func style(_ name: String) throws -> StateStyle {

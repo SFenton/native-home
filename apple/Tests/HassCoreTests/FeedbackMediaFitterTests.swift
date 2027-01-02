@@ -207,10 +207,10 @@ struct FeedbackMediaFitterTests {
         let folder = try FeedbackMediaFixture.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let url = try FeedbackMediaFixture.image(in: folder, name: "p.png", type: .png, gps: false)
-        let before = try Data(contentsOf: url)
+        let before = try ServerUIContractCorpusTests.data( url)
         let fitted = try await FeedbackMediaFitter.fit(url, isVideo: false)
         #expect(fitted.url == url && !fitted.compressed)
-        #expect(try Data(contentsOf: url) == before)
+        #expect(try ServerUIContractCorpusTests.data( url) == before)
     }
 
     @Test func largePhotosBecomeSmallerJPEGs() async throws {
@@ -412,7 +412,7 @@ struct FeedbackMediaFitterTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         // With the index first, a truncated file still opens but its samples run out part way through.
         let url = try await NoisyMovieFixture.make(in: folder, seconds: 4, block: 8, fastStart: true)
-        let data = try Data(contentsOf: url)
+        let data = try ServerUIContractCorpusTests.data( url)
         try data.prefix(data.count / 2).write(to: url)
         await #expect(throws: FeedbackMediaFitter.Failure.unreadable) {
             try await FeedbackMediaFitter.fit(url, isVideo: true, limit: 150_000)

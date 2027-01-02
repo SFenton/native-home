@@ -10,7 +10,7 @@ extension ServerUICompositionShape {
     /// A badge (`sh.badges@1`): none, or a value that is a number or text. The compiler checks the value's kind.
     static let badge: Shape = {
         .variant("type", ["none": object(["type": fixed("none")]),
-                          "value": object(["type": fixed("value"), "value": operand])])
+                          "value": object(["type": fixed("value"), "value": operand, "spoken": .optional(operand)])])
     }()
 
     /// A node's `layout`: its column span is optional, and unset leaves the width to the grid (`layout.span`).
@@ -73,7 +73,7 @@ extension ServerUICompositionShape {
         "action": .optional(navigationAction),
         "activeWhen": .optional(predicate), "filledWhen": .optional(predicate), "errorWhen": .optional(predicate),
         "badge": .optional(badge),
-        "glyphTint": .optional(exactSolid), "discGlyphTint": .optional(exactSolid),
+        "glyphTint": .optional(solidSlot), "discGlyphTint": .optional(exactSolid),
         "offFill": .optional(solidSlot), "disabledFill": .optional(solidSlot),
         "cellFit": .optional(.collapsed(.choice(ServerUITileInk.CellFit.allCases.map(\.rawValue))))
     ]

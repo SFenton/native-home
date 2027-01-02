@@ -63,12 +63,12 @@ final class UKHostedEarlierBarTests: DemoHouseTestCase {
     func testTheBarDrawsItsOwnCirclesAndTheProfileBadge() throws {
         var calls: [String] = []
         let items = UKShellHeaderItems(openQuickLinks: { calls.append("quick") }, openAccount: { calls.append("account") })
-        let result = items.items(for: .init(profileName: "Alex Demo", attentionCount: 3, reconnectingPresent: true, reconnectingLit: true))
+        let result = items.items(for: .init(profileName: "Alex Demo", badgeText: "3", reconnectingPresent: true, reconnectingLit: true))
         XCTAssertEqual(result.count, 3, "profile, quick links, arc: the bar draws no glass groups")
         let circle = try XCTUnwrap(items.quickLinks.customView as? UKMaterialCircleButton, "Quick Links is a drawn material circle")
         circle.sendActions(for: .touchUpInside)
         XCTAssertEqual(calls, ["quick"])
-        XCTAssertEqual((items.quickLinks.menuRepresentation as? UIAction)?.title, QuickLinks.title)
+        XCTAssertEqual((items.quickLinks.menuRepresentation as? UIAction)?.title, "Quick Links")
         let profile = try XCTUnwrap(result.first?.customView as? UKProfileButtonView)
         let window = HostedPage.show({ let c = UIViewController(); c.view.addSubview(profile); return c }())
         defer { window.isHidden = true }
@@ -81,7 +81,7 @@ final class UKHostedEarlierBarTests: DemoHouseTestCase {
 
     func testProfileSitsInAMaterialRingAndShowsAPhotoOnceItArrives() throws {
         let button = UKProfileButtonView()
-        button.configure(name: "Alex Demo", attentionCount: 0, isOffline: false, grouped: false, animated: false)
+        button.configure(name: "Alex Demo", badgeText: nil, isOffline: false, grouped: false, animated: false)
         let window = HostedPage.show({ let c = UIViewController(); c.view.addSubview(button); return c }())
         defer { window.isHidden = true }
         XCTAssertTrue(HostedPage.descendants(of: button).contains { $0 is UIVisualEffectView }, "a 44 pt material circle behind the 32 pt disc")

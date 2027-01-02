@@ -24,6 +24,7 @@ struct ServerUIExpressionParser {
         let pointer: String
         /// The kind a `read` operand asked for; `nil` for a predicate, which compares text or numbers itself.
         let kind: ServerUICompositionDocument.ScalarKind?
+        var key: ServerUIOperand? = nil
         /// What the expression does with the source: read a value (the default), read its raw state or read a list attribute.
         var access: Access = .value
 
@@ -206,13 +207,20 @@ struct ServerUIExpressionParser {
                 return .localState(stateId: id, as: kind)
             }
             if !formFlow, rawFromType.map({ !flowReadTypes.contains($0) }) ?? true {
-                guard let from = fields(object["from"] ?? .null, pointer + "/from", ["type", "sourceId", "path"]) else { return nil }
+                guard let from = fields(object["from"] ?? .null, pointer + "/from", ["type", "sourceId", "path"], ["key"]) else { return nil }
                 if from["type"] != .string("source") { add(.unknownVariant, pointer + "/from/type") }
                 guard case .string(let raw)? = object["as"], let kind = ServerUICompositionDocument.ScalarKind(rawValue: raw) else {
                     add(object["as"] == nil ? .missingRequired : .unknownVariant, pointer + "/as")
                     return nil
                 }
                 guard let (sourceId, path) = source(from, pointer + "/from") else { return nil }
+                if let rawKey = from["key"] {
+                    needs.insert("app-state@2")
+                    let key = readKey(rawKey, at: pointer + "/from/key")
+                    references.append(.init(sourceId: sourceId, path: path, pointer: pointer, kind: kind, key: key))
+                    if let key { return .keyedRead(sourceId: sourceId, path: path, as: kind, key: key) }
+                    return nil
+                }
                 references.append(.init(sourceId: sourceId, path: path, pointer: pointer, kind: kind))
                 return .read(sourceId: sourceId, path: path, as: kind)
             }
@@ -226,8 +234,15 @@ struct ServerUIExpressionParser {
             }
             switch fromType {
             case "source":
-                guard let from = fields(object["from"] ?? .null, pointer + "/from", ["type", "sourceId", "path"]),
+                guard let from = fields(object["from"] ?? .null, pointer + "/from", ["type", "sourceId", "path"], ["key"]),
                       let (sourceId, path) = source(from, pointer + "/from") else { return nil }
+                if let rawKey = from["key"] {
+                    needs.insert("app-state@2")
+                    let key = readKey(rawKey, at: pointer + "/from/key")
+                    references.append(.init(sourceId: sourceId, path: path, pointer: pointer, kind: kind, key: key))
+                    if let key { return .keyedRead(sourceId: sourceId, path: path, as: kind, key: key) }
+                    return nil
+                }
                 references.append(.init(sourceId: sourceId, path: path, pointer: pointer, kind: kind))
                 return .read(sourceId: sourceId, path: path, as: kind)
             case "draft", "result", "input":
@@ -706,7 +721,7 @@ struct ServerUIExpressionParser {
             case .null: nil
             case .array, .object: .structure
             }
-        case .read(_, _, let kind):
+        case .read(_, _, let kind), .keyedRead(_, _, let kind, _):
             switch kind {
             case .string, .entityID: .string
             case .number: .number
@@ -987,6 +1002,20 @@ struct ServerUIExpressionParser {
             result.append(segment)
         }
         return result.count == raw.count ? result : nil
+    }
+
+    private mutating func readKey(_ json: JSONValue, at pointer: String) -> ServerUIOperand? {
+        if flow { add(.invalidCombination, pointer); return nil }
+        guard let type = json["type"]?.string else { add(.invalidValue, pointer); return nil }
+        if type == "literal" {
+            guard let value = json["value"]?.string else { add(.bindingType, pointer); return nil }
+            return .literal(.string(value))
+        }
+        if type == "item" {
+            guard let path = json["path"]?.array, (1...8).contains(path.count), path.allSatisfy({ $0.string != nil }) else { add(.invalidValue, pointer); return nil }
+            return operand(json, at: pointer)
+        }
+        add(.invalidCombination, pointer); return nil
     }
 
     private mutating func source(_ object: [String: JSONValue], _ pointer: String) -> (String, [String])? {

@@ -19,7 +19,7 @@ import Testing
 
     private func fixture() throws -> JSONValue {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("ServerUICompositionFixture.json")
-        return try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url))
+        return try JSONDecoder().decode(JSONValue.self, from: ServerUIContractCorpusTests.data( url))
     }
     private func bytes(_ value: JSONValue) throws -> Data { try JSONEncoder().encode(value) }
     private func decode(_ value: JSONValue) throws -> P { try P.decode(bytes(value)) }
@@ -68,7 +68,7 @@ import Testing
     @Test func groupedSheetRevealRequiresAnExplicitCapability() throws {
         #expect(try decode(fixture()).document.modals.first?.presentation.groupedReveal == false)
         let url = ServerUIContractCorpusTests.directory.appendingPathComponent("accept/sheet-reveal-grouped.json")
-        let root = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url))
+        let root = try JSONDecoder().decode(JSONValue.self, from: ServerUIContractCorpusTests.data( url))
         #expect(try decode(root).document.modals.first?.presentation.groupedReveal == true)
         let capabilities = try #require(root["capabilities"]?.array).filter { $0.string != "sh.sheet-reveal@1" }
         try expect(changing(root, "/capabilities", .array(capabilities)), .capabilityManifestMismatch, "/capabilities")
@@ -76,7 +76,7 @@ import Testing
 
     @Suite struct ServerUICompositionContractTests {
         private func publication(_ path: String) throws -> ServerUICompositionPublication {
-            try ServerUICompositionPublication.decode(Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent(path)))
+            try ServerUICompositionPublication.decode(ServerUIContractCorpusTests.data( ServerUIContractCorpusTests.directory.appendingPathComponent(path)))
         }
 
         @Test func modalPushIsShippedAndAcceptedFromModalLevelAndComponent() throws {
@@ -103,7 +103,7 @@ import Testing
     @Test(arguments: ["fitted", "adaptive", "fullscreen"])
     func groupedRevealRejectsLayoutsOtherThanNonadaptiveFullHeightSheets(_ layout: String) throws {
         let url = ServerUIContractCorpusTests.directory.appendingPathComponent("reject/sheet-reveal-\(layout).json")
-        let root = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url))
+        let root = try JSONDecoder().decode(JSONValue.self, from: ServerUIContractCorpusTests.data( url))
         try expect(root, .invalidCombination, "\(presentation)/reveal")
     }
 
@@ -612,7 +612,7 @@ import Testing
         #expect(tile.presentation?.layout == .anchoredBottom)
         #expect(tile.presentation?.titleLines == 2)
         #expect(tile.presentation?.fill == .solidRGB(red: 42, green: 128, blue: 255))
-        #expect(tile.presentation?.bodyHint == "Opens the sample page")
+        #expect(tile.presentation?.bodyHint == .literal("Opens the sample page"))
     }
 
     @Test func tilePresentationRejectsInvalidOrIncompatibleInputs() throws {
@@ -905,7 +905,7 @@ import Testing
 
     @Test func scopedPipelineArgumentsPropagateThroughReadsAndValidateTheirHost() throws {
         let url = ServerUIContractCorpusTests.directory.appendingPathComponent("accept/pipeline-w04-capabilities.json")
-        var root = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url))
+        var root = try JSONDecoder().decode(JSONValue.self, from: ServerUIContractCorpusTests.data( url))
         let sources = try #require(root["document"]?["dataSources"]?.array)
         let dynamic = try #require(sources.first { $0["id"] == .string("w04-dynamic") })
         var scoped = try changing(dynamic, "/id", .string("w04-scoped"))
@@ -926,7 +926,7 @@ import Testing
 
     @Test func scopedRouteArgumentsValidateLiteralPushesAndHostShapes() throws {
         let url = ServerUIContractCorpusTests.directory.appendingPathComponent("accept/pipeline-w04-capabilities.json")
-        let root = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url))
+        let root = try JSONDecoder().decode(JSONValue.self, from: ServerUIContractCorpusTests.data( url))
         let modal = "/document/modals/0"
         let page = "/document/pages/1/components/1/action"
         let action = try value(#"{"type":"present","modalId":"modal-swatch","ifPresented":"reject","arguments":{"title":{"type":"literal","value":3}}}"#)
@@ -951,7 +951,7 @@ import Testing
 
     @Test func scopedEntityValuesFollowPresentationOnGenericSources() throws {
         let url = ServerUIContractCorpusTests.directory.appendingPathComponent("accept/pipeline-w04-capabilities.json")
-        let root = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url))
+        let root = try JSONDecoder().decode(JSONValue.self, from: ServerUIContractCorpusTests.data( url))
         let entity = try value(#"{"type":"present-arg","name":"title","path":[]}"#)
         let scoped = try changing(root, "/document/dataSources/0/entityId", entity)
         let read = try value(#"{"type":"read","from":{"type":"source","sourceId":"source-entity","path":["state"]},"as":"string","missing":"unavailable"}"#)

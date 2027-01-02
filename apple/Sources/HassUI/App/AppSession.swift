@@ -95,6 +95,7 @@ public final class AppSession {
     /// The Home Assistant user the cached UI publication belongs to: the saved record's user after a cold-launch restore, the
     /// verified user once the socket says who is signed in. Nothing is persisted here; the record lives in the publication cache.
     @ObservationIgnored private var publicationUserID: String?
+    @ObservationIgnored public let pageVisits = PageVisitStore(defaults: .standard)
     @ObservationIgnored private let extensionStore: ExtensionPresentationStore?
     /// The saved route catalog Siri, Shortcuts and a cold-launch Spotlight tap read; beside ``extensionStore``.
     @ObservationIgnored private var routeCatalogStore: RouteCatalogStore? { extensionStore.map(RouteCatalogStore.init(base:)) }
@@ -353,6 +354,7 @@ public final class AppSession {
     func setPublicationUser(_ userID: String, connection: HassConnection) {
         guard isCurrentConnection(connection) else { return }
         publicationUserID = userID
+        pageVisits.setScope(origin: connection.server.baseURL.absoluteString, userID: userID)
         if let tokens, case .signedIn(let connection, _) = phase, isCurrentConnection(connection) {
             ImagePipeline.shared.setAuthorizer(UKServerUIHttpAuthorizer(origin: connection.server.baseURL, user: userID, tokens: tokens))
         }
@@ -405,6 +407,8 @@ public final class AppSession {
         productionRuntime = nil
         #endif
         publicationUserID = nil
+        pageVisits.clear()
+        PageVisitStore.clearAll()
         setup.sessionEnded()
         if case let .signedIn(connection, _) = phase {
             connection.disconnect()

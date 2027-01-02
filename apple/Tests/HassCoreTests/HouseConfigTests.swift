@@ -59,9 +59,9 @@ struct HouseConfigTests {
         #expect(demo.vacation.checklist == Vacation.checklist)
         #expect(demo.vacuums.vacuums == Vacuums.all)
         #expect(demo.bedroom.beds == MasterBedroom.beds)
-        #expect(demo.rooms.pages == RoomsConfig.pages)
-        #expect(demo.rooms.grid.items == RoomNavigation.items)
-        #expect(demo.rooms.quickLinks == QuickLinks.items)
+        #expect(demo.rooms.shared == HouseConfigSource.active.read { $0.rooms.shared })
+        #expect(!demo.rooms.shared.dishwasherProgramEntityId.isEmpty)
+        #expect(!demo.rooms.shared.wakeLightPage.sheet.isEmpty)
     }
 
     @Test func demoSectionsAreNotEmpty() {
@@ -71,7 +71,7 @@ struct HouseConfigTests {
         #expect(!demo.chores.people.isEmpty && !demo.chores.quickLinks.isEmpty)
         #expect(!demo.media.remotes.isEmpty && !demo.media.remoteIdByMediaPlayer.isEmpty)
         #expect(!demo.vacuums.vacuums.isEmpty && !demo.vacuums.outcomeReconciliations.isEmpty)
-        #expect(!demo.rooms.lightGroups.isEmpty && !demo.rooms.pages.isEmpty)
+        #expect(!demo.rooms.shared.wakeLightPage.sheet.isEmpty)
     }
 
     @Test func peopleAndQuickLinksCarryTheTupleValues() throws {
@@ -189,9 +189,6 @@ struct HouseConfigTests {
         ]
         for action in actions { try roundTrips(action) }
         for rule in [SemanticsRule.toggleOnUnless(["off"]), .toggleOnWhen(["on"]), .selectedWhen(["x"]), .state] { try roundTrips(rule) }
-        for action in [RoomCardAction.flip, .remote(actions[0])] { try roundTrips(action) }
-        for semantics in [RoomCardSemantics.modal, .command, .rule(.state)] { try roundTrips(semantics) }
-        for action in [QuickLink.Action.detail(.rooms), .navigate("food")] { try roundTrips(action) }
 
         let data = try JSONEncoder().encode(actions[2])
         let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
@@ -205,9 +202,6 @@ struct HouseConfigTests {
             #expect(throws: DecodingError.self) { try decoder.decode(SemanticsRule.self, from: Data(json.utf8)) }
             #expect(throws: DecodingError.self) { try decoder.decode(MediaRemoteCommand.self, from: Data(json.utf8)) }
             #expect(throws: DecodingError.self) { try decoder.decode(MediaRemoteAction.self, from: Data(json.utf8)) }
-            #expect(throws: DecodingError.self) { try decoder.decode(RoomCardAction.self, from: Data(json.utf8)) }
-            #expect(throws: DecodingError.self) { try decoder.decode(RoomCardSemantics.self, from: Data(json.utf8)) }
-            #expect(throws: DecodingError.self) { try decoder.decode(QuickLink.Action.self, from: Data(json.utf8)) }
         }
     }
 

@@ -128,6 +128,13 @@ extension ServerUICompositionDocument {
         public let unavailableText: String
         /// The cases that choose the tone by rule (`sh.rules@1`); ``tone`` is then the `otherwise`.
         public var toneCases: [ServerUIConditional<Tone>.Case] = []
+        public var iconRule: ServerUIDynamicLook<Symbol>? = nil
+        public var fill: TileFill? = nil
+        public var fillRule: ServerUIDynamicLook<TileFill>? = nil
+        public var glyph: TileFill? = nil
+        public var glyphRule: ServerUIDynamicLook<TileFill>? = nil
+        public var announcement: Announcement = .none
+        public var action: Action? = nil
         /// The authored tone choices.
         public enum Tone: String, Sendable { case neutral, ok, active, warning, danger, unavailable }
     }
@@ -248,7 +255,6 @@ extension ServerUICompositionDocument.Component {
         case .pagedRow(let value): value.children
         case .pinnedActions(let value): value.children
         case .statusRail(let value): value.children
-        case .roomSection(let value): value.children
         case .localTabs(let value): value.tabs.flatMap(\.children) + value.areas.flatMap(\.children)
         case .overlay(let value): value.children
         case .stack(let value): value.children
@@ -282,13 +288,10 @@ extension ServerUICompositionDocument.Component {
             return (collection?.checkable.map { [$0.action] + ($0.uncheck.map { [$0] } ?? []) } ?? []) + (collection?.leading?.actions ?? []).map(\.action) + (collection?.trailing?.actions ?? []).map(\.action)
         case .form(let value): return value.success.map { [$0] } ?? []
         case .pinnedActions(let value): return value.items.map(\.action)
-        case .statusChip(let value): return value.action.map { [$0] } ?? []
-        case .roomOverviewTile(let value): return value.chip.action.map { [$0] } ?? []
+        case .statusPill(let value): return value.action.map { [$0] } ?? []
         case .weatherPanel(let value): return value.action.map { [$0] } ?? []
         case .settingsLink(let value): return [value.action]
         case .settingsControl(let value): return value.destination.map { [$0] } ?? []
-        case .roomCard(let value), .roomChip(let value):
-            return value.action.map { [$0] } ?? []
         case .roomDeviceControl(let value): return value.navigationAction.map { [$0] } ?? []
         case .deviceControl(let value): return value.action.map { [$0] } ?? []
         case .bedroom(let value): return value.action.map { [$0] } ?? []

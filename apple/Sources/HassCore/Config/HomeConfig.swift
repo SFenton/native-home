@@ -66,5 +66,4 @@ public enum HomeConfig {
     // MARK: - Lights
 
     /// Room light groups shown in the Lights sheet, in web order (`LIGHT_GROUPS`, atAGlance.ts:343).
-    public static var lightGroups: [RoomGroup] { RoomGroups.allLights }
 }

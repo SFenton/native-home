@@ -4,10 +4,9 @@ import HassCore
 import UserNotifications
 #endif
 
-/// Keeps the app icon's badge equal to the Profile button's attention count (`.agents/platforms/apple/badge.md`).
+/// The app icon badge setter (`.agents/platforms/apple/badge.md`).
 ///
-/// The count is computed in the app from entity states (``ShellAttention``), so the badge is set while the app runs and
-/// whenever the count changes; it is cleared on sign-out. The system setter is injectable for tests.
+/// No production caller currently updates the count; sign-out clears it. The system setter is injectable for tests.
 @MainActor
 public final class AppIconBadgeSync {
     /// UserDefaults key for Settings → Appearance → Show count on app icon (default on).

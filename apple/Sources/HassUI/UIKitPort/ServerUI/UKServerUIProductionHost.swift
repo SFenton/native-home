@@ -26,7 +26,7 @@ final class UKServerUIProductionHost: UIViewController {
     private var navigationObservation: UKObservation?
     private(set) var renderer: UKServerUIRenderer?
     /// The window's `app-state@1` values. The page binds to it, and the window's Data Flows read its one ticking clock.
-    private lazy var appState = UKServerUIAppStateSource(push: session.push)
+    private lazy var appState = UKServerUIAppStateSource(push: session.push, visits: session.pageVisits)
     private var recovery: UIView?
     private var setupPresenter: UKSetupPresenter?
     /// The free space the card is laid out in; its constants follow the layout's bars and the hinge.
@@ -243,7 +243,7 @@ final class UKServerUIProductionHost: UIViewController {
                 deviceResponder: runtime.providers.caller,
                 canEditBedroom: canEditBedroom,
                 stagedAssetURL: { [assets = prepared.assets] id in assets.assets.first { $0.id == id }?.fileURL },
-                roomResidentId: { [weak providers = runtime.providers] in providers?.roomResidentID },
+                viewerResidentId: { [weak providers = runtime.providers] in providers?.roomResidentID },
                 accountProvider: runtime.providers, settingsProviders: settings, shellHeader: runtime.providers.shellHeader,
                 scheduleStore: runtime.providers.caller)
             next.scopedCollection = { [weak next, weak providers = runtime.providers, weak appState, sceneID] source, presentation, frame in

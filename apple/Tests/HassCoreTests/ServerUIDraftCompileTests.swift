@@ -73,24 +73,24 @@ struct ServerUIDraftCompileTests {
     func compilesTheNamedPublication() async throws {
         let environment = ProcessInfo.processInfo.environment
         let path = try #require(environment["PARITY_DRAFT_PUBLICATION"]), out = try #require(environment["PARITY_DRAFT_RESULT"])
-        let report = await Self.report(for: try Data(contentsOf: URL(fileURLWithPath: path)))
+        let report = await Self.report(for: try ServerUIContractCorpusTests.data( URL(fileURLWithPath: path)))
         let data = try JSONSerialization.data(withJSONObject: report, options: [.sortedKeys])
         try data.write(to: URL(fileURLWithPath: out), options: .atomic)
     }
 
     @Test func reportsAnAcceptedFileAsOk() async throws {
-        let report = await Self.report(for: try Data(contentsOf: Self.corpus.appendingPathComponent("accept/action-rules-row.json")))
+        let report = await Self.report(for: try ServerUIContractCorpusTests.data( Self.corpus.appendingPathComponent("accept/action-rules-row.json")))
         #expect(report["ok"] as? Bool == true)
     }
 
     @Test func reportsARejectedFileWithItsFirstIssue() async throws {
         let index = try #require(JSONSerialization.jsonObject(
-            with: Data(contentsOf: Self.corpus.appendingPathComponent("index.json"))) as? [String: Any])
+            with: ServerUIContractCorpusTests.data( Self.corpus.appendingPathComponent("index.json"))) as? [String: Any])
         let cases = try #require(index["cases"] as? [[String: Any]])
         let item = try #require(cases.first { $0["outcome"] as? String == "reject" && $0["houseScripts"] == nil && $0["pending"] == nil })
         let issue = try #require(item["issue"] as? [String: Any])
         let file = try #require(item["file"] as? String)
-        let report = await Self.report(for: try Data(contentsOf: Self.corpus.appendingPathComponent(file)))
+        let report = await Self.report(for: try ServerUIContractCorpusTests.data( Self.corpus.appendingPathComponent(file)))
         #expect(report["ok"] as? Bool == false)
         #expect(report["code"] as? String == issue["code"] as? String)
         #expect(report["pointer"] as? String == issue["pointer"] as? String)
@@ -100,7 +100,12 @@ struct ServerUIDraftCompileTests {
     private static func paintChips(_ value: inout Any, red: Int, green: Int, blue: Int) -> Int {
         var changed = 0
         if var object = value as? [String: Any] {
-            if object["type"] as? String == "status-chip", var props = object["props"] as? [String: Any],
+            if object["type"] as? String == "status-pill", var props = object["props"] as? [String: Any] {
+                props["fill"] = ["type": "solid-rgb", "red": red, "green": green, "blue": blue]
+                props.removeValue(forKey: "glyph")
+                object["props"] = props
+                changed += 1
+            } else if object["type"] as? String == "status-chip", var props = object["props"] as? [String: Any],
                var states = props["states"] as? [[String: Any]] {
                 for index in states.indices {
                     guard var appearance = states[index]["appearance"] as? [String: Any] else { continue }
@@ -109,8 +114,13 @@ struct ServerUIDraftCompileTests {
                     states[index]["appearance"] = appearance
                     changed += 1
                 }
-                props["states"] = states
-                object["props"] = props
+                object["type"] = "status-pill"
+                object["icon"] = (props["fallback"] as? [String: Any])?["icon"] ?? ["type": "sf-symbol", "name": "circle", "rendering": "canonical", "unavailable": "fallback"]
+                object["props"] = ["value": ["type": "literal", "value": "On"], "detail": ["type": "literal", "value": ""],
+                                   "tone": "neutral", "unavailableText": "Unavailable",
+                                   "fill": (states.first?["appearance"] as? [String: Any])?["fill"] ?? ["type": "standard"]]
+                object.removeValue(forKey: "action")
+                object.removeValue(forKey: "badge")
             }
             for key in object.keys {
                 var child = object[key] as Any
@@ -127,16 +137,22 @@ struct ServerUIDraftCompileTests {
 
     /// A synthetic publication that decodes but that the app refuses at acceptance: a chip fill too light for white text.
     @Test func reportsAChipFillTheAppRefusesThoughItDecodes() async throws {
-        let base = try Data(contentsOf: Self.corpus.appendingPathComponent("accept/appearance-fill.json"))
+        let base = try ServerUIContractCorpusTests.data( Self.corpus.appendingPathComponent("accept/appearance-fill.json"))
         for (light, expected) in [((67, 160, 71), false), ((47, 111, 49), true)] {
             var value = try JSONSerialization.jsonObject(with: base)
             #expect(Self.paintChips(&value, red: light.0, green: light.1, blue: light.2) > 0)
+            if var root = value as? [String: Any], var capabilities = root["capabilities"] as? [String] {
+                capabilities = capabilities.filter { $0 != "sh.status-chip@1" }
+                capabilities += ["sh.status-pill@1", "sh.status-pill-parts@1"]
+                root["capabilities"] = Array(Set(capabilities)).sorted()
+                value = root
+            }
             let report = await Self.report(for: try JSONSerialization.data(withJSONObject: value))
             #expect(report["ok"] as? Bool == expected)
             if !expected {
-                #expect(report["stage"] as? String == "preflight")
-                #expect(report["code"] as? String == "unsupported_capability")
-                #expect((report["pointer"] as? String)?.hasSuffix("/appearance/fill") == true)
+                #expect(report["stage"] as? String == "decode")
+                #expect(report["code"] as? String == "invalid_value")
+                #expect((report["pointer"] as? String)?.hasSuffix("/props/fill") == true)
             }
         }
     }
@@ -146,7 +162,7 @@ struct ServerUIDraftCompileTests {
 
 extension ServerUIDraftCompileTests {
     private static func corpusJSON(_ name: String) throws -> [String: Any] {
-        try #require(JSONSerialization.jsonObject(with: Data(contentsOf: corpus.appendingPathComponent(name))) as? [String: Any])
+        try #require(JSONSerialization.jsonObject(with: ServerUIContractCorpusTests.data( corpus.appendingPathComponent(name))) as? [String: Any])
     }
 
     /// What the judge refuses or does not publish is reported at its own stage, never as accepted.
@@ -182,7 +198,7 @@ extension ServerUIDraftCompileTests {
     }
 
     @Test func reportsWhatOnlyADeviceChecksOnSuccess() async throws {
-        let bytes = try Data(contentsOf: Self.corpus.appendingPathComponent("accept/action-rules-row.json"))
+        let bytes = try ServerUIContractCorpusTests.data( Self.corpus.appendingPathComponent("accept/action-rules-row.json"))
         let report = await Self.report(for: bytes)
         #expect(report["unchecked"] as? [String] == ServerUIAcceptance.uncheckedOnDevice)
     }
@@ -253,7 +269,7 @@ extension ServerUIDraftCompileTests {
         let cache = HouseConfigCache(fileURL: root.appendingPathComponent("live/HouseConfig.json"))
         try cache.save(DemoHouse.config, hash: nil, server: previewServer)
         let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("ServerUICompositionFixture.json")
-        let publication = try ServerUICompositionPublication.decode(Data(contentsOf: fixture))
+        let publication = try ServerUICompositionPublication.decode(ServerUIContractCorpusTests.data( fixture))
         let stager = try ServerUIAssetStager(partition: partition, partitionDirectory: root, transport: FixtureAssets())
         do {
             let staged = try await stager.stage(publication, documentDigest: publication.documentSha256)

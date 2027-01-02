@@ -39,7 +39,7 @@ final class UKServerUIFormFlowHostedTests: DemoHouseTestCase {
         let host = try ServerUIFormFlowFixtureHost(environment: environment)
         let renderer = try UKServerUIRenderer(
             publication: publication, context: fixtures.context, backdrop: backdrop,
-            records: records, formFlowHost: host, roomResidentId: { fixtures.viewerKey },
+            records: records, formFlowHost: host, viewerResidentId: { fixtures.viewerKey },
             accountProvider: fixtures, shellHeader: fixtures.header
         )
         let window = HostedPage.show(renderer, size: size)

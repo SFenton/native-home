@@ -25,7 +25,7 @@ struct ServerUILayoutCorpusTests {
 
     nonisolated static let cases: [Case] = {
         let url = ServerUIContractCorpusTests.directory.appendingPathComponent("index.json")
-        guard let data = try? Data(contentsOf: url), let index = try? JSONDecoder().decode(Index.self, from: data) else { return [] }
+        guard let data = try? ServerUIContractCorpusTests.data( url), let index = try? JSONDecoder().decode(Index.self, from: data) else { return [] }
         let families = ["tab-blocks-", "tab-bar-", "tab-fallback-", "overlay-", "tile-parts-", "tile-look-", "badge-",
                         "surface-ground-", "weather-mode-scope-", "form-presentation-"]
         return index.cases.filter { item in
@@ -37,7 +37,7 @@ struct ServerUILayoutCorpusTests {
     /// The index entries whose file stem (without `pending-`) passes `picks`.
     nonisolated static func allCases(_ picks: (String) -> Bool) -> [Case] {
         let url = ServerUIContractCorpusTests.directory.appendingPathComponent("index.json")
-        guard let data = try? Data(contentsOf: url), let index = try? JSONDecoder().decode(Index.self, from: data) else { return [] }
+        guard let data = try? ServerUIContractCorpusTests.data( url), let index = try? JSONDecoder().decode(Index.self, from: data) else { return [] }
         return index.cases.filter { item in
             picks(item.file.split(separator: "/").last.map(String.init)?.replacingOccurrences(of: "pending-", with: "") ?? "")
         }
@@ -56,7 +56,7 @@ struct ServerUILayoutCorpusTests {
     @Test(arguments: cases)
     func caseDecodesAsTheStudioCompilesIt(_ item: Case) throws {
         if Self.waitingOnConditions.contains(item.file) { return }
-        let bytes = try Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent(item.file))
+        let bytes = try ServerUIContractCorpusTests.data( ServerUIContractCorpusTests.directory.appendingPathComponent(item.file))
         let declared = try JSONDecoder().decode(Envelope.self, from: bytes).capabilities
         let shipped = Set(ServerUICompositionPublication.supportedCapabilities)
         let result: Result<ServerUICompositionPublication, any Error> = HouseConfigSource.$scoped.withValue(HouseConfigSource.demo) {

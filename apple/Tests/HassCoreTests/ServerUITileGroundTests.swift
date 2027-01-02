@@ -14,7 +14,7 @@ struct ServerUITileGroundTests {
     private static let corpus = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("ContractCorpus")
 
     private static func publication(_ name: String) throws -> ServerUICompositionPublication {
-        try ServerUICompositionPublication.decode(Data(contentsOf: corpus.appendingPathComponent("accept/tile-ground-\(name).json")))
+        try ServerUICompositionPublication.decode(ServerUIContractCorpusTests.data( corpus.appendingPathComponent("accept/tile-ground-\(name).json")))
     }
 
     private static func tile(_ publication: ServerUICompositionPublication) throws -> ServerUICompositionDocument.StateTile {

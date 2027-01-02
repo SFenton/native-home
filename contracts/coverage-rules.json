@@ -27,7 +27,6 @@
       "apple/Sources/HassUI/App/Shell/NavigationFlyoutMetrics.swift",
       "apple/Sources/HassUI/App/Shell/PageChromeTitle.swift",
       "apple/Sources/HassUI/App/Shell/ProfileButton.swift",
-      "apple/Sources/HassUI/App/Shell/ShellAttention.swift",
       "apple/Sources/HassUI/App/Shell/ShellHeaderGrouping.swift",
       "apple/Sources/HassUI/Features/Home/Weather/WeatherAtmosphereStyle.swift",
       "apple/Sources/HassUI/Features/Login/SignInLayoutPlan.swift"
@@ -143,7 +142,6 @@
       "apple/Sources/HassUI/Features/Login/SignInStyle.swift",
       "apple/Sources/HassUI/Features/MediaRemote/MediaRemoteControls.swift",
       "apple/Sources/HassUI/Features/Notifications/NotificationPermission.swift",
-      "apple/Sources/HassUI/Features/Rooms/RoomSupport.swift",
       "apple/Sources/HassUI/Features/Settings/AppIcon/AppIconPlatform.swift",
       "apple/Sources/HassUI/Features/Settings/AppIcon/AppIconPreview.swift",
       "apple/Sources/HassUI/Features/Settings/Feedback/FeedbackAttachmentMetrics.swift",

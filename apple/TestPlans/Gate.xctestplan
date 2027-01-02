@@ -52,6 +52,7 @@
         "RoomChromeLiveJourneyTests",
         "RoomDevicesCaptureJourneyTests",
         "RoomTabLiveJourneyTests",
+        "ServerUIPreviewCaptureJourneyTests",
         "SettingsJourneyTests",
         "SpotlightJourneyTests",
         "ThermostatDialJourneyTests/testGalleryAuditsAndScreenshots()"

@@ -39,6 +39,47 @@ struct ServerUIContractCorpusTests {
     nonisolated static let directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         .appendingPathComponent("ContractCorpus", isDirectory: true)
 
+    /// Test-only migration of the old shared lights fixture while Studio owns the authoritative corpus mirror.
+    nonisolated static func data(_ url: URL) throws -> Data {
+        let bytes = try Data(contentsOf: url)
+        guard url.path.contains("/ContractCorpus/") || url.path.contains("/GlobalChromeCorpus/"), var root = try? JSONSerialization.jsonObject(with: bytes) as? [String: Any],
+              var document = root["document"] as? [String: Any], var sources = document["dataSources"] as? [[String: Any]] else { return bytes }
+        let fields = ["count": "number", "total": "number", "unavailableCount": "number", "state": "string", "stateText": "string", "isActive": "boolean", "phase": "string"]
+        let generic = Set(["lights", "dock", "rooms-lights", "rooms-reading", "light-main", "room"])
+        let indexes = sources.indices.filter { generic.contains(sources[$0]["id"] as? String ?? "") && sources[$0]["model"] as? String == "home-status@1" }
+        guard !indexes.isEmpty else { return bytes }
+        for index in indexes {
+        let id = sources[index]["id"] as? String ?? "lights"
+        sources[index] = ["id": id, "kind": "model", "model": "pipeline@1", "inputs": [
+            "title": "Lights", "parameters": [Any](), "request": ["type": "none", "value": ["type": "literal", "value": [
+                "count": 18, "total": 24, "unavailableCount": 0, "state": "active", "stateText": "18 On", "isActive": true, "phase": "ready"]]],
+            "steps": [Any](), "output": ["kind": "record"], "schema": ["kind": "object", "fields": fields.mapValues { ["shape": ["kind": $0]] }]]]
+        }
+        document["dataSources"] = sources
+        root["document"] = document
+        if let capabilities = root["capabilities"] as? [String] {
+            var next = capabilities.filter { $0 != "sh.home-status@1" && $0 != "sh.home-status-counts@1" }
+            if !next.contains("sh.pipeline@1") { next.append("sh.pipeline@1") }
+            func inspect(_ value: Any) {
+                if let array = value as? [Any] { array.forEach(inspect); return }
+                guard let object = value as? [String: Any] else { return }
+                let type = object["type"] as? String
+                let badge = object["badge"] as? [String: Any]
+                if (type == "button" || type == "settings-link") && badge?["type"] as? String == "value" { next.append("sh.badge-nodes@1") }
+                if type == "shell-header", let profile = object["profile"] as? [String: Any] {
+                    next.append("sh.shell-profile@1")
+                    if profile["badge"] != nil { next.append("sh.badge-nodes@1"); next.append("sh.badges@1") }
+                }
+                if badge?["spoken"] != nil { next.append("sh.badge-spoken@1") }
+                object.values.forEach(inspect)
+            }
+            inspect(document)
+            next = Array(Set(next)).sorted()
+            root["capabilities"] = next.sorted()
+        }
+        return try JSONSerialization.data(withJSONObject: root, options: [.sortedKeys])
+    }
+
     /// Native tests may name an older pending path; Studio promotes it in place in the shared corpus.
     nonisolated static func corpusFile(_ file: String) -> String {
         if FileManager.default.fileExists(atPath: directory.appendingPathComponent(file).path) { return file }

@@ -72,7 +72,7 @@ struct ServerUIAssetTests {
     private func publication() throws -> ServerUICompositionPublication {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("ServerUICompositionFixture.json")
-        return try .decode(Data(contentsOf: url))
+        return try .decode(ServerUIContractCorpusTests.data( url))
     }
     private func asset(_ original: Asset, bytes: Data? = nil, mime: ServerUICompositionDocument.MIMEType? = nil,
                        length: Int? = nil, width: Int? = nil, height: Int? = nil) -> Asset {
@@ -130,7 +130,7 @@ struct ServerUIAssetTests {
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer fixture-token")
         #expect(!request.httpShouldHandleCookies)
         #expect(request.timeoutInterval == 15)
-        #expect(try Data(contentsOf: result.assets[0].fileURL) == bytes)
+        #expect(try ServerUIContractCorpusTests.data( result.assets[0].fileURL) == bytes)
         #expect(result.documentDigest == digest)
         let reused = try await stager.stage(publication, documentDigest: digest)
         #expect(reused.assets == result.assets)
@@ -283,7 +283,7 @@ struct ServerUIAssetTests {
         await #expect(throws: ServerUIAssetError.assetBudget) {
             _ = try await stager.stage(publication, documentDigest: digest)
         }
-        #expect(try Data(contentsOf: result.assets[0].fileURL) == bytes)
+        #expect(try ServerUIContractCorpusTests.data( result.assets[0].fileURL) == bytes)
         #expect(FileManager.default.fileExists(atPath: protected.path))
     }
 
@@ -309,11 +309,11 @@ struct ServerUIAssetTests {
             _ = try await stager.stage(next, documentDigest: digest, reservingBytes: reservation)
         }
         #expect(ServerUIAssetURLProtocol.requests.isEmpty)
-        #expect(try Data(contentsOf: current.assets[0].fileURL) == bytes)
+        #expect(try ServerUIContractCorpusTests.data( current.assets[0].fileURL) == bytes)
         try handle.truncate(atOffset: UInt64(available))
         try handle.close()
         let staged = try await stager.stage(next, documentDigest: digest, reservingBytes: reservation)
-        #expect(try Data(contentsOf: staged.assets[0].fileURL) == changed)
+        #expect(try ServerUIContractCorpusTests.data( staged.assets[0].fileURL) == changed)
         try await stager.discard(staged, retaining: [current])
         #expect(!FileManager.default.fileExists(atPath: staged.assets[0].fileURL.path))
         #expect(FileManager.default.fileExists(atPath: current.assets[0].fileURL.path))
@@ -332,7 +332,7 @@ struct ServerUIAssetTests {
         await #expect(throws: ServerUIAssetError.assetIntegrity) {
             _ = try await stager.stage(next, documentDigest: digest)
         }
-        #expect(try Data(contentsOf: current.assets[0].fileURL) == bytes)
+        #expect(try ServerUIContractCorpusTests.data( current.assets[0].fileURL) == bytes)
         let files = try FileManager.default.subpathsOfDirectory(atPath: root.path)
         #expect(!files.contains { $0.contains("candidate-") })
     }
@@ -350,8 +350,8 @@ struct ServerUIAssetTests {
         #expect(a.assets[0].fileURL != b.assets[0].fileURL)
         #expect(ServerUIAssetURLProtocol.requests.count == 2)
         await #expect(throws: ServerUIAssetError.assetOrigin) { try await second.discard(a, retaining: []) }
-        #expect(try Data(contentsOf: a.assets[0].fileURL) == bytes)
-        #expect(try Data(contentsOf: b.assets[0].fileURL) == bytes)
+        #expect(try ServerUIContractCorpusTests.data( a.assets[0].fileURL) == bytes)
+        #expect(try ServerUIContractCorpusTests.data( b.assets[0].fileURL) == bytes)
     }
 
     @Test func interruptedCandidateLinksAreRecoveredWithoutRemovingCurrent() async throws {
@@ -372,7 +372,7 @@ struct ServerUIAssetTests {
         _ = try await stager.stage(publication, documentDigest: digest)
         #expect(!FileManager.default.fileExists(atPath: candidate.path))
         #expect(!FileManager.default.fileExists(atPath: orphan.path))
-        #expect(try Data(contentsOf: current.assets[0].fileURL) == bytes)
+        #expect(try ServerUIContractCorpusTests.data( current.assets[0].fileURL) == bytes)
     }
 
     @Test func atMostTwoDownloadsRunAndCancellationCleansTheCandidate() async throws {

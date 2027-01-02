@@ -32,7 +32,7 @@ class SurfacesTests(unittest.TestCase):
     def test_file_is_generic_and_complete(self) -> None:
         text = json.dumps(SURFACES)
         self.assertEqual(SURFACES["schema"], build_surfaces.SCHEMA)
-        self.assertEqual(len(SURFACES["surfaces"]), 113)
+        self.assertEqual(len(SURFACES["surfaces"]), 107)
         self.assertEqual(build_surfaces.ENTITY_ID.findall(text), [])
         self.assertNotIn("required_state", text)
         self.assertNotIn("notes", text)
@@ -40,8 +40,8 @@ class SurfacesTests(unittest.TestCase):
 
     def test_writes_on_reach_marks_the_six_write_paths(self) -> None:
         marked = {s["id"] for s in SURFACES["surfaces"] if s["writes_on_reach"]}
-        self.assertEqual(len(marked), 6)
-        self.assertIn("room-kitchen", marked)
+        self.assertEqual(len(marked), 4)
+        self.assertIn("bedroom-tiles", marked)
 
     def test_convert_rejects_an_entity_id(self) -> None:
         source = {"surfaces": [{"id": "a", "kind": "page", "title": "light.demo_kitchen_main", "area": "x", "presence": "both", "in_scope": True,
@@ -57,7 +57,7 @@ class SurfacesTests(unittest.TestCase):
 
 class ReachTests(unittest.TestCase):
     def test_writes_on_reach_uses_the_deep_link(self) -> None:
-        plan = capture.plan_reach(BY_ID["room-kitchen"], "reference", "fixture")
+        plan = capture.plan_reach(BY_ID["bedroom-tiles"], "reference", "fixture")
         self.assertEqual(plan.method, "deeplink")
         self.assertTrue(plan.url.startswith("fentonhome://"))
 
@@ -69,8 +69,8 @@ class ReachTests(unittest.TestCase):
     def test_perform_reach_never_presses_for_a_write_surface(self) -> None:
         world = FakeWorld(Path(tempfile.mkdtemp()))
         agent = capture.Agent("fake-agent reference", world)
-        surface = dict(BY_ID["room-kitchen"])
-        capture.perform_reach(agent, capture.ReachPlan("steps", steps=["Rooms", "Kitchen"]), surface)
+        surface = dict(BY_ID["bedroom-tiles"])
+        capture.perform_reach(agent, capture.ReachPlan("steps", steps=["Rooms", "Bedroom"]), surface)
         self.assertEqual(world.pressed("reference"), [])
         capture.perform_reach(agent, capture.plan_reach(surface, "reference", "live"), surface)
         self.assertEqual(world.pressed("reference"), [])
@@ -86,11 +86,11 @@ class ReachTests(unittest.TestCase):
     def test_live_quick_links_surfaces_press_from_home_not_by_deep_link(self) -> None:
         plan = capture.plan_reach(BY_ID["vacuums"], "reference", "live")
         self.assertEqual((plan.method, plan.steps), ("steps", ["Home", "Quick Links", "Vacuums"]))
-        self.assertEqual(capture.plan_reach(BY_ID["room-kitchen"], "reference", "live").method, "deeplink")
+        self.assertEqual(capture.plan_reach(BY_ID["bedroom-tiles"], "reference", "live").method, "deeplink")
 
     def test_bedroom_sheets_never_reach_by_pressing_a_room_tile(self) -> None:
         guarded = capture.write_opening_labels(SURFACES["surfaces"])
-        tile = BY_ID["room-master-bedroom"]["reach"]["candidate"][-1]["press"]
+        tile = BY_ID["bedroom-tiles"]["reach"]["candidate"][-1]["press"]
         self.assertIn(tile, guarded)
         sheets = [x for x in SURFACES["surfaces"] if not x.get("writes_on_reach") and any(
             st.get("press") == tile for st in (x.get("reach") or {}).get("candidate", []))]
@@ -170,7 +170,7 @@ class RunTests(unittest.TestCase):
         return ctx, status
 
     def test_selecting_only_a_bedroom_sheet_still_guards_the_room_tile(self) -> None:
-        tile = BY_ID["room-master-bedroom"]["reach"]["candidate"][-1]["press"]
+        tile = BY_ID["bedroom-tiles"]["reach"]["candidate"][-1]["press"]
         sheet = next(x for x in SURFACES["surfaces"] if not x.get("writes_on_reach") and any(
             st.get("press") == tile for st in (x.get("reach") or {}).get("candidate", [])))
         ctx, _ = self.run_surfaces([sheet["id"]], mode="live", env=LIVE)
@@ -252,7 +252,7 @@ class RunTests(unittest.TestCase):
         self.assertTrue(any("runtimeBuild" in f for f in row["failures"]))
 
     def test_a_write_surface_is_deep_linked_never_tapped(self) -> None:
-        ctx, _ = self.run_surfaces(["room-kitchen"], mode="live", env=LIVE)
+        ctx, _ = self.run_surfaces(["bedroom-tiles"], mode="live", env=LIVE)
         self.assertEqual(self.world.pressed("reference"), [])
         self.assertEqual(self.world.pressed("candidate"), [])
         opened = [c for c in self.world.calls["candidate"] if c[0] == "open" and c[1].startswith("fentonhome://")]
@@ -294,9 +294,9 @@ class RunTests(unittest.TestCase):
         self.assertTrue(reference["statusBarNormalized"])
 
     def test_live_sidecars_record_names_only(self) -> None:
-        ctx, _ = self.run_surfaces(["room-kitchen"], mode="live", env=LIVE)
-        reference = read_json(ctx.run_dir / "room-kitchen" / "reference.sidecar.json")
-        candidate = read_json(ctx.run_dir / "room-kitchen" / "candidate.sidecar.json")
+        ctx, _ = self.run_surfaces(["bedroom-tiles"], mode="live", env=LIVE)
+        reference = read_json(ctx.run_dir / "bedroom-tiles" / "reference.sidecar.json")
+        candidate = read_json(ctx.run_dir / "bedroom-tiles" / "candidate.sidecar.json")
         self.assertEqual(reference["launchArguments"], [])
         self.assertIn("FENTON_HASS_TOKEN", reference["launchEnvNames"])
         self.assertEqual((reference["userIdHash"], candidate["userIdHash"]), (HASH, HASH))  # the hash only, never a name or an id

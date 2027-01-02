@@ -193,7 +193,7 @@ struct ServerUITextKeepTests {
 
     private static func corpus(_ file: String) throws -> String {
         let url = ServerUIContractCorpusTests.directory.appendingPathComponent(file)
-        return try String(contentsOf: url, encoding: .utf8)
+        return try String(decoding: ServerUIContractCorpusTests.data(url), as: UTF8.self)
     }
 
     private static func decode(_ text: String) -> Result<ServerUICompositionPublication, any Error> {
@@ -272,7 +272,7 @@ struct ServerUITextKeepTests {
     @Test func theCapabilityIsShippedNotPending() throws {
         #expect(ServerUIIngestedCapabilities.all.contains("sh.text-keep@1"))
         #expect(ServerUICompositionPublication.supportedCapabilities.contains("sh.text-keep@1"))
-        let pending = try JSONDecoder().decode([String].self, from: Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent("capabilities.pending.json")))
+        let pending = try JSONDecoder().decode([String].self, from: ServerUIContractCorpusTests.data( ServerUIContractCorpusTests.directory.appendingPathComponent("capabilities.pending.json")))
         #expect(!pending.contains("sh.text-keep@1"))
     }
 }

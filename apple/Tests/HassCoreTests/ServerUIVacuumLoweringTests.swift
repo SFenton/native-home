@@ -310,7 +310,7 @@ private func table(_ vacuum: String?, battery: String? = "87", error: String? = 
 
     @Test func aDocumentWithoutAVacuumIsReturnedUntouched() throws {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("ServerUICompositionFixture.json")
-        let publication = try ServerUICompositionPublication.decode(Data(contentsOf: url))
+        let publication = try ServerUICompositionPublication.decode(ServerUIContractCorpusTests.data( url))
         #expect(ServerUIVacuumLowering.lower(publication.document) == publication.document)
     }
 }

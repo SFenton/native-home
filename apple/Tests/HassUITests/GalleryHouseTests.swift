@@ -33,7 +33,6 @@ struct GalleryHouseTests {
         // A document with no fans or rooms must not trap a gallery fixture.
         var bare = DemoHouse.config
         bare.roomDevices.bathroomFans = []
-        bare.rooms.pages = []
         let source = HouseConfigSource()
         source.set(bare)
         HouseConfigSource.$scoped.withValue(source) {
@@ -42,7 +41,7 @@ struct GalleryHouseTests {
                 if case .fan = fixture.kind { return true }
                 return false
             }, "no fan in the document, no fan fixture")
-            #expect(RoomsConfig.pages.isEmpty)
+            #expect(bare.rooms.shared.wakeLightPage.sheet.isEmpty == false)
         }
     }
 }

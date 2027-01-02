@@ -114,9 +114,9 @@ struct FeedbackLocationScrubberTests {
         let folder = try FeedbackMediaFixture.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let url = try FeedbackMediaFixture.image(in: folder, name: "p.jpg", type: .jpeg, gps: false)
-        let before = try Data(contentsOf: url)
+        let before = try ServerUIContractCorpusTests.data( url)
         try await FeedbackLocationScrubber.scrub(url, isVideo: false)
-        #expect(try Data(contentsOf: url) == before)
+        #expect(try ServerUIContractCorpusTests.data( url) == before)
     }
 
     @Test("A located movie is re-wrapped without location; a clean one is untouched")
@@ -132,9 +132,9 @@ struct FeedbackLocationScrubberTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["m.mov"])
 
         let clean = try await FeedbackMediaFixture.movie(in: folder, name: "c.mov", location: false)
-        let before = try Data(contentsOf: clean)
+        let before = try ServerUIContractCorpusTests.data( clean)
         try await FeedbackLocationScrubber.scrub(clean, isVideo: true)
-        #expect(try Data(contentsOf: clean) == before)
+        #expect(try ServerUIContractCorpusTests.data( clean) == before)
     }
 
     @Test("Unreadable files are reported as unreadable", arguments: [false, true])

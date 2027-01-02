@@ -111,7 +111,7 @@ public enum ServerUIRepeatCollectionEvaluator {
         default: return 0
         }
     }
-    private struct CollectionReading: ServerUIReading {
+    struct CollectionReading: ServerUIReading {
         let base: any ServerUIReading; let record: JSONValue; let position: Int; let group: ServerUISectionScope?; let local: [String: JSONValue]
         var viewer: ServerUIViewer? { base.viewer }
         var clock: ServerUIClock? { base.clock }
@@ -120,6 +120,7 @@ public enum ServerUIRepeatCollectionEvaluator {
         var index: Int? { group == nil ? position : nil }
         var section: ServerUISectionScope? { group }
         func read(sourceId: String, path: [String]) -> ServerUIReadResult { base.read(sourceId: sourceId, path: path) }
+        func read(sourceId: String, path: [String], key: String?) -> ServerUIReadResult { base.read(sourceId: sourceId, path: path, key: key) }
         func viewerPersonState() -> ServerUIReadResult { base.viewerPersonState() }
         func localState(_ stateId: String) -> JSONValue? { local[stateId] }
     }

@@ -103,7 +103,7 @@ final class ServerUISheetOriginHostedTests: XCTestCase {
     private func mount(_ publication: ServerUICompositionPublication, context: UKContext,
                        adaptive: Bool = false) throws -> (UKServerUIRenderer, UIWindow) {
         let source = UKServerUIShellHeaderSource(state: {
-            .init(profileName: "Example Person", attentionCount: 0, isOffline: false, reconnectingPresent: false, reconnectingLit: false)
+            .init(profileName: "Example Person", badgeText: nil, isOffline: false, reconnectingPresent: false, reconnectingLit: false)
         })
         let renderer = try UKServerUIRenderer(publication: publication, context: context,
             backdrop: ServerUIRendererFixture.backdrop(), shellHeader: source)
@@ -751,39 +751,6 @@ final class ServerUISheetOriginHostedTests: XCTestCase {
     // MARK: Room navigation
 
     /// A room chosen in a level of the sheet leaves the sheet like any page link: room navigation reaches `perform` without `activate`.
-    func testARoomChosenInALevelClosesTheSheetAndLandsOnTheSectionStack() throws {
-        let apple = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let corpus = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: apple.appendingPathComponent(
-            "Tests/HassCoreTests/GlobalChromeCorpus/accept/global-chrome-levels-two-levels.json")))
-        var level = try XCTUnwrap(corpus["document"]?["levels"]?.array?.first)
-        level = try ServerUIRendererFixture.changing(level, path: "/components", to: .array([.object([
-            "id": .string("room-grid-level"), "title": .string("Level rooms"), "type": .string("room-navigation-grid"),
-            "layout": .object(["span": .number(1)]),
-            "binding": .object(["sourceId": .string("source-room-navigation"), "projection": .string("room-navigation@1")]),
-            "props": .object([:]),
-        ])]))
-        var json = try ServerUIRendererFixture.roomsJSON()
-        json = try ServerUIRendererFixture.changing(json, path: "/document/levels", to: .array([level]))
-        let capabilities = try XCTUnwrap(json["capabilities"]?.array).compactMap(\.string) + [ServerUIGlobalChrome.sheetLevels]
-        json = try ServerUIRendererFixture.changing(json, path: "/capabilities", to: .array(Set(capabilities).sorted().map(JSONValue.string)))
-        let (host, window, _) = try ServerUIRendererFixture.roomHost(json: json)
-        defer { window.isHidden = true }
-        let sheet = try openSheet(host, from: ServerUIRendererFixture.root(host))
-        host.activate(push("level-one"), from: sheet)
-        let inLevel = spin({ host.modal?.viewControllers.count == 2 })
-        XCTAssertTrue(inLevel, "A push to a level stays in the sheet")
-        let one = try XCTUnwrap(host.modal?.topViewController as? UKServerUIPage)
-        let settled = spin({ host.modal?.transitionCoordinator == nil })
-        XCTAssertTrue(settled)
-        let grid = try XCTUnwrap(one.nodes["room-grid-level"]?.view as? UKServerUIRoomNavigationGrid)
-        let room = try XCTUnwrap(grid.items.map(\.view).compactMap { $0 as? UKGlassTileView }
-            .first { $0.accessibilityIdentifier == "room-grid-level.room-b" })
-        XCTAssertTrue(room.accessibilityActivate())
-        let landed = spin({ host.modal == nil && host.navigation.snapshot.presentations.isEmpty })
-        XCTAssertTrue(landed, "The sheet closed")
-        XCTAssertEqual(host.navigation.snapshot.stacks[Self.tab], ["page-orbit", "page-lattice"], "The room page is on the section stack")
-    }
-
     // MARK: Home tab
 
     private static let beta = ServerUINavigationState.Root.tab("tab-beta")

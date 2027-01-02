@@ -46,7 +46,7 @@ import Testing
     private func p003Publication() throws -> ServerUICompositionPublication {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("ServerUITodoP003Publication.json")
-        return try ServerUICompositionPublication.decode(Data(contentsOf: file))
+        return try ServerUICompositionPublication.decode(ServerUIContractCorpusTests.data( file))
     }
 
     private func p003Page(from publication: ServerUICompositionPublication) throws -> ChoresConfig.Page {

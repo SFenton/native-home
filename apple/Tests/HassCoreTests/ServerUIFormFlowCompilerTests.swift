@@ -661,7 +661,7 @@ struct ServerUIFormFlowCompilerTests {
     }
 
     private func corpusBytes(_ file: String) throws -> Data {
-        try Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent(ServerUIContractCorpusTests.corpusFile(file)))
+        try ServerUIContractCorpusTests.data( ServerUIContractCorpusTests.directory.appendingPathComponent(ServerUIContractCorpusTests.corpusFile(file)))
     }
 }
 

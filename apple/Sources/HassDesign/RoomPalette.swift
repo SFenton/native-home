@@ -27,10 +27,7 @@ public enum RoomPalette {
     public static func color(at index: Int?) -> Color? { fill(at: index).map { Color(rgb: $0) } }
 
     /// Ink on every fill: white.
-    public static let ink = Color(inkToken)
-
-    /// ``ink`` as raw sRGB.
-    public static let inkToken = HassRGB.white
+    public static let ink = Color(HassRGB.white)
 
     /// The sixteen fills in the document's room order (the web's `AREA_ITEMS` order, the Rooms grid's default). The palette
     /// names no room: a room takes the fill at its position, so the colours stay with the rooms while the document keeps its order.

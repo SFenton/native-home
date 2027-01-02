@@ -19,6 +19,7 @@ final class UKProfileButtonView: UIView {
     private let photo = UIImageView()
     private let photoRing = UIView()
     private var shownPhoto: AvatarImage.Identity?
+    private var avatarImage: AvatarImage?
     private let avatarBag = UKObservationBag()
     private let badge = UILabel()
     /// On iOS 26 the bar tints a custom view's subviews, so the count badge is drawn once into an `.alwaysOriginal` image and shown here.
@@ -42,7 +43,9 @@ final class UKProfileButtonView: UIView {
     }
 
     private(set) var name: String?
-    private(set) var attentionCount = 0
+    private(set) var badgeText: String?
+    private(set) var badgeSpoken: String?
+    private var profileLook: ServerUICompositionDocument.ProfileLook = .photo
     private(set) var isOffline = false
     private(set) var grouped = false
     private let metrics = ProfileButton.Metrics.resolve(liquidGlassBar: UKGlassEra.hasGlass)
@@ -144,7 +147,8 @@ final class UKProfileButtonView: UIView {
             guard let self else { return }
             let box = box()
             let image = box?.avatarImage
-            self.showPhoto(image, animated: self.window != nil && self.shownPhotoSet)
+            self.avatarImage = image
+            self.showPhoto(self.profileLook == .photo ? image : nil, animated: self.window != nil && self.shownPhotoSet)
             self.shownPhotoSet = true
         }
     }
@@ -168,13 +172,16 @@ final class UKProfileButtonView: UIView {
     }
 
     /// Shows a state; the badge changes fade (`quick`).
-    func configure(name: String?, attentionCount: Int, isOffline: Bool, grouped: Bool, animated: Bool) {
-        let badgeChanged = ProfileSummary.badgeText(attentionCount) != ProfileSummary.badgeText(self.attentionCount)
+    func configure(name: String?, badgeText: String?, badgeSpoken: String? = nil, profileLook: ServerUICompositionDocument.ProfileLook = .photo, isOffline: Bool, grouped: Bool, animated: Bool) {
+        let badgeChanged = badgeText != self.badgeText
         self.name = name
-        self.attentionCount = attentionCount
+        self.badgeText = badgeText
+        self.badgeSpoken = badgeSpoken
+        self.profileLook = profileLook
+        showPhoto(profileLook == .photo ? avatarImage : nil, animated: false)
         self.isOffline = isOffline
         self.grouped = grouped
-        button.accessibilityValue = ProfileButton.accessibilityValue(name: name, attentionCount: attentionCount, isOffline: isOffline)
+        button.accessibilityValue = ProfileButton.accessibilityValue(name: name, badgeText: badgeText, badgeSpoken: badgeSpoken, isOffline: isOffline)
         let update = {
             self.restyle()
             self.setNeedsLayout()
@@ -193,7 +200,7 @@ final class UKProfileButtonView: UIView {
     }
 
     private func restyle() {
-        let presentation = grouped ? ProfileButton.Presentation.symbol : ProfileButton.Presentation.resolve(name: name)
+        let presentation = grouped || profileLook == .symbol ? ProfileButton.Presentation.symbol : profileLook == .initials ? ProfileButton.Presentation.resolve(name: name) : ProfileButton.Presentation.resolve(name: name)
         switch presentation {
         case let .monogram(initials):
             disc.isHidden = false
@@ -212,7 +219,7 @@ final class UKProfileButtonView: UIView {
             symbol.isHidden = false
             symbol.image = UIImage(systemName: "person.crop.circle", withConfiguration: UIImage.SymbolConfiguration(font: UKShellFont.preferred(.title3)))
         }
-        let text = ProfileSummary.badgeText(attentionCount)
+        let text = badgeText
         // On iOS 26 the bar draws a custom view through its foreground treatment, so the badge is drawn into an image (below); the
         // label itself stays hidden and only styles it. Earlier bars show the label.
         badge.isHidden = UKGlassEra.hasGlass || text == nil

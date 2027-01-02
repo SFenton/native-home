@@ -32,4 +32,65 @@ final class ServerUIPreviewCaptureJourneyTests: XCTestCase {
         usleep(1_000_000)
         keepScreenshot(app, "native-iphone-serverui-swipe-tiles")
     }
+
+    func testCaptureRoomRecency() throws {
+        guard ProcessInfo.processInfo.environment["FENTON_PREVIEW_CAPTURE"] == "1"
+            || ProcessInfo.processInfo.environment["FENTON_PREVIEW_ROOM_CAPTURE"] == "1" else { throw XCTSkip("room capture not requested") }
+        let app = FentonHomeApp.makeApp()
+        app.launchArguments = ["--server-ui-preview"]
+        app.launchEnvironment["FENTON_APPEARANCE"] = "light"
+        app.launch()
+        let family = FentonHomeApp.family == .iPad ? "ipad" : "iphone"
+        func shot(_ step: String) {
+            usleep(800_000)
+            keepScreenshot(app, "native-\(family)-\(step)-after")
+        }
+        func button(_ id: String) -> XCUIElement { app.buttons[id].firstMatch }
+        func room(_ letter: String) -> XCUIElement { app.buttons.matching(label: letter).firstMatch }
+        func wait(_ element: XCUIElement) -> Bool { element.waitForExistence(timeout: 15) }
+        func back() {
+            let named = button("BackButton")
+            let control = named.exists ? named : app.navigationBars.buttons.element(boundBy: 0)
+            XCTAssertTrue(control.waitForExistence(timeout: 10))
+            control.tap()
+        }
+        func order() -> [String] {
+            let items: [(String, CGRect)] = ["A", "B", "C", "D", "E", "F"].map { ($0, room($0).frame) }
+            return items.sorted { lhs, rhs in
+                let left = lhs.1, right = rhs.1
+                return left.minY == right.minY ? left.minX < right.minX : left.minY < right.minY
+            }.map { $0.0 }
+        }
+        func waitOrder(_ expected: [String]) {
+            let end = Date().addingTimeInterval(12)
+            while order() != expected, Date() < end { usleep(150_000) }
+            XCTAssertEqual(order(), expected)
+        }
+
+        XCTAssertTrue(wait(button("open-rooms")), "Home did not render")
+        XCTAssertTrue(wait(app.staticTexts["lights"]), "Home status rail did not render")
+        shot("home-status-pills")
+        button("open-rooms").tap()
+        XCTAssertTrue(wait(room("A")))
+        waitOrder(["A", "B", "C", "D", "E", "F"])
+        shot("rooms-grid-before")
+        room("C").tap()
+        XCTAssertTrue(wait(app.navigationBars["C"]), "Third room did not open")
+        usleep(1_200_000)
+        back()
+        XCTAssertTrue(wait(room("C")))
+        waitOrder(["C", "A", "B", "D", "E", "F"])
+        shot("rooms-grid-c-first")
+        room("B").tap()
+        XCTAssertTrue(wait(app.navigationBars["B"]), "Second room did not open")
+        usleep(1_200_000)
+        back()
+        XCTAssertTrue(wait(room("B")))
+        waitOrder(["B", "C", "A", "D", "E", "F"])
+        shot("rooms-grid-b-first")
+        room("A").tap()
+        XCTAssertTrue(wait(app.navigationBars["A"]), "Room Overview did not open")
+        XCTAssertTrue(wait(app.staticTexts["Room"]), "Room Overview component did not render")
+        shot("room-overview")
+    }
 }

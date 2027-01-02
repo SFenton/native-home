@@ -66,10 +66,10 @@ struct SharedShellAndChromeRulesTests {
     }
 
     @Test func theButtonReadsNameAttentionAndOfflineInThatOrder() {
-        #expect(ProfileButton.accessibilityValue(name: "Alex", attentionCount: 0) == "Alex")
-        #expect(ProfileButton.accessibilityValue(name: "Alex", attentionCount: 1) == "Alex, 1 item needs attention")
-        #expect(ProfileButton.accessibilityValue(name: "Alex", attentionCount: 2, isOffline: true) == "Alex, 2 items need attention, Offline")
-        #expect(ProfileButton.accessibilityValue(name: nil, attentionCount: 0, isOffline: true) == "Offline")
+        #expect(ProfileButton.accessibilityValue(name: "Alex", badgeText: nil) == "Alex")
+        #expect(ProfileButton.accessibilityValue(name: "Alex", badgeText: "1", badgeSpoken: "1 item needs attention") == "Alex, 1 item needs attention")
+        #expect(ProfileButton.accessibilityValue(name: "Alex", badgeText: "2", badgeSpoken: "2 items need attention", isOffline: true) == "Alex, 2 items need attention, Offline")
+        #expect(ProfileButton.accessibilityValue(name: nil, badgeText: nil, isOffline: true) == "Offline")
     }
 
     @Test func theLiquidGlassBarGetsABiggerUnringedButton() {

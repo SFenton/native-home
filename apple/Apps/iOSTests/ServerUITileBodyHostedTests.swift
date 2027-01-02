@@ -34,7 +34,7 @@ final class ServerUITileBodyHostedTests: XCTestCase {
         store = EntityStore()
         store.replaceAll([stage(state)])
         let host = try UKServerUIRenderer(publication: .decode(JSONEncoder().encode(json)), context: UKContext(store: store, caller: caller),
-                                          backdrop: ServerUIRendererFixture.backdrop(), roomResidentId: { viewer })
+                                          backdrop: ServerUIRendererFixture.backdrop(), viewerResidentId: { viewer })
         _ = HostedPage.show(host, size: HostedPage.inScene(CGSize(width: width, height: 1180)))
         HostedPage.wait(0.1)
         let root = try ServerUIRendererFixture.root(host)

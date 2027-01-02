@@ -247,7 +247,7 @@ struct HouseConfigStoreTests {
         try cache.save(DemoHouse.config, hash: "old", server: server)
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .secondsSince1970
-        var file = try decoder.decode(HouseConfigCache.File.self, from: Data(contentsOf: cacheURL))
+        var file = try decoder.decode(HouseConfigCache.File.self, from: ServerUIContractCorpusTests.data( cacheURL))
         file.schema = 1
         file.document = Data(String(decoding: file.document, as: UTF8.self).replacingOccurrences(of: "\"schema\":2", with: "\"schema\":1").utf8)
         let encoder = JSONEncoder()

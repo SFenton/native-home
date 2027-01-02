@@ -143,6 +143,9 @@ public struct ServerUIFlowTyping {
             checkSegments(path, at: join(at, "from", "path"), &facts)
             facts.reads.append((sourceId, path, kind, at))
             return shape(of: kind).orNull
+        case .keyedRead(_, _, _, _):
+            report(&facts, .invalidCombination, join(at, "from", "key"))
+            return .any
         case .viewer(let field):
             if !scope.allowsViewer { report(&facts, .invalidCombination, at) }
             return field == .isAdmin ? Shape.boolean.orNull : (field == .personEntityId ? Shape.text(.entityId) : Shape.text).orNull

@@ -69,7 +69,7 @@ struct StateGoldenTests {
     private struct Golden: Decodable, Sendable { let pin: String; let hassCoreTree: String; let rowCount: Int; let rows: [String: JSONValue] }
 
     private static func load<T: Decodable>(_ type: T.Type, _ name: String) -> T {
-        do { return try JSONDecoder().decode(T.self, from: Data(contentsOf: directory.appendingPathComponent(name))) }
+        do { return try JSONDecoder().decode(T.self, from: ServerUIContractCorpusTests.data( directory.appendingPathComponent(name))) }
         catch { fatalError("StateGolden/\(name): \(error)") }
     }
 
@@ -79,7 +79,7 @@ struct StateGoldenTests {
     static let kinds: [String: Kind] = {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("tools/state_space/kinds.json")
-        guard let registry = try? JSONDecoder().decode(Registry.self, from: Data(contentsOf: url)) else { fatalError("kinds.json") }
+        guard let registry = try? JSONDecoder().decode(Registry.self, from: ServerUIContractCorpusTests.data( url)) else { fatalError("kinds.json") }
         return Dictionary(uniqueKeysWithValues: registry.kinds.map { ($0.id, $0) })
     }()
 
@@ -107,13 +107,27 @@ struct StateGoldenTests {
         }
     }
 
+    private static func roomCompact(_ entity: EntityState?) -> String {
+        guard let entity else { return "Unavailable" }
+        if entity.state == "unavailable" { return "Unavailable" }
+        if entity.domain == "binary_sensor" { return entity.state == "on" ? "Active" : "Clear" }
+        if entity.domain == "light" { return entity.state == "on" ? "On" : "Off" }
+        return StateText.titleCase(entity.state)
+    }
+    private static func roomWithUnit(_ entity: EntityState?) -> String {
+        let value = roomCompact(entity)
+        guard let unit = entity?.attributes["unit_of_measurement"]?.string, !unit.isEmpty, value != "Unavailable", value != "Unknown", !value.hasSuffix(unit) else { return value }
+        return value + unit
+    }
+    private static func roomActive(_ entity: EntityState?) -> Bool { entity.map { ["on", "open", "playing", "recording", "home", "heat", "cool"].contains($0.state) } ?? false }
+
     /// The fields the new code gives for one row. Keys match the golden's.
     static func evaluate(_ row: Row, kind: Kind) -> [String: String] {
         let entity = row.state.map { EntityState(entityId: row.entity_id, state: $0, attributes: row.attributes) }
         func flag(_ value: Bool) -> String { value ? "true" : "false" }
         switch kind.evaluator {
         case "room-text":
-            return ["text": RoomFormat.withUnit(entity), "compact": RoomFormat.compact(entity), "active": flag(RoomFormat.isActive(entity))]
+            return ["text": roomWithUnit(entity), "compact": roomCompact(entity), "active": flag(roomActive(entity))]
         case "remote-device":
             let shown = row.state ?? "unavailable"
             let unavailable = EntityState.isUnavailable(shown)

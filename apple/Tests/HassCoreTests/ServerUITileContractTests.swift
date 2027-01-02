@@ -9,11 +9,11 @@ import Testing
 @MainActor
 struct ServerUITileContractTests {
     private func publication(_ file: String) throws -> ServerUICompositionPublication {
-        try ServerUICompositionPublication.decode(Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent("accept/\(file).json")))
+        try ServerUICompositionPublication.decode(ServerUIContractCorpusTests.data( ServerUIContractCorpusTests.directory.appendingPathComponent("accept/\(file).json")))
     }
 
     private func genericGridPublication(_ file: String) throws -> ServerUICompositionPublication {
-        let bytes = try Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent("accept/\(file).json"))
+        let bytes = try ServerUIContractCorpusTests.data( ServerUIContractCorpusTests.directory.appendingPathComponent("accept/\(file).json"))
         guard case .object(var envelope) = try JSONDecoder().decode(JSONValue.self, from: bytes),
               case .object(var document) = envelope["document"], case .array(var pages) = document["pages"],
               case .object(var page) = pages[2], case .array(var nodes) = page["components"],
@@ -127,7 +127,7 @@ struct ServerUITileContractTests {
             ("tile-swipe-options-rest-track", ServerUICompositionError.Code.unknownVariant, "/document/pages/2/components/0/props/swipe/rest"),
             ("tile-layout-options-density", ServerUICompositionError.Code.unknownField, "/document/pages/2/components/0/props/density"),
         ] {
-            let bytes = try Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent("reject/\(file).json"))
+            let bytes = try ServerUIContractCorpusTests.data( ServerUIContractCorpusTests.directory.appendingPathComponent("reject/\(file).json"))
             #expect(throws: ServerUICompositionError(code, pointer)) { try ServerUICompositionPublication.decode(bytes) }
         }
     }
@@ -135,10 +135,6 @@ struct ServerUITileContractTests {
     // MARK: Words
 
     @Test func wordsDecodeOnTheRemainingTiles() throws {
-        let overview = try #require(components(publication("state-words-overview-lights-all-keys")).compactMap { c -> ServerUIStateWords? in
-            if case .roomOverviewTile(let tile) = c { tile.words } else { nil }
-        }.first)
-        #expect(overview.on == "Lit" && overview.off == "Dark" && overview.unavailable == "No Answer" && overview.count == "{count} Lit")
         let device = try #require(components(publication("state-words-custom-light-brightness")).compactMap { c -> ServerUIStateWords? in
             if case .deviceControl(let control) = c { control.words } else { nil }
         }.first)
@@ -149,8 +145,6 @@ struct ServerUITileContractTests {
         let all = ServerUIStateWords(on: "A", off: "B", unavailable: "C", count: "{count}", level: "{value}")
         func refused(_ keys: Set<ServerUIStateWords.Key>) -> [String] { all.problems(allowed: keys).map { "\($0.code.rawValue):\($0.key.rawValue)" } }
         #expect(refused(ServerUIStateWords.brightnessKeys) == ["invalid_combination:on", "invalid_combination:count"])
-        #expect(refused(ServerUIStateWords.overviewKeys(projection: "lights")) == ["invalid_combination:level"])
-        #expect(refused(ServerUIStateWords.overviewKeys(projection: "entity")).count == 4)
     }
 
     @Test func tokensAreRequiredWhereTheyBelong() {
@@ -174,24 +168,7 @@ struct ServerUITileContractTests {
         #expect(ServerUIStateWords(level: "{value} percent").levelText(percent: 45) == "45 percent")
     }
 
-    @Test func aRoomOverviewSaysItsWordsAndProductionsOtherwise() {
-        let reads: [String: EntityState] = [
-            "light.demo_a": EntityState(entityId: "light.demo_a", state: "on", attributes: [:]),
-            "light.demo_b": EntityState(entityId: "light.demo_b", state: "on", attributes: [:]),
-            "light.demo_c": EntityState(entityId: "light.demo_c", state: "off", attributes: [:]),
-        ]
-        let read: RoomOverview.Read = { reads[$0] }
-        let many = RoomGroup("Den", [RoomGroupItem("A", "light.demo_a"), RoomGroupItem("B", "light.demo_b"), RoomGroupItem("C", "light.demo_c")])
-        let one = RoomGroup("Den", [RoomGroupItem("A", "light.demo_a")])
-        let none = RoomGroup("Den", [RoomGroupItem("C", "light.demo_c")])
-        #expect(RoomOverview.lightSubtitle(many, read: read) == "2 On")
-        #expect(RoomOverview.lightSubtitle(one, read: read) == "On")
-        #expect(RoomOverview.lightSubtitle(none, read: read) == "Off")
-        let words = ServerUIStateWords(on: "Lit", off: "Dark", count: "{count} Lit")
-        #expect(RoomOverview.lightSubtitle(many, read: read, words: words) == "2 Lit")
-        #expect(RoomOverview.lightSubtitle(one, read: read, words: words) == "Lit")
-        #expect(RoomOverview.lightSubtitle(none, read: read, words: words) == "Dark")
-    }
+
 
     // MARK: Ink
 

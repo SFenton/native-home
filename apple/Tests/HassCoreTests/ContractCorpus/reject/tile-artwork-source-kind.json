@@ -158,25 +158,24 @@
       {
         "id": "model",
         "kind": "model",
-        "model": "home-status@1",
+        "model": "pipeline@1",
         "inputs": {
-          "projection": "entity",
-          "format": "item",
-          "entityIds": [
-            {
+          "title": "Model",
+          "parameters": [],
+          "request": {
+            "type": "none",
+            "value": {
               "type": "literal",
-              "value": "switch.example"
+              "value": "x"
             }
-          ]
-        },
-        "labels": {
-          "idle": "Idle",
-          "active": "Active",
-          "countSuffix": "",
-          "loading": "Loading",
-          "unavailable": "Unavailable",
-          "empty": "Empty",
-          "hidden": "Hidden"
+          },
+          "steps": [],
+          "output": {
+            "kind": "scalar"
+          },
+          "schema": {
+            "kind": "string"
+          }
         }
       }
     ],

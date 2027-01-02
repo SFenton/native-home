@@ -120,6 +120,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     private var tabShown: [String: Bool] = [:]
     /// The text each tab's authored badge (`sh.badges@1`) last resolved to; a tab with none, or a count of 0, has no entry.
     private var tabBadges: [String: String] = [:]
+    private var tabSpoken: [String: String] = [:]
     private var accessibilityObservers: UKObserverTokens?
     private var edgePan: UIScreenEdgePanGestureRecognizer?
     private var standaloneSignals: UKDeviceSignals?
@@ -137,7 +138,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     private let weatherReader: ServerUIWeatherReader?
     private let cameraReader: UKCameraReadProvider?
     /// The id of the resident whose room the room nodes treat as current, if known.
-    let roomResidentId: () -> String?
+    let viewerResidentId: () -> String?
     private static let barHeight = UINavigationBar().sizeThatFits(CGSize(width: 1000, height: 1000)).height
     private var allPages: [UIViewController] {
         var seen: Set<ObjectIdentifier> = []
@@ -153,7 +154,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     /// Whether a component shows now: the record collections and the room rules both allow it.
     /// - Parameter value: The component to test.
     func componentVisible(_ value: D.Component) -> Bool {
-        records.isVisible(value) && bindings.roomVisible(value)
+        records.isVisible(value)
     }
 
     /// The scope of the repeat cell `view` sits in, or `nil` outside a repeat.
@@ -181,9 +182,10 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     }
 
     /// The environment authored expressions are evaluated against: entity boxes, the optimistic overlay and the signed-in person.
-    func reader(control: JSONValue? = nil, controlValues: [String: JSONValue] = [:], page: UKServerUIPage? = nil) -> UKServerUIReader {
+    func reader(control: JSONValue? = nil, controlValues: [String: JSONValue] = [:], page: UKServerUIPage? = nil, cell: UKServerUICellScope? = nil) -> UKServerUIReader {
         var reader = UKServerUIReader(bindings: bindings, viewerSource: viewerSource, runner: callRunner,
                                       controlValue: control, controlValues: controlValues)
+        reader.capturedCell = cell
         if let page {
             reader.arguments = page.presentationID.flatMap { id in navigation.snapshot.presentations.first(where: { $0.id == id })?.arguments(at: page.depth) } ?? [:]
         } else if let page = bindings.activePage {
@@ -318,7 +320,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
          canEditBedroom: Bool = false,
          remoteArtwork: @escaping (String, String) -> URL? = { _, _ in nil },
          stagedAssetURL: @escaping (String) -> URL? = { _ in nil },
-         roomResidentId: @escaping () -> String? = { nil },
+         viewerResidentId: @escaping () -> String? = { nil },
          vacuums: UKServerUIVacuumEnvironment = .init(),
          cameraPool: CameraStreamPool = .shared,
          weatherReader: ServerUIWeatherReader? = nil,
@@ -378,7 +380,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         self.cameraReader = cameraReader
         try Self.validateWeatherProvider(publication.document, context: context, reader: weatherReader)
         try Self.validateCameraProvider(publication.document, context: context, reader: cameraReader)
-        self.roomResidentId = roomResidentId
+        self.viewerResidentId = viewerResidentId
         for source in publication.document.dataSources {
             if case .camera(_, let configuration) = source, !cameraPool.accepts(configuration.camera(title: "")) {
                 throw UKServerUIRendererError(code: .interactionBlocked, pointer: "/document/dataSources")
@@ -559,9 +561,6 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         if candidate.document != publication.document,
            bindings.climates.values.contains(where: \.hasPendingIntent) {
             throw blocked("/document/pages")
-        }
-        if bindings.roomVisits?.pendingCount ?? 0 > 0, candidate.document != publication.document {
-            throw blocked("/document/dataSources")
         }
         let nextSurfaces = candidate.document.surfaces
         for surface in publication.document.surfaces {
@@ -870,6 +869,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         for (id, collection) in collections { collection.publish = { [weak self] rows, change, complete in self?.callRunner.engine.store.sourcePublished(id, rows, change: change, complete: complete) } }
         bindings.install(prepared)
         bindings.apply(candidate.document.dataSources)
+        bindings.appState.visits.prune(Set(candidate.document.pages.map(\.id)))
         let backgroundChanged = publication.document.theme.background != candidate.document.theme.background
         publication = candidate
         if backdrop !== backdropStore {
@@ -908,23 +908,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     }
 
     /// Navigation accepts the tap before its immutable visit command starts; dismissal never cancels the command.
-    func activateRoom(_ destination: D.RoomDestination, sourceId: String, from page: UKServerUIPage, source: UIView) throws {
-        guard !isBusy, activeAlert == nil,
-              case .roomNavigation(_, let configuration) = bindings.definitions[sourceId],
-              configuration.items.contains(destination), bindings.roomVisible(destination.visibility) else {
-            throw blocked("/document/dataSources")
-        }
-        try perform(destination.action, from: page, source: source)
-        if let call = ServerUIRooms.visitCall(destination, configuration: configuration) {
-            guard let visits = bindings.roomVisits else {
-                onError(UKServerUIRendererError(code: .unavailableSource, pointer: "/document/dataSources"))
-                return
-            }
-            visits.record(call) { [weak self] _ in
-                self?.onError(UKServerUIRendererError(code: .unavailableSource, pointer: "/document/dataSources"))
-            }
-        }
-    }
+
 
     /// Installs the tab controller, backdrop, observers and first reconciliation, and starts loading the signed-in user.
     override func viewDidLoad() {
@@ -1143,6 +1127,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                     weatherModeScope: weatherModeScope,
                     authoredSheetSubtitle: subtitle)
                 page.frameWasModal = publication.document.modals.contains { $0.id == id }
+                page.visitPending = depth == path.count - 1 && publication.document.pages.contains { $0.id == id }
                 let current = navigation.snapshot.presentations.first { $0.id == presentation }
                 page.frameArguments = depth == 0 ? current?.arguments : current?.frames[depth]
                 desired.append(page)
@@ -1551,14 +1536,14 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             case .setLocal(let id, let value):
                 try localState.set(value, for: id)
             case .push(let push):
-                if page.presentationID == nil, let home = homeTabToLeaveFor(push.pageId) {
-                    try pushOnHomeTab(push.pageId, tab: home)
+                if page.presentationID == nil, let home = homeTabToLeaveFor((push.pageId.literal ?? "")) {
+                    try pushOnHomeTab((push.pageId.literal ?? ""), tab: home)
                     break
                 }
                 if page.presentationID == nil { removeAdaptive() }
-                try navigation.push(pageID: push.pageId, fromDepth: page.depth, onRoot: page.presentationID == nil,
-                                    arguments: publication.document.modals.first(where: { $0.id == push.pageId }).map { ServerUIPresentArguments.defaults($0.surface.parameters) } ?? [:])
-                navigationMeasurement = pageContext.motion?.measure(.push(measuredName(forPage: push.pageId)))
+                try navigation.push(pageID: (push.pageId.literal ?? ""), fromDepth: page.depth, onRoot: page.presentationID == nil,
+                                    arguments: publication.document.modals.first(where: { $0.id == (push.pageId.literal ?? "") }).map { ServerUIPresentArguments.defaults($0.surface.parameters) } ?? [:])
+                navigationMeasurement = pageContext.motion?.measure(.push(measuredName(forPage: (push.pageId.literal ?? ""))))
                 reconcile(animated: true, updateBodies: false)
             case .selectTab(let id): removeAdaptive(); try selectTab(id)
             case .back:
@@ -1604,11 +1589,11 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                     self.handoff = false
                     do {
                         guard let presenter, self.senderStack(presenter) != nil else { throw self.blocked() }
-                        if presenter.presentationID == nil, let home = self.homeTabToLeaveFor(push.pageId) {
-                            try self.pushOnHomeTab(push.pageId, tab: home)
+                        if presenter.presentationID == nil, let home = self.homeTabToLeaveFor((push.pageId.literal ?? "")) {
+                            try self.pushOnHomeTab((push.pageId.literal ?? ""), tab: home)
                         } else {
-                            try self.navigation.push(pageID: push.pageId, fromDepth: presenter.depth, onRoot: presenter.presentationID == nil)
-                            self.navigationMeasurement = self.pageContext.motion?.measure(.push(self.measuredName(forPage: push.pageId)))
+                            try self.navigation.push(pageID: (push.pageId.literal ?? ""), fromDepth: presenter.depth, onRoot: presenter.presentationID == nil)
+                            self.navigationMeasurement = self.pageContext.motion?.measure(.push(self.measuredName(forPage: (push.pageId.literal ?? ""))))
                             self.reconcile(animated: true, updateBodies: false)
                         }
                     } catch let error as UKServerUIRendererError { self.onError(error) }
@@ -1703,8 +1688,9 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     ///   - page: The page that sent it.
     /// - Returns: `.dismissThenPush` for a push that leaves the sheet; `action` otherwise.
     func leavingSheet(_ action: D.Action, from page: UKServerUIPage) -> D.Action {
+        if case .dismissThenPush(let push) = action, navigation.snapshot.presentations.isEmpty { return .push(push) }
         guard case .push(let push) = action, page.presentationID != nil,
-              publication.document.pushLeavesSheet(to: push.pageId) else { return action }
+              publication.document.pushLeavesSheet(to: (push.pageId.literal ?? "")) else { return action }
         return .dismissThenPush(push)
     }
 
@@ -1719,7 +1705,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     func exitForms(_ action: D.Action, from page: UKServerUIPage) -> [UKServerUIFormView] {
         let pages: [UKServerUIPage]
         switch action {
-        case .push(let push) where page.presentationID == nil && homeTabToLeaveFor(push.pageId) != nil:
+        case .push(let push) where page.presentationID == nil && homeTabToLeaveFor((push.pageId.literal ?? "")) != nil:
             // The page opens on its home tab: the same exit as a tab switch (the leaving stack and its adaptive pages).
             pages = (logicalStacks[page.root] ?? []) + (adaptive?.pages ?? [])
         case .push:
@@ -1733,7 +1719,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             let sheet = modal?.viewControllers.compactMap { $0 as? UKServerUIPage } ?? adaptive?.pages ?? []
             // The page opens on its home tab: the tab the sheet was presented from is left too, so its forms ask before the sheet closes.
             let tab = navigation.snapshot.presentations.last.map { logicalStacks[$0.root] ?? [] } ?? []
-            pages = homeTabToLeaveFor(push.pageId) == nil ? sheet : sheet + tab + (adaptive?.pages ?? [])
+            pages = homeTabToLeaveFor((push.pageId.literal ?? "")) == nil ? sheet : sheet + tab + (adaptive?.pages ?? [])
         case .dismiss:
             pages = modal?.viewControllers.compactMap { $0 as? UKServerUIPage } ?? adaptive?.pages ?? []
         case .present(let id, _, let policy):
@@ -1754,12 +1740,12 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     ///   - action: The action to test.
     ///   - page: The page asking.
     func isSelected(_ action: D.Action, from page: UKServerUIPage) -> Bool {
-        switch action {
-        case .push(let push):
+        switch action.resolved(reader(page: page)) {
+        case .push(let push), .dismissThenPush(let push):
             let snapshot = navigation.snapshot
             let path = page.presentationID == nil ? snapshot.stacks[page.root]
                 : snapshot.presentations.first(where: { $0.id == page.presentationID })?.pages
-            return path?.dropFirst(page.presentationID == nil ? page.depth + 1 : page.depth).contains(push.pageId) == true
+            return path?.dropFirst(page.presentationID == nil ? page.depth + 1 : page.depth).contains((push.pageId.literal ?? "")) == true
         case .selectTab(let id): return navigation.snapshot.selection == .tab(id)
         case .present(let id, let operands, _):
             guard let presentation = navigation.snapshot.presentations.last, presentation.modalID == id,
@@ -1781,7 +1767,8 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             || page.formView?.blocksExit == true { return false }
         switch action {
         case .back: return page.depth > 0
-        case .dismiss, .dismissThenPush: return page.presentationID != nil
+        case .dismiss: return page.presentationID != nil
+        case .dismissThenPush: return page.presentationID != nil || navigation.snapshot.presentations.isEmpty
         case .selectTab: return modal == nil
         case .present(let id, _, let policy):
             if let sheet = navigation.snapshot.presentations.first(where: { $0.id == modalPresentationID && !$0.isColumn }) {
@@ -2038,7 +2025,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     private func updateFlyout() {
         let destinations = publication.document.navigation.tabs.filter { isTabShown($0.id) }.map {
             UKFlyoutDestination(id: $0.id, title: $0.label, symbol: $0.icon.drawn, identifier: $0.id,
-                                badge: tabBadges[$0.id], spokenLabel: Self.spokenTabLabel($0.label, badge: tabBadges[$0.id]))
+                                badge: tabBadges[$0.id], spokenLabel: Self.spokenTabLabel($0.label, badge: tabSpoken[$0.id] ?? tabBadges[$0.id]))
         }
         let selected: String?
         if case .tab(let id) = navigation.snapshot.selection { selected = id } else { selected = nil }
@@ -2870,7 +2857,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         // The count is the item's value, not part of its label: a tab bar button speaks its badge as a value of its own, and a value
         // set here replaces that one, so VoiceOver says the count once ("Chores", "11") and never "Chores, 11, 11".
         item.accessibilityLabel = tab.label
-        item.accessibilityValue = tabBadges[tab.id]
+        item.accessibilityValue = tabSpoken[tab.id] ?? tabBadges[tab.id]
         item.accessibilityIdentifier = tab.id
     }
 
@@ -2879,16 +2866,18 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     private func observeTabBadges() {
         let tabs = publication.document.navigation.tabs
         let kept = tabBadges.filter { id, _ in tabs.contains { $0.id == id && $0.badgeValue != nil } }
+        tabSpoken = tabSpoken.filter { id, _ in tabs.contains { $0.id == id && $0.badge != nil } }
         let pruned = kept.count != tabBadges.count
         tabBadges = kept
         if pruned, isViewLoaded { updateFlyout() }
         for tab in tabs {
-            guard let value = tab.badgeValue else { continue }
+            guard let value = tab.badge else { continue }
             tabBag.observe { [weak self] in
                 guard let self else { return }
-                guard case .text(let text) = ServerUILayoutRules.badge(result: self.bindings.result(of: value, in: self.reader())) else { return }
-                guard self.tabBadges[tab.id] != text else { return LogicCost.skippedEqual() }
+                guard case .face(let text, let spoken) = ServerUILooks.badgeFace(value, in: self.reader()) else { return }
+                guard self.tabBadges[tab.id] != text || self.tabSpoken[tab.id] != spoken else { return LogicCost.skippedEqual() }
                 self.tabBadges[tab.id] = text
+                self.tabSpoken[tab.id] = spoken
                 if let nav = self.stacks[.tab(tab.id)] { self.applyTabItem(tab, to: nav.tabBarItem) }
                 if self.isViewLoaded { self.updateFlyout() }
             }

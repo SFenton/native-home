@@ -42,7 +42,7 @@
 
 | Mockup | Id | Status | Surfaces | Relations |
 |---|---|---|---|---|
-| [Home](home/home/home.html) | `home` | shipped | iphone, duo, ipad | opens `room-overview-lights`, `room-overview-occupancy`, `security-system-sheet`, `camera-viewer`, `weather-sheet` |
+| [Home — authored status and navigation](home/home/home.html) | `home` | shipped | iphone, duo, ipad | opens `security-system-sheet`, `camera-viewer`, `weather-sheet` |
 
 ## inventory (1)
 
@@ -61,13 +61,6 @@
 | Mockup | Id | Status | Surfaces | Relations |
 |---|---|---|---|---|
 | [Media](media/media/media.html) | `media` | shipped | iphone, duo, ipad | opens `media-remote-sheet` |
-
-## rooms (2)
-
-| Mockup | Id | Status | Surfaces | Relations |
-|---|---|---|---|---|
-| [Kitchen room page (Groceries section)](rooms/room-kitchen/room-kitchen.html) | `room-kitchen` | shipped | iphone, duo, ipad | opens `room-card-sheet` |
-| [Room page (config-driven, 16 rooms)](rooms/room-page/room-page.html) | `room-page` | shipped | iphone, duo, ipad | opens `room-card-sheet`, `media-remote-sheet`, `quick-links`, `bathroom-fan-sheet`, `grill-sheet`, `vacuum-sheet`, `wake-light-sheet`, `bed-side-sheet` |
 
 ## security (1)
 
