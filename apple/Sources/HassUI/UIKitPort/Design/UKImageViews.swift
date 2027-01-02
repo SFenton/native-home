@@ -33,6 +33,7 @@ final class UKCachedImageView: UIView {
     var onReadyChange: ((Bool) -> Void)?
     var onStateChange: ((Bool, CGSize?) -> Void)?
     var imageSize: CGSize? { imageView.image?.size }
+    var imagePixelSize: CGSize? { imageView.image?.cgImage.map { CGSize(width:$0.width,height:$0.height) } }
     func setDecoded(_ image: UIImage) { imageView.image=image; failed=false; updateReady(); onStateChange?(true,image.size) }
     var hasImage: Bool { imageView.image != nil }
     /// Drawn when there is no URL or nothing loads. While loading the frame stays empty.
