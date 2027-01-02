@@ -972,6 +972,12 @@ public final class ServerUIFormFlowEngine {
     // MARK: Submit and presentation predicates
 
     private func submit() async {
+        if !invalidChoices.isEmpty {
+            let message = "This choice is no longer available. Choose again."
+            error = message
+            status = .init(text: message, severity: .error)
+            return
+        }
         if let requires = flow.submit.requires, !requiresSatisfied(requires) {
             error = flow.submit.requiresText.map { text($0) } ?? ""
             status = error.map { ServerUIFormFlowStatus(text: $0, severity: .error) }

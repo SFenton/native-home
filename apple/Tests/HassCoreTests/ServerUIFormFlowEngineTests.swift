@@ -147,11 +147,11 @@ struct ServerUIFormFlowEngineTests {
         #expect(engine.choiceInvalid("choice"))
     }
 
-    @Test func resolvedEmptyChoicesRemoveStaleDraftAndBlockSubmit() {
+    @Test func resolvedEmptyChoicesRemoveStaleDraftAndBlockSubmit() async {
         let reader = ChoiceReading(); let host = ServerUIFormFlowManualHost()
         let dynamic = ServerUIFormFlow.OptionsFrom(from: .records("choices"), valuePath: ["id"])
         let key = ServerUIFormFlow.DraftKey(key: "choice", kind: .choice, options: [.init(value: "s1", label: "Static")], optionsFrom: dynamic)
-        let definition = flow(operations: [operation("op0")], draft: [key])
+        let definition = flow(operations: [operation("op0")], draft: [key], primaryActions: [.submit])
         reader.state = "ready"; reader.records = [.object(["id": .string("d1")])]
         let engine = ServerUIFormFlowEngine(flow: definition, reader: reader, host: host)
         engine.set("choice", .string("d1"))
@@ -164,6 +164,17 @@ struct ServerUIFormFlowEngineTests {
         #expect(engine.choiceInvalid("choice"))
         #expect(!engine.canSubmit)
         #expect(!engine.snapshot().canSubmit)
+        await engine.press("primary")
+        #expect(host.requests.isEmpty)
+        #expect(!engine.snapshot().done)
+        #expect(engine.error == "This choice is no longer available. Choose again.")
+        reader.records = [.object(["id": .string("d1")])]; engine.reconcile()
+        engine.set("choice", .string("d1"))
+        #expect(engine.canSubmit)
+        await engine.press("primary")
+        #expect(host.requests.count == 1)
+        #expect(host.requests.first?.id == "op0")
+        #expect(engine.snapshot().done)
     }
 
     @Test func uploadPathExtractsResponseAndRejectsMissing() throws {
