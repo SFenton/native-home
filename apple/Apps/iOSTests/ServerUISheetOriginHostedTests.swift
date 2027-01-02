@@ -41,7 +41,7 @@ final class ServerUISheetOriginHostedTests: XCTestCase {
         let present = JSONValue.object(["type": .string("present"), "modalId": .string(Self.modal), "arguments": .object([:]), "ifPresented": .string("reject")])
         root = try ServerUIRendererFixture.changing(root, path: "/document/navigation/chrome/groups/1/items", to: .array([.object([
             "id": .string("native-header"), "type": .string("shell-header"), "visibility": .string("always"),
-            "quickLinksAction": present, "profileAction": present])]))
+            "leading": .array([]), "trailing": .array([]), "profile": .object(["label": .string("Profile"), "menuLabel": .string("Your Summary"), "action": present])])]))
         var capabilities = try XCTUnwrap(root["capabilities"]?.array).compactMap(\.string) + ["sh.shell-header@1"]
         if adaptive {
             for index in try XCTUnwrap(root["document"]?["pages"]?.array).indices {

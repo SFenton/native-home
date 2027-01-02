@@ -40,11 +40,9 @@ on nodes and tabs with `whenUnknown`, and `selectedWhen` on local tabs. They are
 vocabulary rejects became accepts when the per-slot service tables and the house-script check were removed
 (native-home 4237c97).
 
-The `todo-collection-*` files (5 accept, 18 reject) cover the `todo-collection@1` source, the record page that house
-configuration's `chores.pages` used to define: lists with an optional user-id rule and completion script, what Add creates,
-the empty state and the resident variant. They are written by `scripts/generate-todo-collection-corpus.ts` from the same
-fixture; do not edit them by hand. `todo-collection-collection-without-source` records that a todo collection node whose
-source is not defined still compiles: the app shows nothing for it and never reads house configuration.
+W19 uses generic `pipeline@1` records and `repeat` instead of a todo collection.
+`scripts/generate-w19-corpus.ts` writes viewer name, tab badges and dynamic choice
+provider cases; `scripts/profile-badges-corpus.ts` owns shipped avatar cases.
 
 The `state-style-*` files (8 accept, 26 reject, and the `fills` cases below) cover `sh.state-style@1`: the document-level style library (rules, fallback,
 actions, request settings, the closed indicator list, the arc refused on a state with an action) and the `state-tile` node

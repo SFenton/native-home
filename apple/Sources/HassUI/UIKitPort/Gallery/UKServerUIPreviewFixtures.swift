@@ -106,7 +106,7 @@ final class UKServerUIPreviewFixtures: UKServerUIAccountProvider {
             definition: .init(people: DemoHouse.config.chores.people, document: publication.document),
             authenticatedUserID: viewerUserID, service: recordService,
             recipes: FixtureRecipeService(mode: .normal, delay: .zero),
-            todos: TodoStore(service: recordService), store: store,
+            store: store,
             accessToken: recordAccessToken, isCurrentSession: { [recordService] in recordService.isCurrent })
         records = recordProviders.records
         for source in publication.document.dataSources {
@@ -227,23 +227,13 @@ final class UKServerUIPreviewFixtures: UKServerUIAccountProvider {
     }
 
     private func profile(id: String, current: @escaping () -> Bool) -> UKServerUIProfileProvider {
-        let ids = store.allValues.keys.filter { $0.hasPrefix("person.") }.sorted()
-        let project: (String) -> (ProfileSummary.Person, AvatarBox?)? = { [store] id in
-            guard current(), let entity = store.entity(id).state,
-                  let person = ProfileSummary.people([entity]).first else { return nil }
-            return (person, nil)
-        }
-        let people = Dictionary(uniqueKeysWithValues: DemoHouse.config.chores.people.map { person in
-            (person.personEntityId, { project(person.personEntityId) })
-        })
         let unavailable: (UIViewController) -> Void = { page in
             let alert = UIAlertController(title: "Unavailable in Gallery",
                 message: "This isolated preview does not open an authenticated Home Assistant web session.", preferredStyle: .alert)
             alert.addAction(UIAlertAction(title: "OK", style: .cancel))
             page.present(alert, animated: true)
         }
-        return UKServerUIProfileProvider(id: id, location: location, people: people,
-            allPeople: { ids.compactMap(project) }, isCurrentSession: current,
+        return UKServerUIProfileProvider(id: id, location: location, isCurrentSession: current,
             signOut: { [weak self] in self?.recordService.isCurrent = false }, homeAssistant: unavailable,
             homeAssistantSnapshot: { [name, configuration] in
                 .init(address: "Isolated gallery", connection: "No connection", version: nil,

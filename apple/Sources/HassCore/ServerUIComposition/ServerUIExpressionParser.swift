@@ -289,6 +289,7 @@ struct ServerUIExpressionParser {
                 add(object["field"] == nil ? .missingRequired : .unknownVariant, pointer + "/field")
                 return nil
             }
+            if field == .name { needs.insert("viewer-name") }
             return .viewer(field)
         case "format": return format(json, pointer, depth: depth)
         case "map": return map(json, pointer, depth: depth)

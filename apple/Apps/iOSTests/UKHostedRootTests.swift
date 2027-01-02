@@ -205,7 +205,7 @@ final class UKHostedRootObservationTests: DemoHouseTestCase {
         XCTAssertTrue(root.children.contains { $0 is UKServerUIProductionHost }, "the shell was built from the observation's first run")
         let syncs = root.phaseSyncs
         _ = connection.store.apply([EntityState(entityId: ChoresConfig.vacationModeEntityId, state: "on")])
-        _ = connection.store.apply([EntityState(entityId: ProfileSummary.expiredFoodEntityId, state: "2")])
+        _ = connection.store.apply([EntityState(entityId: FoodConfig.expiredItemsEntityId, state: "2")])
         HostedPage.wait(0.3)
         XCTAssertEqual(root.phaseSyncs, syncs, "a change to the entities the attention count reads does not run the root's session sync again")
     }

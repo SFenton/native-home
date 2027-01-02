@@ -87,7 +87,7 @@ public indirect enum ServerUIOperand: Hashable, Sendable {
     }
 
     /// A viewer fact.
-    public enum ViewerField: String, Sendable, CaseIterable { case userId, isAdmin, personEntityId }
+    public enum ViewerField: String, Sendable, CaseIterable { case userId, isAdmin, personEntityId, name }
     public enum SectionField: String, Sendable, CaseIterable { case key, count, index }
 
     /// The portion of a form-flow step exposed to expressions.
@@ -255,6 +255,7 @@ public indirect enum ServerUIOperand: Hashable, Sendable {
             case .userId: return viewer.userId.map { .value(.string($0)) } ?? .unavailable
             case .isAdmin: return viewer.isAdmin.map { .value(.bool($0)) } ?? .unavailable
             case .personEntityId: return viewer.personEntityId.map { .value(.string($0)) } ?? .unavailable
+            case .name: return viewer.name.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : .value(.string($0)) } ?? .unavailable
             }
         case .read(let sourceId, let path, let kind):
             let result = environment.read(sourceId: sourceId, path: path)

@@ -58,7 +58,7 @@ final class UKServerUICollectionView: UIView, UKGridMeasuring {
     /// Whether `definition` may be hosted as a page scroller: a list of rows or a grid of cards, never a carousel or a row collection.
     static func hostsScroller(_ template: ServerUICompositionDocument.Collection.Template) -> Bool {
         switch template {
-        case .todo, .inventory, .recipes: true
+        case .inventory, .recipes: true
         case .rows, .carousel: false
         }
     }
@@ -238,8 +238,7 @@ final class UKServerUICollectionView: UIView, UKGridMeasuring {
                         sectionHeaders[headerKey] = header
                         views.append(header)
                     }
-                    let todos = group.records.compactMap { if case .todo(let item, _) = $0 { item } else { nil } }
-                    let dense = definition.template == .inventory || TodoListSection.hasLateItem(todos, now: .now)
+                    let dense = definition.template == .inventory
                     list.generation = generation
                     list.apply(keys: group.records.map(\.id), rows: next, changed: changed, surface: page.context.surface,
                                density: dense ? .dense : .thin, cause: cause)
@@ -292,8 +291,7 @@ final class UKServerUICollectionView: UIView, UKGridMeasuring {
         if failed != nil { content.leading.append(.retry); signatures[.retry] = "retry" }
         if provider.summary != nil, !records.isEmpty { content.leading.append(.summary); signatures[.summary] = summary.text ?? "" }
         for group in retainedSections where !group.records.isEmpty {
-            let todos = group.records.compactMap { if case .todo(let item, _) = $0 { item } else { nil } }
-            let dense = definition.template == .inventory || TodoListSection.hasLateItem(todos, now: .now)
+            let dense = definition.template == .inventory
             if let title = group.title {
                 if headerViews[group.id]?.title != title {
                     headerViews[group.id] = (title, UKFormText.header(title, onWallpaper: page.context.surface != .sheet))
@@ -415,20 +413,6 @@ final class UKServerUICollectionView: UIView, UKGridMeasuring {
                 return view
             }
             return row
-        case .todo(let item, let source):
-            let row = (old as? UKTodoItemRow) ?? UKTodoItemRow()
-            UKServerUITodoRow.configure(row, item: item, provider: source, surface: page.context.surface,
-                edit: definition?.selection == nil ? nil : { [weak self] in self?.select(record) },
-                confirmDelete: { [weak self, weak row] item, ticket in
-                    guard let self, let page = self.page else { return }
-                    UKServerUIRecordPrompts.confirm(TodoListSection.deleteSpec(for: item), from: page, source: row ?? self,
-                        cancel: { try source.cancelDelete(ticket) },
-                        submit: { [weak self] in
-                            self?.expectRemoval(record.id, title: item.displayTitle)
-                            do { try await source.delete(confirmed: ticket) } catch { self?.cancelRemoval(record.id); throw error }
-                        }, report: self.report)
-                }, report: { [weak self] in self?.report($0) })
-            return row
         case .inventory(let item, let source):
             let row = (old as? UKInventoryRowView) ?? UKInventoryRowView(surface: page.context.surface)
             row.configure(value: .init(item: item, model: source.model), actions: .init(
@@ -463,30 +447,6 @@ final class UKServerUICollectionView: UIView, UKGridMeasuring {
     }
 
     /// - Parameter done: settles a swipe. Delete holds it until the confirmation answers; the other actions settle it at once.
-    private func todoAction(_ action: TodoRowActions.Action, record: UKServerUIRecord, done: ((Bool) -> Void)? = nil) {
-        guard case .todo(let item, let source) = record, let page else { done?(false); return }
-        switch action {
-        case .edit:
-            select(record)
-            done?(true)
-        case .delete:
-            do {
-                let ticket = try source.deleteTicket(expected: item)
-                UKServerUIRecordPrompts.confirm(TodoListSection.deleteSpec(for: item), from: page,
-                    source: rows[record.id] ?? self,
-                    cancel: { done?(false); try source.cancelDelete(ticket) },
-                    submit: { [weak self] in
-                        self?.expectRemoval(record.id, title: item.displayTitle)
-                        done?(true)
-                        do { try await source.delete(confirmed: ticket) } catch { self?.cancelRemoval(record.id); throw error }
-                    }, report: report)
-            } catch { done?(false); report(error) }
-        case .complete, .reopen:
-            done?(true)
-            Task { do { try await source.toggle(expected: item) } catch { report(error) } }
-        }
-    }
-
     /// What a list update is: a rebuilt definition or surface, or a changed search, sort or filter, replaces the rows
     /// (``ListUpdateCause/reset``); anything else is a live change, which animates a removal on screen
     /// (`.agents/patterns/list-row-removal.md`).
@@ -517,13 +477,6 @@ final class UKServerUICollectionView: UIView, UKGridMeasuring {
     private func swipe(_ key: String, leading: Bool) -> UISwipeActionsConfiguration? {
         guard let record = recordsByKey[key] else { return nil }
         switch record {
-        case .todo(let item, let source):
-            let actions = UKTodoListActions.actions(for: item, canEdit: definition?.selection != nil && UKServerUITodoRow.canEdit(item, provider: source),
-                                                    canDelete: source.configuration.canDelete)
-            return UKTodoListActions.swipeConfiguration(actions, item: item, leading: leading) { [weak self] action, done in
-                guard let self else { done(false); return }
-                self.todoAction(action, record: record, done: done)
-            }
         case .inventory(let item, let source):
             if !leading, source.model.deletableRows(of: item) != nil, source.model.batches(for: item).count <= 1 {
                 // The row stays open while the confirmation is up: confirm completes the swipe as the row leaves, cancel closes it.
@@ -543,11 +496,7 @@ final class UKServerUICollectionView: UIView, UKGridMeasuring {
     }
 
     private func menu(_ key: String) -> UIMenu? {
-        guard let record = recordsByKey[key],
-              case .todo(let item, let source) = record else { return nil }
-        return UKTodoListActions.menu(UKTodoListActions.actions(for: item,
-            canEdit: definition?.selection != nil && UKServerUITodoRow.canEdit(item, provider: source),
-            canDelete: source.configuration.canDelete)) { [weak self] in self?.todoAction($0, record: record) }
+        return nil
     }
 
     private func shopInventory(_ item: InventoryDisplayItem, source: InventoryCompositionProvider) {

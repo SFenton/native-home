@@ -5,33 +5,6 @@ import Testing
 
 private func entity(_ id: String, _ state: String) -> EntityState { EntityState(entityId: id, state: state) }
 
-// MARK: - Chores quick links (item 26)
-
-@Suite(.demoHouse)
-struct ChoresOpenSubtitleTests {
-    @Test func theOpenCountMovesIntoTheSubtitleWithTheOverdueBeside() {
-        #expect(ChoresConfig.openSubtitle(.init(overdue: 2, upcoming: 1, noDueDate: 0, total: 3)) == "3 open · 2 overdue")
-        #expect(ChoresConfig.openSubtitle(.init(overdue: 0, upcoming: 2, noDueDate: 1, total: 3)) == "3 open")
-        #expect(ChoresConfig.openSubtitle(.init(overdue: 1, total: 1)) == "1 open · 1 overdue")
-    }
-
-    @Test func nothingOpenSaysSoAtZero() {
-        #expect(ChoresConfig.openSubtitle(.init()) == "Nothing open")
-    }
-
-    @Test func aLinkReadsItsOwnPagesCounts() {
-        let states = ["todo.demo_todo_3": "2", "todo.demo_todo_16": "1",
-                      "todo.demo_todo_2": "4"]
-        let lookup: (String) -> EntityState? = { id in states[id].map { entity(id, $0) } }
-        let alex = ChoresConfig.quickLinks[1]
-        let counts = ChoresConfig.counts(for: alex.page, lookup)
-        #expect(alex.openSubtitle(lookup) == ChoresConfig.openSubtitle(counts))
-        #expect(alex.openSubtitle(lookup).hasPrefix("\(counts.total) open"))
-        #expect(ChoresConfig.quickLinks[0].openSubtitle(lookup) == "4 open", "Groceries has nothing overdue")
-        #expect(ChoresConfig.quickLinks[2].openSubtitle { _ in nil } == "Nothing open", "no data is nothing open")
-    }
-}
-
 // MARK: - Vacation Mode and Solo Trip (items 27, 28)
 
 @Suite(.demoHouse)

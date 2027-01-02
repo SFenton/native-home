@@ -8,17 +8,6 @@
 |---|---|---|---|---|
 | [Bedroom 1 room page (beds, wake light)](bedroom/room-master-bedroom/room-master-bedroom.html) | `room-master-bedroom` | shipped | iphone, duo, ipad | opens `wake-light-sheet`, `bed-side-sheet`, `media-remote-sheet` |
 
-## chores (6)
-
-| Mockup | Id | Status | Surfaces | Relations |
-|---|---|---|---|---|
-| [Admin To-Do](chores/admin-todo/admin-todo.html) | `admin-todo` | shipped | iphone, duo, ipad | from `settings`; opens `add-admin-todo-sheet`, `rename-todo-item-sheet`, `todo-delete-dialog` |
-| [Chores (tab root)](chores/chores/chores.html) | `chores` | shipped | iphone, duo, ipad | opens `donetick-task-sheet`, `todo-delete-dialog` |
-| [Groceries (Grocery List)](chores/groceries/groceries.html) | `groceries` | shipped | iphone, duo, ipad | opens `add-grocery-item-sheet`, `todo-delete-dialog` |
-| [Home Improvement Tasks](chores/home-improvement-chores/home-improvement-chores.html) | `home-improvement-chores` | shipped | iphone, duo, ipad | opens `donetick-task-sheet` |
-| [Resident chores (Alex's, Sam's)](chores/resident-chores/resident-chores.html) | `resident-chores` | shipped | iphone, duo, ipad | opens `donetick-task-sheet`, `todo-delete-dialog` |
-| [Unassigned Chores](chores/unassigned-chores/unassigned-chores.html) | `unassigned-chores` | shipped | iphone, duo, ipad | opens `donetick-task-sheet` |
-
 ## climate (1)
 
 | Mockup | Id | Status | Surfaces | Relations |

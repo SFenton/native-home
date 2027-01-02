@@ -190,7 +190,7 @@ public final class ServerUIFormFlowEngine {
     @ObservationIgnored private var assigned = Set<String>()
     @ObservationIgnored private var choices: [String: [ServerUIFormFlow.Option]] = [:]
     @ObservationIgnored private var choiceStates: [String: String] = [:]
-    @ObservationIgnored private var bufferedChoices: [String: String] = [:]
+    @ObservationIgnored private var bufferedChoices: [String: (JSONValue, Bool)] = [:]
     @ObservationIgnored private var invalidChoices = Set<String>()
     @ObservationIgnored private var rowNumbers: [String: Int] = [:]
     @ObservationIgnored private var attachmentFiles: [String: [ServerUIUploadPayload]] = [:]
@@ -319,10 +319,6 @@ public final class ServerUIFormFlowEngine {
     /// Sets a scalar draft value from a user edit.
     public func set(_ key: String, _ value: JSONValue) {
         guard !closed else { return }
-        if let def = draftDefinitions[key], def.kind == .choice, def.optionsFrom != nil, choiceStates[key] == "loading", choices[key] == nil {
-            if case .string(let value) = value { bufferedChoices[key] = value }
-            return
-        }
         _ = assignDraft(key, value: value, byUser: true)
         if defExists(key) { invalidChoices.remove(key) }
         status = nil
@@ -541,7 +537,14 @@ public final class ServerUIFormFlowEngine {
     // MARK: Draft and evaluation
 
     private func assignDraft(_ key: String, value: JSONValue, byUser: Bool) -> Bool {
-        guard let definition = draftDefinitions[key], let coerced = coerce(value, for: definition) else { return false }
+        guard let definition = draftDefinitions[key] else { return false }
+        if definition.kind == .choice, definition.optionsFrom != nil, choiceStates[key] == nil || choiceStates[key] == "loading", choices[key] == nil {
+            bufferedChoices[key] = (value, byUser)
+            if byUser { touched.insert(key) }
+            return true
+        }
+        guard let coerced = coerce(value, for: definition) else { return false }
+        if definition.kind == .choice { bufferedChoices[key] = nil }
         draft[key] = coerced
         if byUser { touched.insert(key) }
         if !byUser { assigned.insert(key) }
@@ -550,6 +553,8 @@ public final class ServerUIFormFlowEngine {
 
     private func clearDraft(_ key: String, byUser: Bool) {
         draft[key] = nil
+        bufferedChoices[key] = nil
+        invalidChoices.remove(key)
         if byUser { touched.remove(key) }
     }
 
@@ -621,9 +626,14 @@ public final class ServerUIFormFlowEngine {
             }
             return .array(rows)
         case .choice:
-            guard case let .string(choice) = value,
-                  (choices[definition.key] ?? definition.options)?.contains(where: { $0.value == choice }) == true else { return nil }
-            return value
+            let choice: String
+            switch value {
+            case .string(let text): choice = text
+            case .number(let number) where number.isFinite: choice = ServerUIOperand.scalarText(value) ?? ""
+            default: return nil
+            }
+            guard (choices[definition.key] ?? definition.options)?.contains(where: { $0.value == choice }) == true else { return nil }
+            return .string(choice)
         }
     }
 
@@ -704,7 +714,7 @@ public final class ServerUIFormFlowEngine {
                 if choices[definition.key] == nil, let options = definition.options { choices[definition.key] = options }
                 continue
             }
-            if state == "empty" { choices[definition.key] = []; continue }
+            if state == "empty" { choices[definition.key] = []; if bufferedChoices.removeValue(forKey: definition.key) != nil { invalidChoices.insert(definition.key) }; continue }
             if state == "ready" && values.isEmpty { choiceStates[definition.key] = "empty"; choices[definition.key] = []; continue }
             var options: [ServerUIFormFlow.Option] = []; var seen = Set<String>()
             for item in values.prefix(100) {
@@ -716,7 +726,10 @@ public final class ServerUIFormFlowEngine {
                 options.append(.init(value: value, label: label))
             }
             choices[definition.key] = options
-            if let buffered = bufferedChoices.removeValue(forKey: definition.key), options.contains(where: { $0.value == buffered }) { draft[definition.key] = .string(buffered) }
+            if let (buffered, byUser) = bufferedChoices.removeValue(forKey: definition.key) {
+                if let value = coerce(buffered, for: definition) { draft[definition.key] = value; if byUser { touched.insert(definition.key) } }
+                else { invalidChoices.insert(definition.key) }
+            }
             if let current = draft[definition.key]?.string, !options.contains(where: { $0.value == current }) { draft[definition.key] = nil; invalidChoices.insert(definition.key) }
         }
     }

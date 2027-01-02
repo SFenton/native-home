@@ -80,14 +80,14 @@ struct HouseConfigSchemaV2Tests {
 
     @Test func summaryListsAndExpiredFoodComeFromTheDocument() {
         HouseConfigSource.$scoped.withValue(DemoHouse.source) {
-            let lists = ProfileSummary.lists(for: .resident1)
-            #expect(lists.overdue.entityId == DemoHouse.config.chores.people[0].summaryLists.overdue)
-            #expect(lists.dueToday.entityId == DemoHouse.config.chores.people[0].summaryLists.dueToday)
-            #expect(lists.noDueDate.entityId == DemoHouse.config.chores.people[0].summaryLists.noDueDate)
-            #expect(ProfileSummary.expiredFoodEntityId == DemoHouse.config.food.expiredItemsEntityId)
+            let lists = Resident.resident1.person.summaryLists
+            #expect(lists.overdue == DemoHouse.config.chores.people[0].summaryLists.overdue)
+            #expect(lists.dueToday == DemoHouse.config.chores.people[0].summaryLists.dueToday)
+            #expect(lists.noDueDate == DemoHouse.config.chores.people[0].summaryLists.noDueDate)
+            #expect(FoodConfig.expiredItemsEntityId == DemoHouse.config.food.expiredItemsEntityId)
         }
         HouseConfigSource.$scoped.withValue(HouseConfigSource()) {
-            #expect(ProfileSummary.expiredFoodEntityId.isEmpty)
+            #expect(FoodConfig.expiredItemsEntityId.isEmpty)
         }
     }
 

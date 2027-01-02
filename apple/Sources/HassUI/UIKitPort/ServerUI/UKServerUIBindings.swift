@@ -49,7 +49,6 @@ final class UKServerUIBindings {
         self.context = context
         let tally = LogicCost.Tally()
         logicTally = tally
-        sharedTodoWords = SharedLogic(tally: tally)
         sharedOperands = SharedLogic(tally: tally)
         appState = context.appState ?? UKServerUIAppStateSource(push: context.push)
         self.bedroomProviders = bedroomProviders
@@ -160,18 +159,11 @@ final class UKServerUIBindings {
         let redacted: Bool
     }
 
-    /// The words of a `todo-counts` source and the phase they belong to.
-    private struct TodoWords: Equatable {
-        let text: String
-        let phase: String
-    }
-
     /// Counts the changes of the document's sources, so a derived value built from one set of sources is not shared with the next.
     private var sourceGeneration = 0
     /// What this document's evaluations cost, counted apart from every other renderer's: its nodes' and tabs' observations and the shared
     /// values below (`LogicCost.Tally`). A hosted test reads it, so a stray observer in another scene is never in its number.
     let logicTally: LogicCost.Tally
-    private let sharedTodoWords: SharedLogic<SharedKey, TodoWords>
     private let sharedOperands: SharedLogic<OperandKey, ServerUIReadResult>
 
     /// What names a shared authored operand: the tree, the publication's sources it reads through (a changed source is a new value, so a
@@ -316,22 +308,7 @@ final class UKServerUIBindings {
             case .unavailable: return .unavailable
             }
         }
-        if case .todoCounts(_, let configuration) = source {
-            let key = SharedKey(sourceId: read.sourceId, generation: sourceGeneration, redacted: false)
-            let words = sharedTodoWords.value(for: key) { [weak self] in
-                guard let self else { return TodoWords(text: configuration.unavailableText, phase: "unavailable") }
-                if self.context.valuesPending { return TodoWords(text: configuration.loadingText, phase: "loading") }
-                if let result = ServerUITodoCounts.text(configuration: configuration, state: { self.context.store.entity($0).state?.state }) {
-                    return TodoWords(text: result, phase: "ready")
-                }
-                return TodoWords(text: configuration.unavailableText, phase: "unavailable")
-            }
-            switch read.path {
-            case ["stateText"]: return .ready(.string(words.text))
-            case ["phase"]: return .ready(.string(words.phase))
-            default: return .unavailable
-            }
-        }
+
         if case .roomDevice = source {
             guard let device = devices[read.sourceId] else { return .unavailable }
             if context.valuesPending { return .loading }
@@ -447,8 +424,8 @@ final class UKServerUIBindings {
             case ["state"]: return .ready(.string(snapshot.state.rawValue))
             default: return .unavailable
             }
-        case .inventorySummary, .todoCounts, .roomDevice, .bedroom,
-             .mediaRemote, .deviceProvider, .sprinklerState, .vacuum, .inventoryList, .todoCollection, .profileAccount, .stream, .settingsProvider, .appState, .pipeline:
+        case .inventorySummary, .roomDevice, .bedroom,
+             .mediaRemote, .deviceProvider, .sprinklerState, .vacuum, .inventoryList, .stream, .settingsProvider, .appState, .pipeline:
             return .unavailable
         }
     }

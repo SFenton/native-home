@@ -769,28 +769,14 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                     }, onError: { [weak renderer] in renderer?.onError($0) })
             case .vacuum(let control):
                 (entry.view as? UKServerUIVacuumView)?.configure(control, source: renderer.bindings.vacuums[control.sourceId], page: self)
-            case .accountHeader(let header):
-                if let view = entry.view as? UKAccountHeaderView {
-                    view.bindAvatar { [weak renderer] in
-                        guard !ScreenshotPrivacy.isRedacting,
-                              case .ready(_, _, let avatar) = renderer?.accountProvider?.account else { return nil }
-                        return avatar
-                    }
+            case .avatar(let header):
+                if let view = entry.view as? UKServerUIAvatar {
                     entry.bag.observe { [weak view, weak renderer] in
                         guard let view, let renderer else { return }
-                        if ScreenshotPrivacy.isRedacting {
-                            view.update(name: nil, server: "", fallbackName: header.fallbackName)
-                        } else {
-                            switch renderer.accountProvider?.account {
-                            case .loading: view.update(name: nil, server: "", fallbackName: header.loadingText)
-                            case .ready(let name, let server, _):
-                                view.update(name: name, server: server, fallbackName: header.fallbackName)
-                            case .unavailable, nil:
-                                view.update(name: nil, server: "", fallbackName: header.unavailableText)
-                            }
-                        }
-                        view.ukRemeasureContainers()
+                        view.apply(header, viewer: renderer.reader().viewer, store: renderer.bindings.context.store, avatar: renderer.accountProvider?.account, avatars: renderer.bindings.context.avatars)
+                        if let badge = header.badge, case .face(let text, let spoken) = ServerUILooks.badgeFace(badge, in: renderer.reader()) { view.setBadge(text, spoken) }
                     }
+                    view.onTap = { [weak self, weak renderer] in guard let self, let action = header.action else { return }; renderer?.activate(action, from: self) }
                 }
             case .video(let video):
                 if let view = entry.view as? UKStreamVideoView, let source = renderer.bindings.cameras[video.sourceId] { view.configure(video, source: source) }
@@ -1243,7 +1229,9 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                                            .map { $0.filter { renderer.componentVisible($0.0) }.map(\.1) },
                                        areaChildren: areaChildren.map { $0.filter { renderer.componentVisible($0.0) }.map(\.1) },
                                        shownAreas: layout.shownAreas, selection: layout.selection, page: self,
-                                       badges: scope?.badges() ?? [:]) { [weak self] value in
+                                       badges: Dictionary(tabs.tabs.compactMap { tab in
+                                           guard let badge = tab.badge, case .face(let text, let spoken) = ServerUILooks.badgeFace(badge, in: renderer.reader()) else { return nil }; return (tab.id, (text, spoken))
+                                       }, uniquingKeysWith: { first, _ in first })) { [weak self] value in
                                 guard let self else { return }
                                 self.view.endEditing(true)
                                 self.renderer?.activate(.setLocal(stateId: tabs.stateId, value: .string(value)), from: self)
@@ -1355,7 +1343,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                                 fillDarkRGB = pair.isFixed ? nil : pair.dark
                             }
                         }
-                        let title = tile.titleValue.flatMap { if case .ready(let text) = memories.string($0, slot: "title", bindings: renderer.bindings, reader: reader) { text } else { nil } } ?? tile.titleProviderId.flatMap { renderer.recordCollection($0)?.navigationTitle }.flatMap { $0.isEmpty ? nil : $0 } ?? tile.node.title
+                        let title = tile.titleValue.flatMap { if case .ready(let text) = memories.string($0, slot: "title", bindings: renderer.bindings, reader: reader) { text } else { nil } } ?? tile.node.title
                         let icon: D.Symbol
                         if let rule = tile.iconRule, case .value(let value) = rule.resolve(base: tile.icon, in: reader) { icon = value } else { icon = tile.icon }
                         var model = UKGlassTileModel(title: title, subtitle: subtitle, symbol: icon.drawn,
@@ -1746,7 +1734,7 @@ final class UKServerUIBoundCallbackInstallation {
 final class UKServerUINode {
     private enum Kind: Equatable {
         case settingsControl(ServerUISettingsControl.Kind)
-        case text, grid, navigationTile, inlineAlert, settingsLink, remote, accountHeader
+        case text, grid, navigationTile, inlineAlert, settingsLink, remote, avatar
         case section, row, localTabs, localControl, boundControl(ServerUICompositionDocument.BoundControl.Kind, ServerUICompositionDocument.BoundControl.Surface)
         case button, rowCollection
         case scheduleEditor
@@ -1821,7 +1809,7 @@ final class UKServerUINode {
         case .deviceControl: view = UKServerUIDeviceAtom()
         case .bedroom, .dialBedSideTarget: view = UKServerUIBedroomControl()
         case .vacuum: view = UKServerUIVacuumView()
-        case .accountHeader: view = UKAccountHeaderView()
+        case .avatar: view = UKServerUIAvatar()
         case .video: view = UKStreamVideoView()
         case .notificationBanner(let banner):
             view = UKNotificationPermissionPromptView(
@@ -1927,7 +1915,7 @@ final class UKServerUINode {
             if case .wakeFace = tile.binding { .stateTileWithFeedback } else { .stateTile }
         case .settingsLink: .settingsLink
         case .remote: .remote
-        case .accountHeader: .accountHeader
+        case .avatar: .avatar
         case .video: .video
         }
     }

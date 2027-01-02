@@ -119,16 +119,5 @@ import Testing
 
     // MARK: Todo completion script
 
-    @Test func todoCompletionScriptIsTheDocumentsAndNeedsOnlyToBeAScriptEntity() throws {
-        // The publication's todo collection names the script; no house list is consulted, with or without a house document.
-        HouseConfigSource.$scoped.withValue(HouseConfigSource()) {
-            #expect((try? ServerUITodoProvider.Configuration(entityId: "todo.example", completionScript: "script.demo_any_name"))?
-                .completionScript == "script.demo_any_name")
-        }
-        for bad in ["switch.demo_finish", "script.", "script.Finish", "script.demo_finish\n", "finish"] {
-            #expect(throws: ServerUITodoProvider.Failure.invalidTarget) {
-                try ServerUITodoProvider.Configuration(entityId: "todo.example", completionScript: bad)
-            }
-        }
-    }
+
 }

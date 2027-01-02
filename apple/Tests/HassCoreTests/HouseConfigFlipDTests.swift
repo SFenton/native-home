@@ -161,7 +161,7 @@ struct HouseConfigFlipDTests {
             #expect(ChoresConfig.quickLinks.first?.countsGroceries == true)
             #expect(ChoresConfig.quickLinks.first?.color.green == 2)
             #expect(ChoresConfig.vacationModeEntityId == "input_boolean.demo_vacation")
-            #expect(ProfileSummary.Empty.vacation == "Demo vacation")
+            #expect(house.chores.vacationEmptyDescription == "Demo vacation")
             #expect(FoodConfig.expiringSoonEntityId == "sensor.demo_expiring")
             #expect(FoodConfig.totalItemsEntityId == "sensor.demo_total")
             #expect(FoodConfig.spaces == house.food.spaces)

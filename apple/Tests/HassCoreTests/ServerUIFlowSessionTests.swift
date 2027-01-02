@@ -930,3 +930,26 @@ struct ServerUIFlowSessionTests {
         session.stop()
     }
 }
+
+@MainActor
+final class ManualSleeper {
+    struct Waiter {
+        var duration: Duration
+        var continuation: CheckedContinuation<Void, Never>
+    }
+
+    private(set) var waiting: [Waiter] = []
+
+    func sleep(for duration: Duration) async {
+        await withCheckedContinuation { continuation in
+            waiting.append(Waiter(duration: duration, continuation: continuation))
+        }
+    }
+
+    /// Resumes every parked sleep of `duration`.
+    func fire(duration: Duration) {
+        let due = waiting.filter { $0.duration == duration }
+        waiting.removeAll { $0.duration == duration }
+        for waiter in due { waiter.continuation.resume() }
+    }
+}

@@ -111,10 +111,10 @@ extension InventoryCompositionProvider {
     public func preferencesForm(sort: Bool) throws -> ServerUIValueForm {
         let current = draft
         var fields: [ServerUIFormValue] = sort ? [
-            .choice("sort", "Sort By", current.sort.rawValue, InventorySortMode.allCases.map { .init($0.title, $0.rawValue) }, control: .options),
-            .choice("direction", "Sort Direction", current.direction.rawValue, InventorySortDirection.allCases.map { .init($0.title, $0.rawValue) }, control: .options),
+            .choice("sort", "Sort By", current.sort.rawValue, InventorySortMode.allCases.map { .init(id: $0.rawValue, label: $0.title) }, control: .options),
+            .choice("direction", "Sort Direction", current.direction.rawValue, InventorySortDirection.allCases.map { .init(id: $0.rawValue, label: $0.title) }, control: .options),
         ] : [
-            .choice("filter", "Show", current.filter.rawValue, InventoryFilterMode.allCases.map { .init($0.title, $0.rawValue) }, control: .options),
+            .choice("filter", "Show", current.filter.rawValue, InventoryFilterMode.allCases.map { .init(id: $0.rawValue, label: $0.title) }, control: .options),
         ]
         if sort {
             fields[0].optionDetails = Dictionary(uniqueKeysWithValues: InventorySortMode.allCases.map { ($0.rawValue, $0.subtitle) })

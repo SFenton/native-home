@@ -16,7 +16,7 @@
   Mock.mount({
     kind: 'component', id: 'location-account-section', title: 'Profile tab Location section (Share Location row)', area: 'location', status: 'shipped', frame: false,
     summary: 'The Your Summary sheet\'s Profile tab Location section: one Share Location row with the permission as its value (it opens the permission screen), an inline warning when nothing can be sent, a note when this iPhone is not on its person yet, and the line about what reporting does. Phones only.',
-    source: ['apple/Sources/HassUI/Features/Location/LocationAccountSection.swift', 'apple/Sources/HassUI/UIKitPort/Features/Household/UKLocation.swift', 'apple/Sources/HassUI/Features/Location/LocationPermissionCopy.swift', 'apple/Sources/HassUI/UIKitPort/Features/Household/UKSummaryProfile.swift', 'apple/Sources/HassDesign/SettingsSection.swift'],
+    source: ['apple/Sources/HassUI/Features/Location/LocationAccountSection.swift', 'apple/Sources/HassUI/UIKitPort/Features/Household/UKLocation.swift', 'apple/Sources/HassUI/Features/Location/LocationPermissionCopy.swift', 'apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIProfileProvider.swift', 'apple/Sources/HassDesign/SettingsSection.swift'],
     spec: ['.agents/pages/settings/location.md', '.agents/platforms/apple/location.md'],
     patterns: ['settings-section', 'modal-sheet'],
     hig: ['Toggles', 'Privacy', 'Lists and tables'],

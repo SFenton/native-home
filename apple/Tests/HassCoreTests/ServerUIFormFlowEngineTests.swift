@@ -83,6 +83,30 @@ private struct ServerUIFormFlowRichReading: ServerUIReading {
 struct ServerUIFormFlowEngineTests {
     private static let literalTitle = ServerUIOperand.literal(.string("Item"))
 
+    private final class ChoiceReading: ServerUIReading {
+        var state = "loading"
+        var records: [JSONValue] = []
+        func read(sourceId: String, path: [String]) -> ServerUIReadResult { .unavailable }
+        func viewerPersonState() -> ServerUIReadResult { .unavailable }
+        var viewer: ServerUIViewer? { nil }
+        func readRecords(providerId: String) -> (state: String, records: [JSONValue]) { (state, records) }
+    }
+
+    @Test func dynamicChoicesBufferNumbersAndUserEditsWhileLoading() {
+        let reader = ChoiceReading(); let host = ServerUIFormFlowManualHost()
+        let dynamic = ServerUIFormFlow.OptionsFrom(from: .records("choices"), valuePath: ["id"])
+        let key = ServerUIFormFlow.DraftKey(key: "choice", kind: .choice, initial: .literal(.number(3)), optionsFrom: dynamic)
+        let engine = ServerUIFormFlowEngine(flow: flow(operations: [operation("op0")], draft: [key]), reader: reader, host: host)
+        engine.set("choice", .number(4))
+        #expect(engine.snapshot().touched.contains("choice"))
+        reader.state = "ready"; reader.records = [.object(["id": .number(3)]), .object(["id": .number(4)])]
+        engine.reconcile()
+        #expect(engine.draft["choice"] == .string("4"))
+        #expect(!engine.choiceInvalid("choice"))
+        engine.clear("choice")
+        #expect(engine.draft["choice"] == nil)
+    }
+
     @Test func uploadPathExtractsResponseAndRejectsMissing() throws {
         let op = operation("save", data: [.uploads(key: "files", field: "files", path: ["id"], when: nil)])
         let reading = UploadReading(value: .array([.object(["id": .string("one")])]))

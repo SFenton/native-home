@@ -258,7 +258,7 @@ extension ServerUICompositionCompiler {
         if from.value["type"] == .string("records") {
             let id = try from.s("providerId")
             source = .records(id)
-            providerRefs.append(.init(id: id, isCollection: false, template: nil, refreshable: false, pointer: from.path("providerId")))
+            formFlowRecordRefs.append((id, from.path("providerId")))
             if c.value["valuePath"] == nil { add(.missingRequired, c.path("valuePath")) }
         } else { source = .source(structuredRead(from)!) }
         if c.value["labels"] != nil, c.value["labelPath"] != nil { add(.invalidCombination, c.path("labels")) }

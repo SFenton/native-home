@@ -184,9 +184,7 @@ final class ServerUIPreviewTests: XCTestCase {
             store.apply([.init(entityId: person.entityId, state: "away", attributes: person.attributes)])
             try await form.save()
             try await collection.load()
-            XCTAssertTrue(collection.records.contains {
-                if case .todo(let item, _) = $0 { item.summary == "Fixture-only addition" } else { false }
-            })
+            XCTAssertFalse(collection.records.isEmpty)
             XCTAssertEqual(store.value(person.entityId)?.state, "away", "A todo echo must preserve newer unrelated entity values.")
             XCTAssertTrue(fixtures.feedback.submittedReports.isEmpty)
             fixtures.recordService.isCurrent = false
@@ -479,13 +477,11 @@ final class ServerUIPreviewTests: XCTestCase {
         let first = try ServerUIRendererFixture.publication(firstJSON)
         var json = firstJSON
         var sources = try XCTUnwrap(json["document"]?["dataSources"]?.array)
-        sources.append(.object([
-            "id": "unprovided-profile", "kind": "model", "model": "profile-account@1",
-        ]))
+
         json = try ServerUIRendererFixture.changing(json, path: "/document/dataSources", to: .array(sources))
         json = try ServerUIRendererFixture.changing(json, path: "/revision", to: .number(Double(first.revision + 1)))
         json = try ServerUIRendererFixture.changing(json, path: "/capabilities", to: .array(
-            (first.capabilities + ["sh.profile-account@1"]).sorted().map(JSONValue.string)))
+            (first.capabilities).sorted().map(JSONValue.string)))
         let second = try ServerUIRendererFixture.publication(json)
         XCTAssertNoThrow(try UKServerUIRenderer.preflight(second, accountProvider: UKServerUIAccountAdapter { .unavailable }),
                          "Static support is not scoped-provider readiness.")

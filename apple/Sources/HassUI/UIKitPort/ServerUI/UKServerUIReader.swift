@@ -35,8 +35,9 @@ final class UKServerUIViewerSource {
     func viewer(in store: EntityStore) -> ServerUIViewer? {
         guard let id = user?.id ?? seededUserID else { return nil }
         let revision = store.peopleRevision
-        return ServerUIViewer(userId: id, isAdmin: user?.isAdmin,
-                              personEntityId: lookup.personID(forUser: id, revision: revision, in: store))
+        let person = lookup.personID(forUser: id, revision: revision, in: store)
+        let name = ScreenshotPrivacy.isRedacting ? nil : (user?.name.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 } ?? person.flatMap { store.entity($0).state?.friendlyName })
+        return ServerUIViewer(userId: id, isAdmin: user?.isAdmin, personEntityId: person, name: name)
     }
 
     /// How many times the house was scanned for the viewer's person; tests read it to prove a read costs no scan.

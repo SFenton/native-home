@@ -424,9 +424,10 @@ public final class AppSession {
         houseConfigCache.clear()
         // Nothing of the signed-out person's face stays on the device: every cached photo, file and in-memory image.
         avatars.removeAll()
-        TodoItemsCache().clear()
+        UserDefaults.standard.removeObject(forKey: "todo-items-cache-v1")
+        if let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first { try? FileManager.default.removeItem(at: cache.appending(path: "TodoItems.json")) }
         if let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first { try? FileManager.default.removeItem(at: cache.appending(path: "WeatherForecasts.json")) }
-        UserDefaults.standard.removeObject(forKey: ChoresModel.viewerDefaultsKey)
+        UserDefaults.standard.removeObject(forKey: "ChoresModel.viewer")
         // Remembered sheet heights and chrome go too (owner, 2026-10-26: "we clear everything on sign-out").
         SheetMemory.clearAll()
         tokens = nil

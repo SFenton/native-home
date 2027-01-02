@@ -115,61 +115,9 @@ final class ServerUIRendererBindingsTests: XCTestCase {
         store.apply([EntityState(entityId: "sensor.example_away", state: "unavailable")])
         guard case .unavailable = bindings.string(text.value) else { return XCTFail("Unavailable sensor must not report idle") }
     }
-    func testBlankProfileNameUsesAuthoredFallbackForTheVisibleAndSpokenHeading() {
-        let header = UKAccountHeaderView()
-        for (name, expected) in [("", "Account"), (" \n\t", "Account"), ("  Sample Name  ", "  Sample Name  ")] {
-            header.update(name: name, server: "Sample Server", fallbackName: "Account")
-            XCTAssertTrue(HostedPage.labels(in: header).contains(expected))
-            XCTAssertEqual(header.accessibilityLabel, "\(expected), Sample Server")
-            XCTAssertTrue(header.isAccessibilityElement)
-        }
-        header.update(name: nil, server: "", fallbackName: "Account")
-        XCTAssertEqual(header.accessibilityLabel, "Account")
-    }
 
-    func testAccountHeaderRequiresPrivateProviderAndUpdatesInPlace() throws {
-        func json(_ text: String) throws -> JSONValue {
-            try JSONDecoder().decode(JSONValue.self, from: Data(text.utf8))
-        }
-        var fixture = try ServerUIRendererFixture.json()
-        var sources = try XCTUnwrap(fixture["document"]?["dataSources"]?.array)
-        sources.append(try json(#"{"id":"private-account","kind":"model","model":"profile-account@1"}"#))
-        fixture = try ServerUIRendererFixture.changing(fixture, path: "/document/dataSources", to: .array(sources))
-        var nodes = try XCTUnwrap(fixture["document"]?["pages"]?.array?[0]["components"]?.array)
-        nodes.append(try json("""
-            {"id":"account-card","title":"Account","type":"account-header","layout":{"span":1},
-             "binding":{"sourceId":"private-account","projection":"profile-account@1"},
-             "props":{"fallbackName":"Signed In","loadingText":"Loading account","unavailableText":"Account unavailable"}}
-            """))
-        fixture = try ServerUIRendererFixture.changing(fixture, path: "/document/pages/0/components", to: .array(nodes))
-        let capabilities = (ServerUICompositionPublication.firstSliceCapabilities + ["sh.profile-account@1"]).sorted()
-        fixture = try ServerUIRendererFixture.changing(fixture, path: "/capabilities", to: .array(capabilities.map(JSONValue.string)))
-        let publication = try ServerUIRendererFixture.publication(fixture)
-        XCTAssertThrowsError(try UKServerUIRenderer.preflight(publication)) {
-            XCTAssertEqual(($0 as? UKServerUIRendererError)?.code, .unavailableSource)
-        }
-        let provider = SyntheticAccountProvider()
-        let host = try UKServerUIRenderer(publication: publication, context: UKContext(store: EntityStore()),
-                                          backdrop: ServerUIRendererFixture.backdrop(), accountProvider: provider)
-        let window = HostedPage.show(host, size: HostedPage.inScene(CGSize(width: 390, height: 844)))
-        defer { window.isHidden = true }
-        HostedPage.wait(0.1)
-        let page = try ServerUIRendererFixture.root(host)
-        let header = try XCTUnwrap(page.nodes["account-card"]?.view)
-        XCTAssertGreaterThan(header.bounds.height, 0)
-        XCTAssertGreaterThan(header.sizeThatFits(CGSize(width: 320, height: CGFloat.greatestFiniteMagnitude)).height, 0)
-        XCTAssertEqual(header.accessibilityLabel, "Loading account")
-        provider.account = .ready(name: "Sample Person", server: "Sample Server", avatar: nil)
-        HostedPage.wait(0.1)
-        XCTAssertTrue(page.nodes["account-card"]?.view === header)
-        XCTAssertEqual(header.accessibilityLabel, "Sample Person, Sample Server")
-        provider.account = .ready(name: nil, server: "Sample Server", avatar: nil)
-        HostedPage.wait(0.1)
-        XCTAssertEqual(header.accessibilityLabel, "Signed In, Sample Server")
-        provider.account = .unavailable
-        HostedPage.wait(0.1)
-        XCTAssertEqual(header.accessibilityLabel, "Account unavailable")
-    }
+
+
 
     func testRuntimeEntityIDReadsAcceptAnyExplicitDomainAndRejectMalformedValues() throws {
         var fixture = try ServerUIRendererFixture.json()

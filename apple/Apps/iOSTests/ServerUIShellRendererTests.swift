@@ -83,7 +83,7 @@ final class ServerUIShellRendererTests: XCTestCase {
             let action = JSONValue.object(["type": .string("present"), "modalId": modalID, "arguments": .object([:]), "ifPresented": .string("reject")])
             root = try ServerUIRendererFixture.changing(root, path: "/document/navigation/chrome/groups/1/items",
                 to: .array([.object(["id": .string("native-header"), "type": .string("shell-header"), "visibility": .string("always"),
-                                    "quickLinksAction": action, "profileAction": action])]))
+                                    "leading": .array([]), "trailing": .array([]), "profile": .object(["label": .string("Profile"), "menuLabel": .string("Your Summary"), "action": action])])]))
         }
         let capabilities = ServerUICompositionPublication.firstSliceCapabilities + [
             "sh.section@1", "sh.rows@1", "sh.local-tabs@1", "sh.local-state@1",

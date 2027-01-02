@@ -39,6 +39,7 @@ final class UKServerUIPreviewLiveProviders: UKServerUIAccountProvider {
         let canEditBedroom: Bool
         let responder: any HassServiceResponding
         let account: any UKServerUIAccountProvider
+
         let shellHeader: UKServerUIShellHeaderSource
         let viewerResidentId: @MainActor () -> String?
     }
@@ -243,8 +244,8 @@ final class UKServerUIPreviewLiveProviders: UKServerUIAccountProvider {
         try UKServerUIProductionProviders.addPerformanceCollections(from: settings, to: &collections)
         let supplied = UKServerUIProductionProviders.supplementalProviders(for: publication, bedrooms: bedrooms, remotes: remotes)
         return Supply(settings: settings, records: records, collections: collections, bedrooms: supplied.bedrooms,
-                      remotes: supplied.remotes, canEditBedroom: user?.isAdmin == true, responder: services,
-                      account: self, shellHeader: shellHeader, viewerResidentId: { [weak self] in self?.roomResidentID })
+                      remotes: supplied.remotes, canEditBedroom: user?.isAdmin == true, responder: services, account: self,
+                      shellHeader: shellHeader, viewerResidentId: { [weak self] in self?.roomResidentID })
     }
 
     /// The host every Data Flow of this preview runs on: the production host over the preview's connection, whose service call is refused.
@@ -305,7 +306,7 @@ final class UKServerUIPreviewLiveProviders: UKServerUIAccountProvider {
         let definition = UKServerUIRecordProviders.Definition(people: configuration.chores.people, document: publication.document)
         if let existing = recordProviders, existing.definition == definition { return existing.records }
         let registry = try UKServerUIRecordProviders(definition: definition, authenticatedUserID: identity,
-            service: services, recipes: EverShelfRecipeService(caller: services), todos: TodoStore(service: services),
+            service: services, recipes: EverShelfRecipeService(caller: services),
             store: live.connection.store, accessToken: { [services] in try await services.accessToken() },
             isCurrentSession: { true }, retaining: recordProviders)
         recordProviders = registry
@@ -315,22 +316,13 @@ final class UKServerUIPreviewLiveProviders: UKServerUIAccountProvider {
     /// The profile page over the connection's reads; leaving the account and opening Home Assistant's web pages are refused at the action.
     private func profile(id: String, configuration: HouseConfig) -> UKServerUIProfileProvider {
         let store = live.connection.store, connection = live.connection
-        let project: (String) -> (ProfileSummary.Person, AvatarBox?)? = { id in
-            guard let state = store.entity(id).state, let person = ProfileSummary.people([state]).first else { return nil }
-            return (person, nil)
-        }
-        let people = Dictionary(uniqueKeysWithValues: configuration.chores.people.map { person in
-            (person.personEntityId, { project(person.personEntityId) })
-        })
         let refuse: (UIViewController) -> Void = { page in
             let alert = UIAlertController(title: "Unavailable in Preview",
                 message: "This read-only preview does not leave the account or open Home Assistant's web pages.", preferredStyle: .alert)
             alert.addAction(UIAlertAction(title: "OK", style: .cancel))
             page.present(alert, animated: true)
         }
-        return UKServerUIProfileProvider(id: id, location: nil, people: people,
-            allPeople: { store.allValues.keys.filter { $0.hasPrefix("person.") }.sorted().compactMap(project) },
-            supportsLocation: false, isCurrentSession: { true },
+        return UKServerUIProfileProvider(id: id, location: nil, supportsLocation: false, isCurrentSession: { true },
             signOut: { [caller = live.caller] in try caller.reject() }, homeAssistant: refuse,
             homeAssistantSnapshot: { [weak self, houseConfig] in
                 let document = houseConfig.current

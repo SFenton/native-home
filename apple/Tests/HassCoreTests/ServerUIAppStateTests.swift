@@ -104,7 +104,6 @@ import Testing
     }
 
     @Test func aSourceWithNoReadFieldsCannotBeReadByAnOperand() {
-        #expect(ServerUIModelReads.check(.profileAccount(id: "a"), path: ["state"], kind: .string) == .notReadable)
         #expect(ServerUIModelReads.check(.mediaRemote(id: "m", providerId: "x"), path: ["state"], kind: nil) == .notReadable)
     }
 }

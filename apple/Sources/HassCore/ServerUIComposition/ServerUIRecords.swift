@@ -18,7 +18,7 @@ extension ServerUICompositionDocument {
         /// collection the former compiled screen did not refresh (Chores, Recipes) never gains the gesture.
         public var pullsToRefresh: Bool = false
         /// The authored template choices.
-        public enum Template: String, Sendable { case rows, todo, inventory, recipes, carousel }
+        public enum Template: String, Sendable { case rows, inventory, recipes, carousel }
         /// System list appearances available to a native scrolling collection.
         public enum ListAppearance: String, Sendable { case insetGrouped = "inset-grouped" }
         /// A mirrored alarm keeps its originating bed and authored navigation separate from its link toggle.

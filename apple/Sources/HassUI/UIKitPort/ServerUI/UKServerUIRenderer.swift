@@ -280,19 +280,13 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         try UKServerUIPreflight.validate(publication, collections: collections)
         try UKServerUISettingsProviders.validate(publication.document, providers: settingsProviders)
         try records.validate(publication.document, hasFormFlowHost: formFlowHost != nil)
-        if publication.capabilities.contains("sh.shell-header@1"), shellHeader == nil {
+        if publication.capabilities.contains("sh.shell-header@2"), shellHeader == nil {
             throw UKServerUIRendererError(code: .unavailableSource, pointer: "/document/navigation/chrome")
         }
         if let store {
             try UKServerUIRemoteProviders.validate(publication.document, providers: remoteProviders, store: store)
         } else if publication.document.dataSources.contains(where: {
             if case .mediaRemote = $0 { return true }; return false
-        }) {
-            throw UKServerUIRendererError(code: .unavailableSource, pointer: "/document/dataSources")
-        }
-        if accountProvider == nil, publication.document.dataSources.contains(where: {
-            if case .profileAccount = $0 { return true }
-            return false
         }) {
             throw UKServerUIRendererError(code: .unavailableSource, pointer: "/document/dataSources")
         }

@@ -7,7 +7,7 @@ import Foundation
 @MainActor
 public final class EverShelfClient {
     /// The grocery to-do list a shopping add also lands on (`HASS_GROCERY_LIST_ENTITY_ID`).
-    public static var groceryListEntityId: String { ChoresConfig.groceryEntityId }
+    public static var groceryListEntityId: String { InventoryConfig.groceryEntityId }
 
     /// Per-operation deadlines.
     public struct Timeouts: Equatable, Sendable {

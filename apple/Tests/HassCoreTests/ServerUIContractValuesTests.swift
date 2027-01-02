@@ -21,7 +21,7 @@ private typealias D = ServerUICompositionDocument
         let menu = D.MenuItem(id: "menu", label: "Menu", icon: icon, visibility: .always)
         let button = D.ChromeButton(id: "button", label: "B", menuLabel: "B", icon: icon, visibility: .rootOnly, priority: .normal,
                                     rail: .eligible, badge: .none, action: .back)
-        let header = D.ShellHeader(id: "header", visibility: .always, quickLinksAction: .back, profileAction: .back)
+        let header = D.ShellHeader(id: "header", visibility: .always)
         #expect([D.ChromeItem.shellMenu(menu), .button(button), .shellHeader(header)].map(\.id) == ["menu", "button", "header"])
     }
 

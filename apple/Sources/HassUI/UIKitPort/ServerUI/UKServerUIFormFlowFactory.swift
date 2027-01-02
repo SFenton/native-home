@@ -135,14 +135,14 @@ final class UKServerUIFormFlowSession: ServerUISteppedFormSession, UKServerUIFor
         switch authored.control {
         case .choice, .segmented:
             guard let key = authored.key, let definition = flow.engine.flow.draft.first(where: { $0.key == key }), let dynamic = definition.optionsFrom else { return nil }
-            let row = UKTodoPickerRow(title: field.label, identifier: identifier)
+            let row = UKFormPickerRow(title: field.label, identifier: identifier)
             return UKServerUIFormControl(view: row, updatesOnEveryRender: true) { [weak self] _, enabled in
                 guard let self else { return }
                 self.flow.engine.reconcile()
                 let state = self.flow.engine.choiceState(key)
                 let options = self.flow.engine.options(key)
                 let text = self.flow.engine.choiceInvalid(key) ? "This choice is no longer available. Choose again." : state == "loading" ? dynamic.loadingText : state == "empty" ? dynamic.emptyText : state == "error" ? dynamic.errorText : nil
-                row.update(options: options.map { .init($0.label, $0.value) }, selected: self.flow.engine.draft[key]?.string ?? "", placeholder: text) { [weak self] value in self?.flow.engine.set(key, .string(value)) }
+                row.update(options: options.map { .init(id: $0.value, label: $0.label) }, selected: self.flow.engine.draft[key]?.string ?? "", placeholder: text) { [weak self] value in self?.flow.engine.set(key, .string(value)) }
                 row.isUserInteractionEnabled = enabled && !options.isEmpty
             }
         case .stringList(let config):

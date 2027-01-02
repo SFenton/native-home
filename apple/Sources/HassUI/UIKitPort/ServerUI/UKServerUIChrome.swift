@@ -56,15 +56,21 @@ final class UKServerUIChrome {
                     headerDefinition = definition
                     if shellHeader == nil {
                         let header = UKShellHeaderItems(openQuickLinks: { [weak self, weak page] in
-                            guard let page, let action = self?.headerDefinition?.quickLinksAction else { return }
+                            guard let page, let action = self?.headerDefinition?.leading.first?.action else { return }
                             page.renderer?.activate(action, from: page)
                         }, openAccount: { [weak self, weak page] in
-                            guard let page, let action = self?.headerDefinition?.profileAction else { return }
+                            guard let page, let action = self?.headerDefinition?.profile?.action else { return }
                             page.renderer?.activate(action, from: page)
                         })
+                        header.definition = definition
+                        header.runSlot = { [weak self, weak page] id in
+                            guard let page, let h = self?.headerDefinition, let action = (h.leading + h.trailing).first(where: { $0.id == id })?.action else { return }
+                            page.renderer?.activate(action, from: page)
+                        }
                         header.bindAvatar(source.avatar)
                         shellHeader = header
                     }
+                    shellHeader?.definition = definition
                     var state = source.state()
                     state.profileLook = definition.profile?.look ?? .photo
                     if let face = faces[definition.id] { state.badgeText = face.text; state.badgeSpoken = face.spoken }
@@ -78,6 +84,9 @@ final class UKServerUIChrome {
                         next.inVerticalBar = page.context.shell?.inVerticalBar == true
                         next.contentSize = page.traitCollection.preferredContentSizeCategory
                         next.profileLook = definition.profile?.look ?? .photo
+                        for slot in definition.leading + definition.trailing {
+                            if case .face(let text, let spoken) = ServerUILooks.badgeFace(slot.badge, in: renderer.reader()) { shellHeader?.setBadge(slot.id, text: text, spoken: spoken) }
+                        }
                         if case .face(let text, let spoken) = ServerUILooks.badgeFace(definition.profile?.badge, in: renderer.reader()) {
                             self.faces[definition.id] = (text, spoken)
                         }
