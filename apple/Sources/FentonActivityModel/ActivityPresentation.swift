@@ -5,25 +5,14 @@ import Foundation
 /// The containing publication must first pass its bounded, duplicate-key-aware parser. A target
 /// delivers this projection only after the native publication transaction accepts it.
 public struct ActivityPresentation: Codable, Equatable, Sendable {
-    /// Supported glyphs for a job, independent of the engine's control semantics.
-    public enum Glyph: String, Codable, Sendable {
-        case fan, dishwasher, dryer, washer, vacuum, generic
-        case hotFlash = "hot_flash"
-    }
-
-    /// Existing activity color families.
-    public enum Tint: String, Codable, Sendable {
-        case engine, neutral, air, cleaning, water, cooling
-    }
-
     public let id: String
     public let jobId: String
     public let title: String
-    public let glyph: Glyph
-    public let tint: Tint
+    public let symbol: String
+    public let tint: ActivityTint
 
     private enum Keys: String, CodingKey, CaseIterable {
-        case id, jobId, type, title, glyph, tint, source, privacy, updates, intents
+        case id, jobId, type, title, symbol, tint, source, privacy, updates, intents
     }
     private struct AnyKey: CodingKey {
         let stringValue: String
@@ -64,8 +53,10 @@ public struct ActivityPresentation: Codable, Equatable, Sendable {
         self.id = id
         self.jobId = jobId
         self.title = title
-        self.glyph = try values.decode(Glyph.self, forKey: .glyph)
-        self.tint = try values.decode(Tint.self, forKey: .tint)
+        self.symbol = try values.decode(String.self, forKey: .symbol)
+        guard ActivitySymbol.isValid(symbol) else { throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Invalid activity symbol")) }
+        self.tint = try values.decode(ActivityTint.self, forKey: .tint)
+        guard let rawTint = try? values.decode(String.self, forKey: .tint), ActivityTint(rawTint) != nil else { throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Invalid activity tint")) }
     }
 
     /// Encodes the value to its wire form.
@@ -74,7 +65,7 @@ public struct ActivityPresentation: Codable, Equatable, Sendable {
         try values.encode(id, forKey: .id)
         try values.encode(jobId, forKey: .jobId)
         try values.encode(title, forKey: .title)
-        try values.encode(glyph, forKey: .glyph)
+        try values.encode(symbol, forKey: .symbol)
         try values.encode(tint, forKey: .tint)
         try values.encode("activity-presentation@1", forKey: .type)
         try values.encode("activity-engine@1", forKey: .source)

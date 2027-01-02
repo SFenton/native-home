@@ -3,13 +3,11 @@ import Foundation
 import ActivityKit
 #endif
 
-/// A job's static attributes (`.agents/platforms/apple/live-activities-per-job.md` §3). The Swift type name is the wire
+/// A job's static attributes (`.agents/platforms/apple/live-activities.md` §3). The Swift type name is the wire
 /// `attributes-type` (`HomeActivityAttributes`), and a push-to-start token is per type, so renaming it orphans every
 /// token already registered. One activity carries one job (a fan timer, the dishwasher, one vacuum room); its tag is
 /// `job.<id>`.
 public struct HomeActivityAttributes: Codable, Hashable, Sendable {
-    /// The Phase 1 aggregate tag; also the default when a push sends no tag.
-    public static let homeTag = "fenton-home"
     /// The prefix of a per-job tag (`job.fan.demo_fan`).
     public static let jobTagPrefix = "job."
     /// The `attributes-type` the relay sends.
@@ -24,19 +22,16 @@ public struct HomeActivityAttributes: Codable, Hashable, Sendable {
     public var tag: String
     /// The device ("Main Floor Vacuum"). It never changes for the life of the activity.
     public var title: String
-    /// `fan`, `dishwasher`, `dryer`, `washer`, `vacuum`, `problem`, `generic` (or Phase 1's `home`).
-    public var kind: String
-    /// A glyph id from the app's own set (``ActivityGlyph``), not an SF Symbol name.
+    /// A glyph id from the app's own set (``ActivitySymbol``), not an SF Symbol name.
     public var symbol: String
     /// A `ColorFamily` raw value (`air`, `cleaning`, `water`).
     public var tint: String
 
     /// Creates attributes.
-    public init(tag: String = HomeActivityAttributes.homeTag, title: String = "Home", kind: String = "home",
-                symbol: String = "", tint: String = "neutral") {
+    public init(tag: String = "job.custom", title: String? = nil,
+                symbol: String = "circle.dashed", tint: String = "neutral") {
         self.tag = tag
-        self.title = title
-        self.kind = kind
+        self.title = title ?? tag
         self.symbol = symbol
         self.tint = tint
     }
@@ -44,17 +39,15 @@ public struct HomeActivityAttributes: Codable, Hashable, Sendable {
     /// Attributes decode with defaults so a Phase 1 push that sends only `tag`, `title` and `kind` still starts an activity.
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        tag = try container.decodeIfPresent(String.self, forKey: .tag) ?? Self.homeTag
-        title = try container.decodeIfPresent(String.self, forKey: .title) ?? "Home"
-        kind = try container.decodeIfPresent(String.self, forKey: .kind) ?? "home"
-        symbol = try container.decodeIfPresent(String.self, forKey: .symbol) ?? ""
+        guard let tag = try container.decodeIfPresent(String.self, forKey: .tag), tag.hasPrefix(Self.jobTagPrefix), tag.range(of: #"^job\.[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$"#, options: .regularExpression) == tag.startIndex..<tag.endIndex else { throw DecodingError.keyNotFound(CodingKeys.tag, .init(codingPath: decoder.codingPath, debugDescription: "Invalid activity tag")) }; self.tag = tag
+        title = try container.decodeIfPresent(String.self, forKey: .title) ?? tag
+        guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, title.utf16.count <= Self.maxTitleLength, !title.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains) else { throw DecodingError.dataCorruptedError(forKey: .title, in: container, debugDescription: "Invalid activity title") }
+        symbol = try container.decodeIfPresent(String.self, forKey: .symbol) ?? ActivitySymbol.fallback
         tint = try container.decodeIfPresent(String.self, forKey: .tint) ?? "neutral"
     }
 
-    private enum CodingKeys: String, CodingKey { case tag, title, kind, symbol, tint }
+    private enum CodingKeys: String, CodingKey { case tag, title, symbol, tint }
 
-    /// The device glyph: ``symbol`` when this build knows it, else the one for ``kind``.
-    public var glyph: ActivityGlyph { ActivityGlyph(symbol: symbol, kind: kind) }
 
     /// The job id the engine's control map is keyed by: the tag without `job.` (`fan.demo_fan`).
     public var jobID: String { Self.jobID(forTag: tag) }

@@ -47,6 +47,8 @@ public final class PushCoordinator {
     /// ``PushLink/migrationPrefixes`` while the publication authors none.
     @ObservationIgnored public private(set) var linkPrefixes: [String]?
 
+    @ObservationIgnored private var linkPrefixesKnown = false
+    @ObservationIgnored private var heldLink: String?
     @ObservationIgnored private let platform: PushPlatform
     @ObservationIgnored private var server: HassServer?
     @ObservationIgnored private var requestID = 0
@@ -154,6 +156,8 @@ public final class PushCoordinator {
         server = nil
         pendingRequest = nil
         linkPrefixes = nil
+        linkPrefixesKnown = false
+        heldLink = nil
         isConnected = false
     }
 
@@ -245,8 +249,11 @@ public final class PushCoordinator {
     /// before is read again, because its first segment may now mean something else.
     /// - Parameter prefixes: The authored slugs.
     func updateLinkPrefixes(_ prefixes: [String]?) {
-        guard prefixes != linkPrefixes else { return }
+        let changed = prefixes != linkPrefixes
         linkPrefixes = prefixes
+        linkPrefixesKnown = true
+        if let held = heldLink { heldLink = nil; open(link: held) }
+        guard changed else { return }
         guard let request = pendingRequest, let link = request.link else { return }
         if case let .dashboard(route)? = PushLink(link, server: server, prefixes: prefixes) {
             if route != request.route { pendingRequest = PushNavigationRequest(id: request.id, route: route, link: link) }
@@ -258,6 +265,11 @@ public final class PushCoordinator {
 
     /// Opens a notification link: an app page, Home Assistant's own page, or another site.
     func open(link: String) {
+        if !linkPrefixesKnown {
+            if let host = URLComponents(string: link)?.host {
+                if let server, host.lowercased() == server.baseURL.host?.lowercased() { heldLink = link; return }
+            } else { heldLink = link; return }
+        }
         switch PushLink(link, server: server, prefixes: linkPrefixes) {
         case let .dashboard(route)?:
             requestID += 1

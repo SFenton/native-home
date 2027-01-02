@@ -2,7 +2,7 @@ import Foundation
 
 /// What one activity shows, decided once from its attributes and content so every surface (Lock Screen, the three
 /// island presentations, StandBy, the Smart Stack) agrees and the rules are tested without drawing
-/// (`.agents/platforms/apple/live-activities-per-job.md` §8).
+/// (`.agents/platforms/apple/live-activities.md` §8).
 ///
 /// The views only translate a card into pixels. They add no rule of their own.
 public struct ActivityCard: Equatable, Sendable {
@@ -12,8 +12,8 @@ public struct ActivityCard: Equatable, Sendable {
     public enum Style: Equatable, Sendable {
         /// The job card: a ring, the title, the big figure and up to two buttons.
         case job
-        /// The problem card: a severity circle, the problem and an instruction, and up to three buttons.
-        case problem(ActivityProblem.Severity)
+        /// The attention card: a severity circle, the attention and an instruction, and up to three buttons.
+        case attention(ActivityAttention.Severity)
     }
 
     /// The big figure.
@@ -57,14 +57,11 @@ public struct ActivityCard: Equatable, Sendable {
         /// What VoiceOver reads: "Stop Guest Bath Fan".
         public var accessibilityLabel: String
         /// The glyph of a vacuum's 44 pt round icon button (Pause, Resume, Dock); nil for a text pill.
-        public var icon: Icon?
+        public var icon: String?
 
         public var id: String { control.id }
 
-        /// A round icon button's glyph.
-        public enum Icon: Equatable, Sendable {
-            case pause, play, dock
-        }
+
     }
 
     /// The thin bar under the value: a time range that fills itself, a reported fraction, or a finished job's full bar.
@@ -81,8 +78,8 @@ public struct ActivityCard: Equatable, Sendable {
         case timer(template: String)
         /// A word: the card's `short`, a percentage, or a text value.
         case label(String)
-        /// A problem's one word ("Stuck").
-        case problem(String)
+        /// A attention's one word ("Stuck").
+        case attention(String)
         /// A finished job's check.
         case complete
         /// Nothing.
@@ -146,7 +143,7 @@ public struct ActivityCard: Equatable, Sendable {
     /// The one word the compact island shows when the card has no time, or nil.
     public var short: String? { state.short.flatMap { $0.isEmpty ? nil : $0 } }
     /// The device glyph.
-    public var glyph: ActivityGlyph { presentation.map { ActivityGlyph(wire: $0.glyph.rawValue) } ?? attributes.glyph }
+    public var symbol: String { presentation?.symbol ?? attributes.symbol }
     /// The `ColorFamily` raw value that tints the card.
     public var tint: String {
         guard let presentation, presentation.tint != .engine else { return attributes.tint }
@@ -154,12 +151,12 @@ public struct ActivityCard: Equatable, Sendable {
     }
     /// The layout.
     public var style: Style {
-        if state.phase == .problem, let problem = state.problem { return .problem(problem.severity) }
+        if state.phase == .attention, let attention = state.attention { return .attention(attention.severity) }
         return .job
     }
-    /// The problem, when the card is a problem card.
-    public var problem: ActivityProblem? {
-        if case .problem = style { return state.problem }
+    /// The attention, when the card is a attention card.
+    public var attention: ActivityAttention? {
+        if case .attention = style { return state.attention }
         return nil
     }
     /// Paused: the ring dims and the time stops.
@@ -188,25 +185,20 @@ public struct ActivityCard: Equatable, Sendable {
     // MARK: - Controls
 
     /// The buttons to draw, in order. None while a press is pending, none on a finished card, and at most two on a job
-    /// card (three on a problem card, whose last is Done).
+    /// card (three on a attention card, whose last is Done).
     public var buttons: [Button] {
         if pendingLabel != nil || isComplete { return [] }
-        let limit = problem == nil ? HomeActivityState.maxControls : HomeActivityState.maxProblemControls
-        return state.controls.prefix(limit).enumerated().map { index, control in
+        let limit = attention == nil ? HomeActivityState.maxControls : HomeActivityState.maxAttentionControls
+        return state.controls.filter { ActivityControl.isSafeFromLockScreen($0.id) }.prefix(limit).enumerated().map { index, control in
             Button(control: control, isPrimary: index == 0 || control.role == .primary,
                    accessibilityLabel: "\(control.title) \(deviceTitle)", icon: icon(for: control))
         }
     }
 
-    /// A vacuum's job card draws Pause, Resume and Dock as round icon buttons; everything else is a text pill.
-    private func icon(for control: ActivityControl) -> Button.Icon? {
-        guard style == .job, attributes.glyph == .vacuum else { return nil }
-        switch control.id {
-        case "pause": return .pause
-        case "resume": return .play
-        case "dock": return .dock
-        default: return nil
-        }
+    /// Icon buttons use only symbols offered on the wire and available on this platform.
+    private func icon(for control: ActivityControl) -> String? {
+        guard style == .job, let symbol = control.symbol, ActivitySymbol.isAvailable(symbol) else { return nil }
+        return symbol
     }
 
     /// The buttons the island's bottom region shows: the first two.
@@ -224,8 +216,8 @@ public struct ActivityCard: Equatable, Sendable {
             return .countdown(range, showsHours: range.upperBound.timeIntervalSince(now) >= 3600, estimated: value.estimated)
         case .countup:
             if isPaused {
-                // The engine freezes the time with `paused_elapsed_s`; without it the time so far stands in.
-                let elapsed = value.pausedElapsedS ?? value.startDate.map { now.timeIntervalSince($0) }
+                // The engine freezes the time with `pausedElapsed`; without it the time so far stands in.
+                let elapsed = value.pausedElapsed ?? value.startDate.map { now.timeIntervalSince($0) }
                 return elapsed.map { .frozen(seconds: Int(max(0, $0).rounded(.down))) } ?? .none
             }
             guard let start = value.startDate else { return .none }
@@ -268,7 +260,7 @@ public struct ActivityCard: Equatable, Sendable {
 
     /// What the compact island's trailing side holds.
     public var compactTrailing: CompactTrailing {
-        if let problem { return .problem(problem.compactLabel) }
+        if let attention { return .attention(short ?? (attention.severity == .critical ? "Help" : "Check")) }
         switch figure {
         case .complete: return .complete
         case let .countdown(_, showsHours, _): return .timer(template: Self.compactTemplate(hours: showsHours))
@@ -295,12 +287,12 @@ public struct ActivityCard: Equatable, Sendable {
         }
     }
 
-    /// The whole card as one phrase for contexts that cannot hold a live `Text` (the island, the Smart Stack). A problem
+    /// The whole card as one phrase for contexts that cannot hold a live `Text` (the island, the Smart Stack). A attention
     /// card reads "Main Floor Vacuum, needs help: Stuck in Kitchen. Move it somewhere flat, then tap Resume."
     public var spokenSummary: String {
-        if let problem {
-            var parts = ["\(deviceTitle), \(problem.severity.spokenPhrase): \(problem.problem). \(problem.message)"]
-            parts.append(contentsOf: problem.chips)
+        if let attention {
+            var parts = ["\(deviceTitle), \(attention.severity.spokenPhrase): \(attention.title). \(attention.message)"]
+            parts.append(contentsOf: attention.chips)
             return parts.joined(separator: ", ")
         }
         var parts = [title]

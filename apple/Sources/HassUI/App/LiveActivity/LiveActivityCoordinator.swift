@@ -3,7 +3,7 @@ import Foundation
 import HassCore
 import Observation
 
-/// The Live Activities for the signed-in session (`.agents/platforms/apple/live-activities-per-job.md` §2).
+/// The Live Activities for the signed-in session (`.agents/platforms/apple/live-activities.md` §2).
 ///
 /// Home Assistant's `fenton_home` engine is the only writer of job content, so this coordinator does only what the phone
 /// must:

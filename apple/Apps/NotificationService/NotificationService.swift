@@ -30,7 +30,7 @@ final class NotificationService: UNNotificationServiceExtension {
                                   threadIdentifier: content.threadIdentifier, server: credentials?.server)
         plan.apply(to: content)
         trace.record("service: category \(content.categoryIdentifier), \(payload.actions.count) actions, "
-            + "entity \(payload.entityID ?? "-"), signed in \(credentials != nil), attachment \(plan.attachment?.url.path ?? "-")")
+            + "entity \(payload.media?.entityId ?? "-"), signed in \(credentials != nil), attachment \(plan.attachment?.url.path ?? "-")")
         state.begin(content, handler: contentHandler)
         let state = state
         state.task = Task {

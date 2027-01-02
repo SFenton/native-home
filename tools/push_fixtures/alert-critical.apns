@@ -1,0 +1,18 @@
+{
+  "aps": {
+    "alert": {
+      "body": "Demo",
+      "title": "Demo"
+    },
+    "sound": {
+      "critical": 1,
+      "name": "default",
+      "volume": 1.0
+    },
+    "interruption-level": "critical"
+  },
+  "fenton": {
+    "v": 2,
+    "tag": "demo"
+  }
+}

@@ -25,23 +25,15 @@ public struct HomeAssistantPushClient: Sendable {
     }
 
     static let configPath = "/api/fenton_home/config"
-    /// The path the integration served before it became the S+H Home Integration (`fenton_push`); servers that have
-    /// not upgraded only answer here.
-    static let legacyConfigPath = "/api/fenton_push/config"
     /// Removes a `mobile_app` registration (S+H Home Integration 1.1).
     static let unregisterPath = "/api/fenton_home/devices/unregister"
     static let registrationsPath = "/api/mobile_app/registrations"
 
-    /// Reads the integration's config from `/api/fenton_home/config`, falling back to the pre-rename
-    /// `/api/fenton_push/config` only when the new path answers 404 (a server that has not upgraded). Any other
-    /// failure on the new path is reported as is and does not fall back.
-    /// - Returns: The config, or nil when neither path exists (the integration is not installed); the phone then
+    /// Reads the integration's config from `/api/fenton_home/config`.
+    /// - Returns: The config, or nil when the path does not exist (the integration is not installed); the phone then
     ///   registers without push details.
     public func config() async throws -> PushConfig? {
-        var (data, response) = try await send(try await authorized("GET", Self.configPath))
-        if response.statusCode == 404 {
-            (data, response) = try await send(try await authorized("GET", Self.legacyConfigPath))
-        }
+        let (data, response) = try await send(try await authorized("GET", Self.configPath))
         if response.statusCode == 404 { return nil }
         guard (200..<300).contains(response.statusCode) else { throw PushClientError.status(response.statusCode) }
         return PushConfig(json: data)

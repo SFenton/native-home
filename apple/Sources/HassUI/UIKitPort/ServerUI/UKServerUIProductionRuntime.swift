@@ -383,6 +383,12 @@ final class UKServerUIProductionRuntime {
             // `verifyIdentity`, which asks the server again, instead of being refused.
             if store.userID == nil, case .published = event { return }
             await store.apply(event)
+            if store.current == nil {
+                switch event {
+                case .unpublished, .incompatible, .invalid: self.session?.publicationSettledWithoutExtensions()
+                case .published: break
+                }
+            }
             self.resumeAnswerWaiters(.answered)
         }
     }

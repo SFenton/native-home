@@ -3,39 +3,28 @@ import Foundation
 /// A control was pressed and Home Assistant has not confirmed it (`pending` on the wire).
 ///
 /// Written **only by the app** (`HomeActivityActionHandler`), never by the engine, so any push from Home Assistant
-/// clears it (`.agents/platforms/apple/live-activities-per-job.md` §7).
+/// clears it (`.agents/platforms/apple/live-activities.md` §7).
 public struct ActivityPending: Codable, Hashable, Sendable {
     /// The control that was pressed (`stop`).
     public var control: String
     /// What the card says in place of the buttons ("Stopping…").
     public var label: String
     /// When the press happened, whole Unix seconds.
-    public var sinceTs: Double
+    public var sinceAt: Double
 
     /// Creates a pending state.
-    public init(control: String, label: String, sinceTs: Double) {
+    public init(control: String, label: String, sinceAt: Double) {
         self.control = control
         self.label = label
-        self.sinceTs = sinceTs
+        self.sinceAt = sinceAt
     }
 
     private enum CodingKeys: String, CodingKey {
         case control, label
-        case sinceTs = "since_ts"
+        case sinceAt
     }
 
-    /// The words for a control: "Stopping…", "Pausing…", "Resuming…", "Docking…", "Completing…".
-    public static func label(forControl control: String) -> String {
-        switch control {
-        case "stop", "cancel", "cancel_timer": "Stopping…"
-        case "pause": "Pausing…"
-        case "resume": "Resuming…"
-        case "dock": "Docking…"
-        case "done": "Completing…"
-        case "try_again": "Trying again…"
-        default: "Working…"
-        }
-    }
+
 }
 
 /// The clock rules for the app's own writes.

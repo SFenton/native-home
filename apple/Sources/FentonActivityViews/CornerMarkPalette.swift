@@ -2,7 +2,7 @@ import FentonActivityModel
 import Foundation
 
 /// The house and heart in a card's corner: 40 pt, no tile, tinted with the foreground colour of the app icon the person
-/// picked in Settings → Appearance → App Icon (`.agents/platforms/apple/live-activities-per-job.md` §8).
+/// picked in Settings → Appearance → App Icon (`.agents/platforms/apple/live-activities.md` §8).
 ///
 /// The app writes the choice to the app group (`ActivityAppIconStore`); the widget reads it and falls back to Navy + Sky.
 /// The colours below mirror `AppIconChoice.glyph` (HassCore, which the widget does not link); a HassUI test compares them

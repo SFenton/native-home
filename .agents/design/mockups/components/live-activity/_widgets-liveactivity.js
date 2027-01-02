@@ -284,11 +284,11 @@
   function up(elapsed) { return { kind: 'countup', elapsed: elapsed }; }
   function S(o) { return Object.assign({ phase: 'running', controls: [] }, o); }
   function clone(x) { return JSON.parse(JSON.stringify(x)); }
-  function fan(left, title) { return { attrs: A('job.fan.guest', title || 'Guest Bath Fan', 'fan', 'fan', 'air'), state: S({ value: down(left, 300), controls: [ct('stop', 'Stop')], url: '/sfenton-react-dash/home?path=guest-bathroom' }) }; }
-  function dish() { return { attrs: A('job.dishwasher', 'Dishwasher', 'dishwasher', 'dishwasher', 'cleaning'), state: S({ value: down(2520, 8000), controls: [ct('stop', 'Stop')], url: '/sfenton-react-dash/home?path=kitchen' }) }; }
-  function laundry(kind, title, elapsed) { return { attrs: A('job.' + kind, title, kind, kind, 'cleaning'), state: S({ value: up(elapsed), url: '/sfenton-react-dash/home?path=laundry' }) }; }
-  function vac(headline, short, tint) { return { attrs: A('job.vacuum.demo_vacuum_1', 'Main Floor Vacuum', 'vacuum', 'vacuum', tint), state: S({ headline: headline, short: short, controls: [ct('pause', 'Pause'), ct('dock', 'Dock', 'secondary')], url: '/sfenton-react-dash/home?path=vacuums' }) }; }
-  function flash(line, remaining) { return { attrs: A('job.hot_flash', 'Hot Flash', 'hot_flash', 'hot_flash', 'cooling'), state: S({ detail: line, value: down(remaining || 760, 140), controls: [ct('stop', 'Stop')], url: '/sfenton-react-dash/home?path=bedroom-1' }) }; }
+  function fan(left, title) { return { attrs: A('job.fan.guest', title || 'Timer', 'fan', 'fan', 'air'), state: S({ value: down(left, 300), controls: [ct('stop', 'Stop')], url: '/demo-dash/home?path=guest-bathroom' }) }; }
+  function dish() { return { attrs: A('job.dishwasher', 'Progress', 'dishwasher', 'dishwasher', 'cleaning'), state: S({ value: down(2520, 8000), controls: [ct('stop', 'Stop')], url: '/demo-dash/home?path=kitchen' }) }; }
+  function laundry(kind, title, elapsed) { return { attrs: A('job.' + kind, title, kind, kind, 'cleaning'), state: S({ value: up(elapsed), url: '/demo-dash/home?path=laundry' }) }; }
+  function vac(headline, short, tint) { return { attrs: A('job.vacuum.demo_vacuum_1', 'Activity', 'vacuum', 'vacuum', tint), state: S({ headline: headline, short: short, controls: [ct('pause', 'Pause'), ct('dock', 'Dock', 'secondary')], url: '/demo-dash/home?path=vacuums' }) }; }
+  function flash(line, remaining) { return { attrs: A('job.hot_flash', 'Status', 'hot_flash', 'hot_flash', 'cooling'), state: S({ detail: line, value: down(remaining || 760, 140), controls: [ct('stop', 'Stop')], url: '/demo-dash/home?path=bedroom-1' }) }; }
   function done(b) { b = clone(b); b.state.phase = 'done'; b.state.value = { kind: 'text', text: 'Complete' }; b.state.progress = 1; b.state.controls = []; return b; }
   function awaiting(b, control) { b = clone(b); b.state.notice = null; b.state.pending = { control: control, label: PEND[control] || 'Working…' }; return b; }
 
@@ -310,16 +310,16 @@
     { code: 'dock.dustbag_blocked', sev: 'warning', icon: 'bag', problem: 'Dust bag full', message: 'Replace the dust bag in the dock.', buttons: [], task: true },
     { code: 'vendor.unknown_error_88', sev: 'critical', icon: 'question', problem: 'Stopped with an error', message: 'Check the robot, then tap Resume.', buttons: [['resume', 'Resume'], ['dock', 'Dock']], task: false, chips: ['Error 88'] },
     { code: 'unmapped.wheel_suspended', sev: 'critical', icon: 'question', problem: 'Stopped with an error', message: 'The robot says “Wheel suspended”. Check it, then tap Resume.', buttons: [['resume', 'Resume'], ['dock', 'Dock']], task: false },
-    { code: 'dishwasher.actionrequired', sev: 'warning', icon: 'door_dish', problem: 'Needs attention', message: "Check the dishwasher's display.", buttons: [], task: false, device: 'Dishwasher', tag: 'job.dishwasher', kind: 'dishwasher', symbol: 'dishwasher' },
-    { code: 'dishwasher.error', sev: 'critical', icon: 'question', problem: 'Stopped with an error', message: "Check the dishwasher's display.", buttons: [], task: false, device: 'Dishwasher', tag: 'job.dishwasher', kind: 'dishwasher', symbol: 'dishwasher' },
-    { code: 'dishwasher.rinse_aid', sev: 'warning', icon: 'water', problem: 'Rinse aid low', message: 'Refill the rinse aid.', buttons: [], task: true, device: 'Dishwasher', tag: 'job.dishwasher', kind: 'dishwasher', symbol: 'dishwasher' },
+    { code: 'dishwasher.actionrequired', sev: 'warning', icon: 'door_dish', problem: 'Needs attention', message: "Check the dishwasher's display.", buttons: [], task: false, device: 'Progress', tag: 'job.dishwasher', kind: 'dishwasher', symbol: 'dishwasher' },
+    { code: 'dishwasher.error', sev: 'critical', icon: 'question', problem: 'Stopped with an error', message: "Check the dishwasher's display.", buttons: [], task: false, device: 'Progress', tag: 'job.dishwasher', kind: 'dishwasher', symbol: 'dishwasher' },
+    { code: 'dishwasher.rinse_aid', sev: 'warning', icon: 'water', problem: 'Rinse aid low', message: 'Refill the rinse aid.', buttons: [], task: true, device: 'Progress', tag: 'job.dishwasher', kind: 'dishwasher', symbol: 'dishwasher' },
   ];
   function problemFx(row, hasTask) {
     var controls = row.buttons.map(function (b) { return ct(b[0], b[1]); });
     if (hasTask) controls.push(ct('done', 'Done'));
-    return { attrs: A(row.tag || 'job.vacuum.demo_vacuum_1', row.device || 'Main Floor Vacuum', row.kind || 'vacuum', row.symbol || 'vacuum', 'cleaning'),
+    return { attrs: A(row.tag || 'job.vacuum.demo_vacuum_1', row.device || 'Activity', row.kind || 'vacuum', row.symbol || 'vacuum', 'cleaning'),
       state: S({ phase: 'problem', value: { kind: 'text', text: row.sev === 'critical' ? 'Needs help' : 'Attention' }, controls: controls,
-        problem: { severity: row.sev, code: row.code, icon: row.icon, problem: row.problem, message: row.message, chips: row.chips || [], taskId: hasTask ? 'task-1042' : null }, url: '/sfenton-react-dash/home?path=vacuums' }) };
+        problem: { severity: row.sev, code: row.code, icon: row.icon, problem: row.problem, message: row.message, chips: row.chips || [], taskId: hasTask ? 'task-1042' : null }, url: '/demo-dash/home?path=vacuums' }) };
   }
   LA.problemSlug = function (row) { return 'problem-' + row.code.replace(/\./g, '-'); };
 
@@ -342,21 +342,21 @@
       case 'dryer': r = laundry('dryer', 'Dryer', 1930); break;
       case 'dryer-estimated': r = laundry('dryer', 'Dryer', 600); r.state.value = { kind: 'countdown', left: 1200, total: 1800, estimated: true }; break;
       case 'dryer-complete': r = done(laundry('dryer', 'Dryer', 1930)); break;
-      case 'washer': r = laundry('washer', 'Washing Machine', 372); break;
-      case 'washer-complete': r = done(laundry('washer', 'Washing Machine', 372)); break;
-      case 'vacuum': r = vac('Vacuuming Kitchen', 'Kitchen', 'cleaning'); break;
+      case 'washer': r = laundry('washer', 'Elapsed', 372); break;
+      case 'washer-complete': r = done(laundry('washer', 'Elapsed', 372)); break;
+      case 'vacuum': r = vac('Working in Zone A', 'Kitchen', 'cleaning'); break;
       case 'vacuum-mopping': r = vac('Mopping Kitchen', 'Kitchen', 'water'); break;
       case 'vacuum-cleaning': r = vac('Cleaning Living Room', 'Living Rm', 'cleaning'); break;
       case 'vacuum-drawn': r = vac('Cleaning Main Floor area', 'Area', 'cleaning'); break;
       case 'vacuum-long': r = vac('Vacuuming Bedroom 1 Closet', 'Closet', 'cleaning'); break;
-      case 'vacuum-paused': r = vac('Paused in Kitchen', 'Paused', 'cleaning'); r.state.phase = 'paused'; r.state.controls = [ct('resume', 'Resume'), ct('dock', 'Dock', 'secondary')]; break;
-      case 'hotflash-cooling': r = flash('Your side'); r.state.value = { kind: 'text', text: 'Cooling' }; r.state.progress = 0.45; break;
-      case 'hotflash-holding': r = flash('Your side'); break;
+      case 'vacuum-paused': r = vac('Paused in Zone A', 'Paused', 'cleaning'); r.state.phase = 'paused'; r.state.controls = [ct('resume', 'Resume'), ct('dock', 'Dock', 'secondary')]; break;
+      case 'hotflash-cooling': r = flash('Zone A'); r.state.value = { kind: 'text', text: 'Cooling' }; r.state.progress = 0.45; break;
+      case 'hotflash-holding': r = flash('Zone A'); break;
       case 'hotflash-alex-bysam': r = flash("Alex's side · started by Samuel"); break;
-      case 'hotflash-bysam': r = flash('Your side · by Sam'); break;
-      case 'hotflash-byhome': r = flash('Your side · by Home'); break;
-      case 'hotflash-wholebed': r = flash('Whole bed', 845); break;
-      case 'hotflash-complete': r = done(flash('Your side')); break;
+      case 'hotflash-bysam': r = flash('Zone A · by Sam'); break;
+      case 'hotflash-byhome': r = flash('Zone A · by Home'); break;
+      case 'hotflash-wholebed': r = flash('All zones', 845); break;
+      case 'hotflash-complete': r = done(flash('Zone A')); break;
       case 'problem-completing': r = problemFx(LA.PROBLEMS[0], true); r = awaiting(r, 'done'); break;
       case 'problem-notice': r = problemFx(LA.PROBLEMS[8], true); r.state.notice = "Couldn't resume. Try again."; break;
       case 'problem-notice-stuck': r = problemFx(LA.PROBLEMS[0], true); r.state.notice = "Couldn't reach Home"; break;

@@ -59,7 +59,7 @@
     var rows = [['Title', '17 pt headline (semibold), wraps to 2 lines; 16 pt fixed in the island', 'ActivityFontModifier relativeTo .headline'], ['Figure', '32 pt semibold, monospaced digits, 0.8 scale floor (0.5 for a word)', 'relativeTo .largeTitle'],
       ['Big line (vacuum)', '24 pt semibold, white even when paused, up to 2 lines', 'relativeTo .title'], ['Compact time', '15 pt semibold monospaced (.subheadline), rigid template width', 'island, capped at xxxLarge'],
       ['Compact word', '13 pt semibold (.footnote), at most 56 pt wide', 'island'], ['Notice', 'subheadline semibold, #FFD59A, 2 lines', 'in place of the figure for one update'],
-      ['Buttons', 'subheadline semibold', 'pill label'], ['Problem', 'device headline, problem subheadline semibold in the light tint, instruction subheadline at 82% white', 'ProblemCardView']];
+      ['Buttons', 'subheadline semibold', 'pill label'], ['Problem', 'device headline, problem subheadline semibold in the light tint, instruction subheadline at 82% white', 'AttentionCardView']];
     return panel('Type', null, h('div', { style: { background: '#14161c', borderRadius: '16px', padding: '14px', overflowX: 'auto' } }, h('table.la-tbl', h('thead', h('tr', ['Role', 'Size', 'Notes'].map(function (t) { return h('th', t); }))), h('tbody', rows.map(function (r) { return h('tr', r.map(function (c) { return h('td', c); })); })))));
   }
   function palette() {
@@ -74,10 +74,10 @@
   Mock.mount({
     kind: 'component', id: 'live-activity-parts', title: 'Live Activity parts (corner mark, glyph, ring, buttons, severity circle)', area: 'live-activity', status: 'shipped', frame: false,
     summary: 'The pieces every Live Activity presentation is built from, in each of their variants.',
-    source: ['apple/Sources/FentonActivityViews/CornerMark.swift', 'apple/Sources/FentonActivityViews/CornerMarkPalette.swift', 'apple/Sources/FentonActivityViews/ActivityHeaderGlyph.swift', 'apple/Sources/FentonActivityViews/ActivityGlyphImage.swift',
+    source: ['apple/Sources/FentonActivityViews/CornerMark.swift', 'apple/Sources/FentonActivityViews/CornerMarkPalette.swift', 'apple/Sources/FentonActivityViews/ActivityHeaderGlyph.swift', 'apple/Sources/FentonActivityViews/ActivitySymbolImage.swift',
       'apple/Sources/FentonActivityViews/ActivityRing.swift', 'apple/Sources/FentonActivityViews/ActivityButtons.swift', 'apple/Sources/FentonActivityViews/SeverityCircle.swift', 'apple/Sources/FentonActivityViews/ActivityFont.swift',
       'apple/Sources/FentonActivityViews/ActivityBar.swift', 'apple/Sources/FentonActivityViews/ActivityStyle.swift'],
-    spec: ['.agents/platforms/apple/live-activities-per-job.md', '.agents/platforms/apple/live-activities.md'],
+    spec: ['.agents/platforms/apple/live-activities.md', '.agents/platforms/apple/live-activities.md'],
     patterns: [],
     hig: ['Live Activities', 'Color', 'Typography'],
     devices: ['iphone'],
@@ -105,7 +105,7 @@
     reviews: {
       date: '2026-10-23',
       hig: [
-        { by: 'apple-hig skill', rule: 'SF Symbols: glyphs match the content', verdict: 'pass', note: 'Each glyph id maps to a named symbol and robotic.vacuum falls back to sparkles before iOS 18 (ActivityGlyphImage.swift:4-36).' },
+        { by: 'apple-hig skill', rule: 'SF Symbols: glyphs match the content', verdict: 'pass', note: 'Each glyph id maps to a named symbol and robotic.vacuum falls back to sparkles before iOS 18 (ActivitySymbolImage.swift:4-36).' },
         { by: 'apple-hig skill', rule: 'Buttons: 44 pt hit area, named for the device', verdict: 'pass', note: 'ActivityButtons.pill sets accessibilityLabel from the card (line 78) and the icon variants are 44 pt circles (lines 82-95).' },
         { by: 'apple-hig skill', rule: 'Color: decoration hidden, text spoken', verdict: 'pass', note: 'Ring, header glyph, severity circle, corner mark and bar are accessibilityHidden (ActivityRing.swift:25; ActivityHeaderGlyph.swift:23; SeverityCircle.swift:15; CornerMark.swift:27; ActivityBar.swift:21).' },
         { by: 'apple-hig skill', rule: 'Typography: small status text', verdict: 'pass', note: 'ActivityButtons status and chips are .footnote.weight(.semibold).' },

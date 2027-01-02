@@ -181,7 +181,7 @@
     "live-activity-problem-card": {
       "description": "Problem card sentences",
       "include": [
-        "LiveActivityJourneyTests/testProblemCard*"
+        "LiveActivityJourneyTests/testProblem*"
       ]
     },
     "live-activity-job-card": {

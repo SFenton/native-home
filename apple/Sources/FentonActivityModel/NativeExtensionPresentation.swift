@@ -7,9 +7,9 @@ public struct NativeExtensionPresentation: Codable, Equatable, Sendable {
     public let type: String
     public let watch: String
     public let routes: [Route]
-    public let cameras: [Camera]
+    public let media: [Media]
     /// The first path segments that mark a link as one of the dashboard's (`/<slug>/home?path=kitchen`). Nil while the
-    /// publication authors none: the app then reads the three slugs the integration has always sent.
+    /// publication authors none: absent means no link is read as the dashboard's.
     public let linkPrefixes: [String]?
 
     /// One authored route: a plain path that push links, Live Activity links, Spotlight and Siri open.
@@ -74,8 +74,8 @@ public struct NativeExtensionPresentation: Codable, Equatable, Sendable {
         public let fragment: String
         public let modalId: String
     }
-    /// The authored camera.
-    public struct Camera: Codable, Equatable, Sendable {
+    /// The authored media.
+    public struct Media: Codable, Equatable, Sendable {
         public let entityId: String
         public let title: String
         public let liveLabel: String
@@ -84,17 +84,17 @@ public struct NativeExtensionPresentation: Codable, Equatable, Sendable {
 
     /// Spotlight/navigation stays in the app. Extensions receive only their presentation needs.
     public var extensionCopy: Self {
-        .init(type: type, watch: watch, routes: [], cameras: cameras, linkPrefixes: nil)
+        .init(type: type, watch: watch, routes: [], media: media, linkPrefixes: nil)
     }
 
     /// Validates unknown fields before Codable can discard them. Core also applies page-reference validation.
     public static func decode(_ data: Data) throws -> Self {
         let json = try ExtensionJSON.object(data, maximum: 32_768)
-        try ExtensionJSON.keys(json, json["linkPrefixes"] == nil ? ["type", "watch", "routes", "cameras"]
-                                                                  : ["type", "watch", "routes", "cameras", "linkPrefixes"])
+        try ExtensionJSON.keys(json, json["linkPrefixes"] == nil ? ["type", "watch", "routes", "media"]
+                                                                  : ["type", "watch", "routes", "media", "linkPrefixes"])
         guard json["type"] as? String == "native-extensions@1", json["watch"] as? String == "stub@1",
               let routes = json["routes"] as? [[String: Any]], routes.count <= 64,
-              let cameras = json["cameras"] as? [[String: Any]], cameras.count <= 32 else { throw ExtensionJSON.Failure.invalid }
+              let media = json["media"] as? [[String: Any]], media.count <= 32 else { throw ExtensionJSON.Failure.invalid }
         for route in routes {
             var keys: Set<String> = ["id", "path", "pageId", "title", "summary", "icon"]
             if route["tabId"] != nil { keys.insert("tabId"); try ExtensionJSON.identifier(route["tabId"]) }
@@ -123,12 +123,12 @@ public struct NativeExtensionPresentation: Codable, Equatable, Sendable {
             try ExtensionJSON.text(route["title"], maximum: 80)
             try ExtensionJSON.text(route["summary"], maximum: 240)
         }
-        for camera in cameras {
-            try ExtensionJSON.keys(camera, ["entityId", "title", "liveLabel", "unavailableLabel"])
-            try ExtensionJSON.text(camera["entityId"], maximum: 160, pattern: "^camera\\.[a-z0-9_]+$")
-            try ExtensionJSON.text(camera["title"], maximum: 80)
-            try ExtensionJSON.text(camera["liveLabel"], maximum: 40)
-            try ExtensionJSON.text(camera["unavailableLabel"], maximum: 80)
+        for media in media {
+            try ExtensionJSON.keys(media, ["entityId", "title", "liveLabel", "unavailableLabel"])
+            try ExtensionJSON.text(media["entityId"], maximum: 160, pattern: "^[a-z][a-z0-9_]*\\.[a-z0-9_]+$")
+            try ExtensionJSON.text(media["title"], maximum: 80)
+            try ExtensionJSON.text(media["liveLabel"], maximum: 40)
+            try ExtensionJSON.text(media["unavailableLabel"], maximum: 80)
         }
         if let prefixes = json["linkPrefixes"] { try pathList(prefixes, maximum: 8, minimum: 1) }
         let value = try JSONDecoder().decode(Self.self, from: data)
@@ -137,7 +137,7 @@ public struct NativeExtensionPresentation: Codable, Equatable, Sendable {
         guard Set(names).count == names.count,
               Set(value.linkPrefixes ?? []).count == (value.linkPrefixes ?? []).count else { throw ExtensionJSON.Failure.invalid }
         guard Set(value.routes.map(\.id)).count == routes.count, Set(value.routes.map(\.path)).count == routes.count,
-              Set(value.cameras.map(\.entityId)).count == cameras.count else { throw ExtensionJSON.Failure.invalid }
+              Set(value.media.map(\.entityId)).count == media.count else { throw ExtensionJSON.Failure.invalid }
         return value
     }
 }

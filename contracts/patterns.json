@@ -2973,6 +2973,45 @@
       },
       "supersedes": [],
       "supersededBy": null
+    },
+    {
+      "id": "live-activities",
+      "title": "Live Activities",
+      "status": "current",
+      "doc": ".agents/patterns/live-activities.md",
+      "summary": "generic activity presentation and default-deny controls.",
+      "keywords": [
+        "activity",
+        "activitykit",
+        "live"
+      ],
+      "web": [],
+      "canonical": {
+        "apple": [
+          {
+            "path": "apple/Sources/FentonActivityModel/HomeActivityAttributes.swift",
+            "symbol": "HomeActivityAttributes"
+          },
+          {
+            "path": "apple/Sources/FentonActivityModel/ActivityCard.swift",
+            "symbol": "ActivityCard"
+          },
+          {
+            "path": "apple/Sources/FentonActivityModel/ActivityControl.swift",
+            "symbol": "ActivityControl"
+          }
+        ]
+      },
+      "owns": [
+        "apple/Sources/FentonActivityModel/**",
+        "apple/Sources/FentonActivityViews/**"
+      ],
+      "guards": [],
+      "related": {
+        "patterns": []
+      },
+      "supersedes": [],
+      "supersededBy": null
     }
   ]
 }

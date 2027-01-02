@@ -310,7 +310,7 @@
           "apple/Sources/": 244
         },
         "hot flash": {
-          "apple/Sources/": 211
+          "apple/Sources/": 173
         },
         "humidifier": {
           "apple/Sources/": 1
@@ -334,7 +334,7 @@
           "apple/Sources/": 553
         },
         "vacuum": {
-          "apple/Sources/": 1271
+          "apple/Sources/": 1212
         },
         "wake light": {
           "apple/Sources/": 292
@@ -350,14 +350,14 @@
           "tools/": 2
         },
         "bathroom fan": {
-          ".agents/": 25,
+          ".agents/": 4,
           ".agents/design/": 102,
           ".agents/patterns/": 11,
           "apple/Apps/": 12,
-          "apple/Sources/": 85,
-          "apple/Tests/": 95,
+          "apple/Sources/": 84,
+          "apple/Tests/": 93,
           "contracts/": 4,
-          "tools/": 16
+          "tools/": 14
         },
         "front yard": {
           ".agents/design/": 56,
@@ -389,7 +389,7 @@
           ".agents/design/": 11,
           ".agents/pages/": 1,
           "apple/Apps/": 4,
-          "apple/Sources/": 2,
+          "apple/Sources/": 1,
           "apple/Tests/": 4
         },
         "office pc": {
@@ -428,12 +428,11 @@
           "apple/Tests/": 4
         },
         "done tick": {
-          ".agents/": 2,
           ".agents/design/": 62,
           ".agents/pages/": 8,
           ".agents/patterns/": 2,
           "apple/Apps/": 7,
-          "apple/Sources/": 76,
+          "apple/Sources/": 74,
           "apple/Tests/": 39,
           "contracts/": 4,
           "tools/": 4
@@ -494,7 +493,7 @@
           "apple/Sources/": 1
         },
         "valetudo": {
-          ".agents/": 2,
+          ".agents/": 1,
           ".agents/design/": 69,
           ".agents/pages/": 19,
           ".agents/patterns/": 23,

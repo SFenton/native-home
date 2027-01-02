@@ -1,0 +1,10 @@
+{
+  "aps": {
+    "content-available": 1
+  },
+  "fenton": {
+    "v": 1,
+    "command": "clear_notification",
+    "tag": "demo"
+  }
+}

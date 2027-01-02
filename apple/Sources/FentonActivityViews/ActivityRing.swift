@@ -81,7 +81,7 @@ struct ActivityRing: View {
                 .font(.system(size: diameter * 0.40, weight: .heavy))
                 .foregroundStyle(style.accent)
         } else {
-            ActivityGlyphImage(glyph: card.glyph, size: diameter * 0.40, color: accent)
+            ActivitySymbolImage(glyph: card.symbol, size: diameter * 0.40, color: accent)
         }
     }
 }

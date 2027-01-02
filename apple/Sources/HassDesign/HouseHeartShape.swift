@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The app icon's house and heart as one `Shape`, with no tile behind it (`.agents/platforms/apple/live-activities-per-job.md`
+/// The app icon's house and heart as one `Shape`, with no tile behind it (`.agents/platforms/apple/live-activities.md`
 /// §8, "Corner mark"). It is the same geometry as ``AppIconArtwork``, filled with one colour.
 ///
 /// The heart sits in a ring cut out of the house, so the ring shows whatever is behind the shape: a card's background,

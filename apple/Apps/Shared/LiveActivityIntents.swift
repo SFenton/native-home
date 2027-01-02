@@ -1,7 +1,7 @@
 import AppIntents
 import FentonActivityModel
 
-// A job card's buttons (`.agents/platforms/apple/live-activities-per-job.md` §7).
+// A job card's buttons (`.agents/platforms/apple/live-activities.md` §7).
 //
 // This file is compiled into BOTH the app and the widget extension. The extension needs the type to draw
 // `Button(intent:)`; a `LiveActivityIntent` runs in the app's process (the system launches the app in the background
@@ -23,7 +23,7 @@ struct JobControlIntent: LiveActivityIntent {
     var control: String
 
     init() {
-        tag = HomeActivityAttributes.homeTag
+        tag = ""
         control = ""
     }
 

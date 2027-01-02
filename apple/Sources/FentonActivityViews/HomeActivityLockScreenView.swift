@@ -1,7 +1,7 @@
 import FentonActivityModel
 import SwiftUI
 
-/// The Lock Screen, banner and StandBy presentation of one activity (`.agents/platforms/apple/live-activities-per-job.md` §8):
+/// The Lock Screen, banner and StandBy presentation of one activity (`.agents/platforms/apple/live-activities.md` §8):
 /// the job card, or the problem card when the device needs help.
 public struct HomeActivityLockScreenView: View {
     private let card: ActivityCard
@@ -21,9 +21,9 @@ public struct HomeActivityLockScreenView: View {
             switch card.style {
             case .job:
                 JobCardView(card: card, showsMark: !isFullscreen)
-            case .problem:
-                if let problem = card.problem {
-                    ProblemCardView(card: card, problem: problem, showsMark: !isFullscreen)
+            case .attention:
+                if let problem = card.attention {
+                    AttentionCardView(card: card, problem: problem, showsMark: !isFullscreen)
                 }
             }
         }

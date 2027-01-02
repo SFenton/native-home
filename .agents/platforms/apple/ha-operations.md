@@ -43,7 +43,7 @@ The server document carries a schema-2 field the app used to derive from names (
 | Any `packages/*.yaml` | `homeassistant.reload_all` (YAML integrations that support reload). |
 | `configuration.yaml`, anything under `custom_components/`, any other file, a HACS install | Core restart, only after a passing check. |
 
-Prefer a package file under `/config/packages/` over `automations.yaml` for anything the agents own (the Live Activity package is the model: [live-activities-ha-automations](live-activities-ha-automations.md)). A restart takes the house's automations offline for a minute or two: batch config changes into one `apply`, do not restart at night for a cosmetic change, and never restart twice in a row to retry.
+Prefer a package file under `/config/packages/` over `automations.yaml` for anything the agents own (Live Activities are configured in `/config/fenton_home/live_activities.yaml`: [live-activities](live-activities.md)). A restart takes the house's automations offline for a minute or two: batch config changes into one `apply`, do not restart at night for a cosmetic change, and never restart twice in a row to retry.
 
 ## The log
 
@@ -61,3 +61,5 @@ Locks, alarm panels, garage doors and sirens use the same path (backup, check, l
 - One purpose per change, a real `--reason`, and after a restart confirm Core is back (`tools/ha_change.py check`, then one entity read) before the next step.
 - Core/Supervisor updates, OS updates, add-on installs or removals and network settings are not covered here: file them for the owner.
 - A server fix ships with what it needs on the app side in the same issue, and the resolution says which side changed.
+
+Live Activity definitions are administrator-owned `/config/fenton_home/live_activities.yaml`; publication holds presentation only. Never mutate live house data for tests or captures.

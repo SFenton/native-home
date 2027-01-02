@@ -5,7 +5,7 @@ import HassDesign
 import SwiftUI
 import UIKit
 
-/// Gallery page for the Live Activity cards (`.agents/platforms/apple/live-activities-per-job.md` §11): the Lock Screen
+/// Gallery page for the Live Activity cards (`.agents/platforms/apple/live-activities.md` §11): the Lock Screen
 /// card, the Dynamic Island presentations and the small family, drawn by the same views the widget extension uses over
 /// fixture content, with buttons that behave like the real ones (a press shows "Stopping…") and record their press.
 ///
@@ -46,13 +46,13 @@ struct LiveActivityGallery: View {
         let name = environment["FENTON_GALLERY_SCENARIO"] ?? "stack"
         showsIslandWidths = name == "island-widths"
         showsCompactWidths = name == "compact-widths"
-        isGroup = HomeActivityFixtures.groups[name] != nil || name == "catalog"
+        isGroup = (HomeActivityFixtures.groups[name] != nil && !name.hasSuffix("-single")) || name == "catalog"
         let loaded = if name == "catalog" {
             HomeActivityFixtures.groups.keys.sorted().flatMap { HomeActivityFixtures.fixtures(fromLaunchValue: $0) }
         } else if showsIslandWidths {
-            [HomeActivityFixtures.fixture("fan-long")].compactMap { $0 }
+            [HomeActivityFixtures.fixture("countdown-hours")].compactMap { $0 }
         } else if showsCompactWidths {
-            ["dishwasher", "dishwasher-long", "vacuum", "vacuum-long"].compactMap { HomeActivityFixtures.fixture($0) }
+            ["countdown", "countdown-hours", "headline", "headline-long"].compactMap { HomeActivityFixtures.fixture($0) }
         } else {
             HomeActivityFixtures.fixtures(fromLaunchValue: name)
         }

@@ -211,6 +211,7 @@ struct PushCoordinatorTests {
         let probe = PlatformProbe()
         let push = PushCoordinator(platform: probe.platform, store: InMemoryMobileAppRegistrationStore(), transport: StubHTTPTransport([]))
         push.sessionStarted(server: server) { "token" }
+        push.updateLinkPrefixes(["sfenton-react-dash"])
         let info = userInfo([
             "tag": "door", "url": "/sfenton-react-dash/home?path=security#camera-front-door",
             "actions": [["action": "OPEN_GARAGE", "title": "Garage", "uri": "/sfenton-react-dash/home?path=garage"],
@@ -303,6 +304,7 @@ struct PushNavigationTests {
     private func coordinator() -> PushCoordinator {
         let push = PushCoordinator(platform: PlatformProbe().platform, store: InMemoryMobileAppRegistrationStore(), transport: StubHTTPTransport([]))
         push.sessionStarted(server: server) { "token" }
+        push.updateLinkPrefixes(["sfenton-react-dash"])
         return push
     }
 
@@ -332,17 +334,18 @@ struct PushNavigationTests {
         let probe = PlatformProbe()
         let push = PushCoordinator(platform: probe.platform, store: InMemoryMobileAppRegistrationStore(), transport: StubHTTPTransport([]))
         push.sessionStarted(server: server) { "token" }
-        // Before a publication: the migration slugs read.
+        // Before a publication, same-server links are held.
         push.open(link: "/my-dash/home?path=kitchen")
         #expect(push.pendingRequest == nil, "an unknown slug is a Home Assistant page, opened outside the app")
-        #expect(probe.opened.map(\.path) == ["/my-dash/home"])
+        #expect(probe.opened.isEmpty)
         push.open(link: "/sfenton-react-dash/home?path=kitchen")
+        push.updateLinkPrefixes(["sfenton-react-dash"])
         let request = try #require(push.pendingRequest)
         #expect(request.link == "/sfenton-react-dash/home?path=kitchen")
         // The accepted publication authors its own slugs: the pending link is read again, now as a Home Assistant page.
         push.updateLinkPrefixes(["my-dash"])
         #expect(push.pendingRequest == nil)
-        #expect(probe.opened.map(\.path) == ["/my-dash/home", "/sfenton-react-dash/home"])
+        #expect(probe.opened.map(\.path) == ["/sfenton-react-dash/home"])
         push.open(link: "/my-dash/home?path=kitchen")
         #expect(push.pendingRequest?.route == RouteRequest(path: "kitchen"))
         // A later publication that authors none returns to the migration default and keeps a link that still reads the same.

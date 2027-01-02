@@ -3,7 +3,7 @@
 > **What:** the pieces every Live Activity presentation is built from. **Read when:** you change a glyph, the ring, a button, the bar, the corner mark colours or the type scale.
 
 - Mockup: [live-activity-parts.html](live-activity-parts.html) · status shipped · reviewed 2026-10-23
-- Source: `apple/Sources/FentonActivityViews/CornerMark.swift`, `CornerMarkPalette.swift`, `ActivityHeaderGlyph.swift`, `ActivityGlyphImage.swift`, `ActivityRing.swift`, `ActivityButtons.swift`, `SeverityCircle.swift`, `ActivityFont.swift`, `ActivityBar.swift`, `ActivityStyle.swift` · Spec: `.agents/platforms/apple/live-activities-per-job.md`, `live-activities.md` · Patterns: none
+- Source: `apple/Sources/FentonActivityViews/CornerMark.swift`, `CornerMarkPalette.swift`, `ActivityHeaderGlyph.swift`, `ActivitySymbolImage.swift`, `ActivityRing.swift`, `ActivityButtons.swift`, `SeverityCircle.swift`, `ActivityFont.swift`, `ActivityBar.swift`, `ActivityStyle.swift` · Spec: `.agents/platforms/apple/live-activities.md`, `live-activities.md` · Patterns: none
 - States covered: default (corner mark, 8 icon colours), glyphs, ring, severity, buttons, bar, type, palette, ax5
 - Motion: none of its own
 - Devices: iPhone (the parts are device independent)

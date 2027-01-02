@@ -84,3 +84,7 @@ The role identities' GitHub App private keys live at `~/.config/fenton-hass/gith
 ## Web frontend hand-off
 
 The Home Assistant settings modal opens `/config` and `/profile` signed in: `FrontendSession` stores the current tokens as `localStorage.hassTokens` (same shape and `clientId` the frontend uses) at document start, only on the server origin, in a non-persistent web data store. See [settings](../../pages/settings/ios.md).
+
+## OAuth identity
+
+`HASS_OAUTH_CLIENT_ID` is a project build setting exposed in the app and both notification extensions. The hosted bundle test verifies all three; Swift tests use the neutral fallback. `HassLoginFlow` and `FrontendSession` accept injected identities.

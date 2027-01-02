@@ -30,10 +30,17 @@ public struct HassServer: Codable, Hashable, Sendable {
 
     /// OAuth `client_id` the app presents. Home Assistant requires a URL; it does not need to resolve
     /// because ``redirectURI`` shares its host (see `.agents/platforms/apple/auth.md`).
-    public static let clientID = "https://home.sfenton.app/"
+    public static let clientID = oauthClientID()
 
     /// OAuth `redirect_uri`, on the same host as ``clientID``.
-    public static let redirectURI = "https://home.sfenton.app/auth-callback"
+    public static let redirectURI = oauthRedirectURI(clientID: clientID)
+
+    public static let unconfiguredClientID = "https://app.example.com/"
+    public static func oauthClientID(info: [String: Any]? = Bundle.main.infoDictionary) -> String {
+        guard let text = info?["HASS_OAUTH_CLIENT_ID"] as? String, let url = URL(string: text), url.scheme == "https", url.host != nil else { return unconfiguredClientID }
+        return text.hasSuffix("/") ? text : text + "/"
+    }
+    public static func oauthRedirectURI(clientID: String) -> String { clientID + "auth-callback" }
 
     /// Builds an absolute URL for an API path on this server.
     /// - Parameter path: A path such as `/auth/token`.

@@ -1,0 +1,22 @@
+{
+  "aps": {
+    "alert": {
+      "body": "Demo",
+      "title": "Demo"
+    },
+    "sound": "default",
+    "category": "fenton.dynamic",
+    "mutable-content": 1
+  },
+  "fenton": {
+    "v": 2,
+    "tag": "demo",
+    "actions": [
+      {
+        "action": "URI",
+        "title": "Open",
+        "uri": "/demo"
+      }
+    ]
+  }
+}

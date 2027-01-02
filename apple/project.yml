@@ -29,6 +29,7 @@ settings:
     # The sign-in Server field's default (`HassServer.buildDefault`). Empty in the repo and blank in the hosted release
     # artifact build; only a manual testflight_upload.sh passes it on the xcodebuild command line, with HASS_DEFAULT_SERVER set in the owner's shell.
     HASS_DEFAULT_SERVER: ""
+    HASS_OAUTH_CLIENT_ID: "https://home.sfenton.app/"
 targets:
   FentonHome:
     type: application
@@ -94,6 +95,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         HassGitSHA: $(HASS_GIT_SHA)
         HASS_DEFAULT_SERVER: $(HASS_DEFAULT_SERVER)
+        HASS_OAUTH_CLIENT_ID: $(HASS_OAUTH_CLIENT_ID)
         # Export compliance: the app only uses the system's standard HTTPS/TLS (and Home Assistant's websocket over it),
         # which is exempt, so App Store Connect never asks about encryption (`.agents/platforms/apple/testflight.md`).
         ITSAppUsesNonExemptEncryption: false
@@ -171,6 +173,7 @@ targets:
       path: Apps/NotificationService/Info.plist
       properties:
         CFBundleDisplayName: S+H Notifications
+        HASS_OAUTH_CLIENT_ID: $(HASS_OAUTH_CLIENT_ID)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
@@ -202,14 +205,15 @@ targets:
     info:
       path: Apps/NotificationContent/Info.plist
       properties:
-        CFBundleDisplayName: S+H Camera Notifications
+        CFBundleDisplayName: S+H Media Notifications
+        HASS_OAUTH_CLIENT_ID: $(HASS_OAUTH_CLIENT_ID)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.usernotifications.content-extension
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationViewController
           NSExtensionAttributes:
-            UNNotificationExtensionCategory: fenton.camera
+            UNNotificationExtensionCategory: fenton.media
             UNNotificationExtensionInitialContentSizeRatio: 0.5625
             UNNotificationExtensionDefaultContentHidden: false
   FentonHomeWidgets:

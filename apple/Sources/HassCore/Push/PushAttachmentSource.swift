@@ -27,21 +27,22 @@ public struct PushAttachmentSource: Equatable, Sendable {
     ///   - payload: The notification's block.
     ///   - server: The signed-in server; relative paths resolve against it.
     public static func resolve(_ payload: PushPayload, server: HassServer) -> PushAttachmentSource? {
-        if let entity = payload.entityID, entity.hasPrefix("camera."),
-           let escaped = entity.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) {
+        guard let media = payload.media else { return nil }
+        switch media.kind {
+        case .stream:
+            guard let entity = media.entityId, let escaped = entity.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else { return nil }
             return PushAttachmentSource(url: server.url("/api/camera_proxy/\(escaped)"), kind: .image, needsAuthorization: true)
+        case .image, .video, .file:
+            guard let url = media.url else { return nil }
+            let kind: Kind = media.kind == .image ? .image : (media.kind == .video ? .video : .file)
+            return source(url, kind: kind, server: server)
         }
-        let candidates: [(String?, Kind)] = [(payload.image, .image), (payload.video, .video), (payload.attachmentURL, .file)]
-        for case let (value?, kind) in candidates {
-            if let source = source(value, kind: kind, server: server) { return source }
-        }
-        return nil
     }
 
     /// A source for one URL: absolute http(s), or a path on the server.
     static func source(_ value: String, kind: Kind, server: HassServer) -> PushAttachmentSource? {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
+        guard !trimmed.isEmpty, !trimmed.hasPrefix("//") else { return nil }
         if trimmed.hasPrefix("/") {
             guard let url = URL(string: trimmed, relativeTo: server.baseURL)?.absoluteURL else { return nil }
             return PushAttachmentSource(url: url, kind: kind, needsAuthorization: true)

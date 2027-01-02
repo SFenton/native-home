@@ -11,11 +11,13 @@ public struct FrontendSession: Equatable, Sendable {
     public var server: HassServer
     /// Current tokens.
     public var tokens: AuthTokens
+    public var clientID: String
 
     /// Creates a session hand-off.
-    public init(server: HassServer, tokens: AuthTokens) {
+    public init(server: HassServer, tokens: AuthTokens, clientID: String = HassServer.clientID) {
         self.server = server
         self.tokens = tokens
+        self.clientID = clientID
     }
 
     /// The server origin, e.g. `https://homeassistant.example.com` (no trailing slash).
@@ -38,7 +40,7 @@ public struct FrontendSession: Equatable, Sendable {
             expires_in: Int(min(expiresIn, 31_536_000)),
             expires: Int64(expiresMillis),
             hassUrl: origin,
-            clientId: HassServer.clientID
+            clientId: clientID
         )
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]

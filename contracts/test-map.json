@@ -1398,7 +1398,9 @@
     "PushLinkTests",
     "PushConfigTests",
     "HomeAssistantPushClientTests",
-    "MobileAppRegistrarTests"
+    "MobileAppRegistrarTests",
+    "PushPayloadTests",
+    "PushEnrichmentTests"
    ],
    "journeys": []
   },
@@ -1474,7 +1476,8 @@
    "swift": [
     "HassLoginFlow",
     "TokenManager",
-    "RememberedAccount"
+    "RememberedAccount",
+    "OAuthClientTests"
    ],
    "journeys": []
   },
@@ -1496,14 +1499,15 @@
   {
    "prefix": "apple/Sources/FentonActivityModel",
    "swift": [
-    "FentonActivityModelTests"
+    "FentonActivityModelTests",
+    "PushFixtureTests"
    ],
    "journeys": []
   },
   {
    "prefix": "apple/Sources/FentonActivityViews",
    "swift": [
-    "ProblemCardNoticeTests"
+    "AttentionCardNoticeTests"
    ],
    "journeys": [
     "LiveActivityJourneyTests"
@@ -1534,9 +1538,17 @@
   },
   {
    "prefix": "apple/Apps/NotificationContent",
-   "swift": [],
+   "swift": [
+    "PushPayloadTests",
+    "PushEnrichmentTests",
+    "OAuthClientTests",
+    "ServerUIExtensionRouteTests"
+   ],
    "journeys": [
     "PushJourneyTests"
+   ],
+   "hosted": [
+    "BundleConfigurationTests"
    ]
   },
   {
@@ -1561,7 +1573,7 @@
   {
    "prefix": "apple/Tests/HassUITests/ControlProbe.swift",
    "swift": [
-    "ProblemCardNoticeTests"
+    "AttentionCardNoticeTests"
    ],
    "journeys": []
   },
@@ -2980,6 +2992,19 @@
    "hosted": [
     "UKServerUIFormFlowHostedTests"
    ]
+  },
+  {
+   "prefix": "apple/Apps/NotificationContentShared",
+   "swift": [
+    "PushPayloadTests",
+    "PushEnrichmentTests",
+    "OAuthClientTests",
+    "ServerUIExtensionRouteTests"
+   ],
+   "hosted": [
+    "BundleConfigurationTests"
+   ],
+   "journeys": []
   }
  ],
  "changedEnvironment": {

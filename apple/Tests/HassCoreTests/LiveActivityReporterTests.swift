@@ -25,8 +25,8 @@ struct LiveActivityTokenReporterTests {
         return (reporter, client, webhook, registered)
     }
 
-    private let state = HomeActivityState(value: ActivityValue(kind: .countup, startTs: 1_792_248_900))
-    private let attributes = HomeActivityAttributes(tag: "job.dryer", title: "Dryer", kind: "dryer", symbol: "dryer", tint: "cleaning")
+    private let state = HomeActivityState(value: ActivityValue(kind: .countup, startAt: 1_792_248_900))
+    private let attributes = HomeActivityAttributes(tag: "job.dryer", title: "Dryer", symbol: "dryer.fill", tint: "cleaning")
 
     @Test func theStartTokenGoesToTheRegistrationAndOffRemovesIt() async {
         let (reporter, client, _, registered) = make()
@@ -138,7 +138,7 @@ struct LiveActivityTokenReporterTests {
         let (reporter, client, webhook, _) = make()
         reporter.start()
         #expect(await eventually { client.isWatching })
-        let vacuum = HomeActivityAttributes(tag: "job.vacuum.demo_vacuum_2", title: "Music Room Vacuum", kind: "vacuum")
+        let vacuum = HomeActivityAttributes(tag: "job.vacuum.demo_vacuum_2", title: "Music Room Vacuum")
         let first = client.startFromPush(attributes: vacuum, state: state)
         #expect(await eventually { client.isWatching(activity: first.id) })
         let second = client.startFromPush(attributes: vacuum, state: state)
@@ -161,7 +161,7 @@ struct LiveActivityTokenReporterTests {
         reporter.start()
         #expect(await eventually { client.isWatching })
         let first = client.startFromPush(attributes: attributes, state: state)
-        let second = client.startFromPush(attributes: HomeActivityAttributes(tag: "job.fan.demo_guest", title: "Guest Bath Fan", kind: "fan"), state: state)
+        let second = client.startFromPush(attributes: HomeActivityAttributes(tag: "job.fan.demo_guest", title: "Guest Bath Fan"), state: state)
         #expect(await eventually { client.isWatching(activity: first.id) && client.isWatching(activity: second.id) })
         await reporter.endAll()
         #expect(webhook?.sent == [.dismissed(tag: "job.dryer"), .dismissed(tag: "job.fan.demo_guest")], "one report per card, and no swipe-away event")
@@ -197,8 +197,8 @@ struct LiveActivityTokenReporterTests {
 
 struct HomeActivityActionHandlerTests {
     private let now = Date(timeIntervalSince1970: 1_792_249_200.7)
-    private let attributes = HomeActivityAttributes(tag: "job.fan.demo_guest", title: "Guest Bath Fan", kind: "fan", symbol: "fan", tint: "air")
-    private let state = HomeActivityState(value: ActivityValue(kind: .countdown, startTs: 1_792_248_900, endTs: 1_792_249_482),
+    private let attributes = HomeActivityAttributes(tag: "job.fan.demo_guest", title: "Guest Bath Fan", symbol: "fan.fill", tint: "air")
+    private let state = HomeActivityState(value: ActivityValue(kind: .countdown, startAt: 1_792_248_900, endAt: 1_792_249_482),
                                           controls: [ActivityControl(id: "stop", title: "Stop", role: .primary)])
 
     private func make(webhook: RecordingActivityWebhook? = RecordingActivityWebhook(), timeout: Duration = .seconds(10))
@@ -213,7 +213,7 @@ struct HomeActivityActionHandlerTests {
         let (handler, client, webhook, record) = make()
         #expect(await handler.handle(.control(tag: "job.fan.demo_guest", control: "stop")))
         let updated = client.activities[0].state
-        #expect(updated.pending == ActivityPending(control: "stop", label: "Stopping…", sinceTs: 1_792_249_200))
+        #expect(updated.pending == ActivityPending(control: "stop", label: "Working…", sinceAt: 1_792_249_200))
         #expect(client.calls == [.update(id: record.id, updated, staleDate: Date(timeIntervalSince1970: 1_792_249_220), relevanceScore: 77,
                                          timestamp: Date(timeIntervalSince1970: 1_792_249_200))])
         #expect(webhook?.sent == [.event(LiveActivityEventType.action, ["tag": "job.fan.demo_guest", "job": "fan.demo_guest", "control": "stop"])])
@@ -285,7 +285,7 @@ struct LiveActivityWebhookTests {
         let sender = sender(transport)
         try await sender.reportToken(tag: "fenton-home", token: "ab12", expiresAt: Date(timeIntervalSince1970: 1_792_278_000))
         try await sender.reportDismissed(tag: "fenton-home")
-        try await sender.fireEvent(LiveActivityEventType.action, data: ["tag": "fenton-home", "job": "dishwasher", "control": "stop"])
+        try await sender.fireEvent(LiveActivityEventType.action, data: ["tag": "fenton-home", "job": "dishwasher.fill", "control": "stop"])
         #expect(transport.requests.allSatisfy { $0.url?.path == "/api/webhook/hook1" })
 
         let token = try body(transport, 0)
@@ -302,7 +302,7 @@ struct LiveActivityWebhookTests {
         #expect(event["type"] as? String == "fire_event")
         let eventData = try #require(event["data"] as? [String: Any])
         #expect(eventData["event_type"] as? String == "fenton_live_activity_action")
-        #expect((eventData["event_data"] as? [String: String]) == ["tag": "fenton-home", "job": "dishwasher", "control": "stop"])
+        #expect((eventData["event_data"] as? [String: String]) == ["tag": "fenton-home", "job": "dishwasher.fill", "control": "stop"])
     }
 
     @Test func aMissingRegistrationThrows() async {

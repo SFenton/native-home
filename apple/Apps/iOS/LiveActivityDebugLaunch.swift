@@ -3,12 +3,12 @@ import FentonActivityModel
 import Foundation
 import HassCore
 
-/// Debug launch hooks for the Live Activity journeys (`.agents/platforms/apple/live-activities-per-job.md` §12).
+/// Debug launch hooks for the Live Activity journeys (`.agents/platforms/apple/live-activities.md` §12).
 ///
 /// - `FENTON_LIVE_ACTIVITY_FIXTURE=<fixture | group | base64 content-state>` starts real activities locally with fixture
 ///   content, one per card, so a journey can lock the simulator and read the Lock Screen without Home Assistant or Apple's
-///   servers. Names are `HomeActivityFixtures` (`fan`, `vacuum-paused`, `problem-navigation-stuck`) and groups are
-///   `stack` (the four-card cap), `jobs`, `vacuum` and so on.
+///   servers. Names are `HomeActivityFixtures` (`countdown`, `headline-paused`, `attention-critical`) and groups are
+///   `stack` (the four-card cap), `jobs`, `headline` and so on.
 /// - `FENTON_LIVE_ACTIVITY_UPDATE=<fixture>` updates the first activity just started (after two seconds), and
 ///   `FENTON_LIVE_ACTIVITY_END=1` ends them after four: the same start, update and end a push would do.
 enum LiveActivityDebugLaunch {

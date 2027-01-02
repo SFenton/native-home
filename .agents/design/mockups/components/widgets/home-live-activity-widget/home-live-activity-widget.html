@@ -20,7 +20,7 @@
   function map(ctx, name) {
     var fx = LA.fx(name), o = { ctx: ctx };
     return LA.stage([
-      row('ActivityConfiguration { context in … }: Lock Screen and banner', [LA.lockCard(fx, o)], 'HomeLiveActivity.swift · HomeActivityFamilyView → HomeActivityLockScreenView (JobCardView or ProblemCardView)'),
+      row('ActivityConfiguration { context in … }: Lock Screen and banner', [LA.lockCard(fx, o)], 'HomeLiveActivity.swift · HomeActivityFamilyView → HomeActivityLockScreenView (JobCardView or AttentionCardView)'),
       row('Same view, StandBy (isActivityFullscreen)', [LA.standby(ctx, fx, { scale: 1.1 })], 'corner mark dropped; the system scales the card'),
       row('DynamicIsland { … }: compactLeading, compactTrailing', [keyline(LA.islandCompact(fx, o), fx)], 'HomeActivityIsland.CompactLeading / CompactTrailing (IslandCompactTrailing adds the iOS 27 limited-width check)'),
       row('minimal', [LA.islandMinimal(fx, o)], 'HomeActivityIsland.Minimal'),
@@ -62,7 +62,7 @@
     summary: 'The widget extension holds one thing: the Live Activity. This is its configuration, drawn: which view each presentation uses, the system chrome it sets, and what a tap or a button does.',
     source: ['apple/Apps/Widgets/HomeLiveActivity.swift', 'apple/Apps/Widgets/FentonHomeWidgets.swift', 'apple/Apps/Shared/LiveActivityIntents.swift', 'apple/Sources/FentonActivityViews/HomeActivityLockScreenView.swift',
       'apple/Sources/FentonActivityViews/HomeActivityIslandViews.swift', 'apple/Sources/FentonActivityViews/HomeActivitySmallView.swift', 'apple/Sources/FentonActivityModel/ActivityDeepLink.swift'],
-    spec: ['.agents/platforms/apple/live-activities-per-job.md', '.agents/platforms/apple/live-activities.md'],
+    spec: ['.agents/platforms/apple/live-activities.md', '.agents/platforms/apple/live-activities.md'],
     patterns: [],
     hig: ['Live Activities', 'Widgets'],
     entities: ['fenton_home job engine content-state v2'],
@@ -91,7 +91,7 @@
       date: '2026-10-23',
       hig: [
         { by: 'apple-hig skill', rule: 'Live Activities: support every presentation', verdict: 'pass', note: 'Lock Screen and banner, StandBy, compact, minimal, expanded and the iOS 18 .small family are all configured (HomeLiveActivity.swift:17-50).' },
-        { by: 'apple-hig skill', rule: 'Privacy: Lock Screen content is visible when locked', verdict: 'pass', note: 'Fixed: device titles, problem lines and the job header are .privacySensitive() (JobCardView, ProblemCardView, HomeActivitySmallView), so a locked Lock Screen redacts them.' },
+        { by: 'apple-hig skill', rule: 'Privacy: Lock Screen content is visible when locked', verdict: 'pass', note: 'Fixed: device titles, problem lines and the job header are .privacySensitive() (JobCardView, AttentionCardView, HomeActivitySmallView), so a locked Lock Screen redacts them.' },
         { by: 'apple-hig skill', rule: 'App Intents: actions from a locked device', verdict: 'pass', note: 'Fixed: JobControlIntent declares authenticationPolicy .alwaysAllowed and perform() refuses any control id outside ActivityControl.lockScreenSafeIDs (LiveActivityIntents.swift).' },
         { by: 'apple-hig skill', rule: 'Dynamic Type: system-sized regions', verdict: 'departure', note: 'Every island region is capped with .dynamicTypeSize(...xxxLarge) (HomeLiveActivity.swift:34-44) because the system sizes the island; per-job spec section 8a and the accessibility audit. The Lock Screen card still scales fully.' },
         { by: 'apple-hig skill', rule: 'Materials: system background on the Lock Screen', verdict: 'departure', note: 'The card sets its own dark tint with activityBackgroundTint (line 28) so family accents keep 3:1 on any wallpaper (direction-g.md colour families).' },

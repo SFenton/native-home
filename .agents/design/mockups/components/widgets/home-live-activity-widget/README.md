@@ -3,7 +3,7 @@
 > **What:** the extension's one widget: which view each presentation uses, the system chrome it sets, taps and buttons. **Read when:** you touch the widget extension, the Live Activity chrome, deep links, or ask whether any Home Screen widget or Control exists (none).
 
 - Mockup: [home-live-activity-widget.html](home-live-activity-widget.html) · status shipped · reviewed 2026-10-23
-- Source: `apple/Apps/Widgets/HomeLiveActivity.swift`, `FentonHomeWidgets.swift`, `apple/Apps/Shared/LiveActivityIntents.swift`, `FentonActivityModel/ActivityDeepLink.swift` · Spec: `.agents/platforms/apple/live-activities-per-job.md`, `live-activities.md` · Patterns: none
+- Source: `apple/Apps/Widgets/HomeLiveActivity.swift`, `FentonHomeWidgets.swift`, `apple/Apps/Shared/LiveActivityIntents.swift`, `FentonActivityModel/ActivityDeepLink.swift` · Spec: `.agents/platforms/apple/live-activities.md`, `live-activities.md` · Patterns: none
 - States covered: default (every presentation of a fan), vacuum, problem, chrome (tints, keyline), links, bundle, ax5
 - Motion: timers count (system)
 - Devices: iPhone; Watch and CarPlay via the small family

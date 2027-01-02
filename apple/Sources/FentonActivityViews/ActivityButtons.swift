@@ -74,19 +74,14 @@ struct ActivityButtons: View {
     }
 
     private func pill(_ button: ActivityCard.Button) -> some View {
-        actions.control(card.tag, button.control, AnyView(button.icon.map { iconLabel(button, $0) } ?? AnyView(label(button))))
+        actions.control(card.tag, button.control, AnyView(button.icon.flatMap { ActivitySymbolImage.isAvailable($0) ? $0 : nil }.map { iconLabel(button, $0) } ?? AnyView(label(button))))
             .accessibilityLabel(button.accessibilityLabel)
     }
 
     /// The vacuum's round button: a 44 pt circle with a glyph (the spoken label is on the button, not the glyph).
-    private func iconLabel(_ button: ActivityCard.Button, _ icon: ActivityCard.Button.Icon) -> AnyView {
-        let symbol = switch icon {
-        case .pause: "pause.fill"
-        case .play: "play.fill"
-        case .dock: "house.fill"
-        }
+    private func iconLabel(_ button: ActivityCard.Button, _ icon: String) -> AnyView {
         return AnyView(
-            Image(systemName: symbol)
+            Image(systemName: icon)
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(button.isPrimary ? ActivityStyle.primaryButtonText : ActivityStyle.primaryText)
                 .frame(width: ActivityStyle.minimumHit, height: ActivityStyle.minimumHit)
