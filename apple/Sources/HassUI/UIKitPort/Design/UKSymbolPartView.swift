@@ -13,6 +13,7 @@ import UIKit
 @MainActor
 final class UKSymbolPartView: UIView, UKStackMeasuring {
     private let imageView = UIImageView()
+    private let lightContrast = UIImageView()
     /// The circle behind the symbol (`sh.symbol-disc@1`), hidden without one.
     private let disc = UIView()
     private var discDiameter: CGFloat? { applied?.disc.map { CGFloat($0.size / size.points) * drawnPoints } }
@@ -41,11 +42,18 @@ final class UKSymbolPartView: UIView, UKStackMeasuring {
         disc.isUserInteractionEnabled = false
         addSubview(disc)
         addSubview(imageView)
+        addSubview(lightContrast)
+        disc.layer.zPosition = -2
+        lightContrast.layer.zPosition = -1
+        lightContrast.contentMode = .scaleAspectFit
+        lightContrast.tintColor = UIColor.black.withAlphaComponent(0.30)
+        lightContrast.isHidden = true
         isUserInteractionEnabled = false
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: UKSymbolPartView, _) in
             view.redraw()
             view.ukRemeasureContainers(includingSelf: true)
         }
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: UKSymbolPartView, _) in view.updateContrast() }
     }
 
     @available(*, unavailable)
@@ -105,15 +113,21 @@ final class UKSymbolPartView: UIView, UKStackMeasuring {
         if rendering == .multicolor { configuration = configuration.applying(UIImage.SymbolConfiguration.preferringMulticolor()) }
         let image = name.isEmpty ? nil : UIImage(systemName: name, withConfiguration: configuration)
         imageView.image = rendering == .monochrome ? image?.withRenderingMode(.alwaysTemplate) : image
+        lightContrast.image = image?.withRenderingMode(.alwaysTemplate)
+        updateContrast()
         inset = trim == .leading ? image.map { UKSymbolInk.leadingInset(of: $0, name: name, points: drawnPoints) } ?? 0 : 0
         invalidateIntrinsicContentSize()
         setNeedsLayout()
     }
 
+    private func updateContrast() {
+        lightContrast.isHidden = rendering != .multicolor || name == "wind" || traitCollection.userInterfaceStyle != .light
+    }
+
     override var intrinsicContentSize: CGSize {
         if let discDiameter { return CGSize(width: ceil(discDiameter), height: ceil(discDiameter)) }
         guard let image = imageView.image else { return CGSize(width: drawnPoints, height: drawnPoints) }
-        return CGSize(width: ceil(image.size.width - inset), height: ceil(image.size.height))
+        return CGSize(width: ceil(image.size.width - inset), height: ceil(drawnPoints))
     }
 
     override func sizeThatFits(_ size: CGSize) -> CGSize { intrinsicContentSize }
@@ -136,6 +150,9 @@ final class UKSymbolPartView: UIView, UKStackMeasuring {
         imageView.bounds = CGRect(origin: .zero, size: natural)
         imageView.center = center
         imageView.transform = transform
+        lightContrast.bounds = imageView.bounds
+        lightContrast.center = CGPoint(x: center.x, y: center.y + 0.6)
+        lightContrast.transform = transform
     }
 
     var stackNaturalWidth: CGFloat { intrinsicContentSize.width }

@@ -252,11 +252,12 @@ final class UKStackView: UIControl, UKGridMeasuring, UKStackMeasuring {
     private func place(innerWidth width: CGFloat, expandRows: Bool = true) -> ServerUIStackPlacement.Result {
         guard let definition else { return .init() }
         let shown = members.filter { !$0.view.isHidden }
-        let measured = shown.map { member -> (ServerUIStackLayout.Measure, ServerUIStackPlacement.Item) in
+        let measured = shown.enumerated().map { index, member -> (ServerUIStackLayout.Measure, ServerUIStackPlacement.Item) in
             let measuring = member.view as? UKStackMeasuring
             let natural = Double(natural(member.view, within: width))
+            let keepLeading = index > 0 && shown[index - 1].view is UKSymbolPartView && member.view is UKStackView
             return (.init(id: member.id, width: natural, shrinks: measuring?.stackShrinks ?? false),
-                    .init(id: member.id, width: natural, fillsWidth: measuring?.stackFillsWidth ?? false, shrinks: measuring?.stackShrinks ?? false))
+                    .init(id: member.id, width: natural, fillsWidth: measuring?.stackFillsWidth ?? false, shrinks: measuring?.stackShrinks ?? false, keepLeading: keepLeading))
         }
         let layout = ServerUIStackLayout.arrange(.init(
             axis: definition.axis, spacing: definition.spacing, groups: definition.groups, collapse: definition.collapse, children: measured.map(\.0),

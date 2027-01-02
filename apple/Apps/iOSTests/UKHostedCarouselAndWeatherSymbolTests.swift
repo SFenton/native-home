@@ -137,6 +137,7 @@ final class UKHostedCarouselAndWeatherSymbolTests: XCTestCase {
             view.frame = .init(x: 0, y: 0, width: 50, height: 50); view.layoutIfNeeded()
             let image = try XCTUnwrap(UIImage(systemName: name, withConfiguration: UIImage.SymbolConfiguration(pointSize: 40)))
             XCTAssertNotNil(UIImage(systemName: name), name)
+            XCTAssertEqual(view.intrinsicContentSize.height, 40, name)
             XCTAssertLessThanOrEqual(abs(UKSymbolInk.leadingInset(of: image, name: name, points: 40) - WeatherSymbols.leadingInset(of: name) * 40), 0.5, name)
             if name == "wind" {
                 let imageView = try XCTUnwrap(view.subviews.compactMap { $0 as? UIImageView }.first)
@@ -145,8 +146,37 @@ final class UKHostedCarouselAndWeatherSymbolTests: XCTestCase {
                     XCTAssertEqual(imageView.tintColor?.resolvedColor(with: view.traitCollection), UIColor.label.resolvedColor(with: view.traitCollection))
                 }
             }
+
         }
     }
+
+    func testLightMulticolorContrastKeepsPaleCloudsVisibleAndWindInheritsInk() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("Tests/HassCoreTests/ContractCorpus/accept/grammar-visible-when-in-carousel.json"))
+        for name in ["cloud.fill", "moon.stars.fill", "smoke.fill", "wind"] {
+            var json = try JSONDecoder().decode(JSONValue.self, from: data)
+            let node = JSONValue.object(["id": .string("glyph"), "type": .string("symbol"), "title": .string("Symbol"), "layout": .object(["span": .number(1)]), "a11y": .object(["element": .string("hidden")]), "props": .object([
+                "name": .object(["type": .string("sf-symbol"), "name": .string(name), "rendering": .string("canonical"), "unavailable": .string("fallback")]),
+                "size": .object(["points": .number(40)]), "rendering": .string("multicolor")])])
+            json = try ServerUIRendererFixture.changing(json, path: "/document/pages/2/components", to: .array([node]))
+            let caps = (json["capabilities"]?.array ?? []).compactMap(\.string).filter { $0 != "sh.visible-when@1" && $0 != "sh.carousel@1" }
+            json = try ServerUIRendererFixture.changing(json, path: "/capabilities", to: .array(Set(caps + ["sh.symbol-part@1", "sh.text-style@1"]).sorted().map(JSONValue.string)))
+            guard case .symbol(let part) = try ServerUIRendererFixture.publication(json).document.pages[2].surface.components[0] else { XCTFail(name); continue }
+            let view = UKSymbolPartView(); view.apply(part, label: nil); view.show(name: name)
+            let controller = UIViewController(); controller.view.addSubview(view)
+            let window = HostedPage.show(controller, size: .init(width: 100, height: 100))
+            window.overrideUserInterfaceStyle = .light; view.overrideUserInterfaceStyle = .light
+            view.frame = .init(x: 20, y: 20, width: 50, height: 50); view.layoutIfNeeded()
+            let images = view.subviews.compactMap { $0 as? UIImageView }
+            XCTAssertEqual(images.count, 2)
+            XCTAssertEqual(images[1].isHidden, name == "wind", name)
+            if name != "wind" { XCTAssertNotNil(images[1].image); XCTAssertEqual(images[1].tintColor?.cgColor.alpha, 0.30) }
+            window.overrideUserInterfaceStyle = .dark; view.overrideUserInterfaceStyle = .dark; view.layoutIfNeeded()
+            XCTAssertTrue(images[1].isHidden, name)
+            HostedPage.hideTracked()
+        }
+    }
+
 
     func testConditionalSymbolsArePreflighted() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()

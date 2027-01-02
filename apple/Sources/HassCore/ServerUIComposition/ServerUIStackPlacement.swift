@@ -20,13 +20,16 @@ public enum ServerUIStackPlacement {
         public var fillsWidth: Bool
         /// Whether the child can give room (a text cut with an ellipsis or slid as a ticker).
         public var shrinks: Bool
+        /// Reserve the symbol-to-stack leading margin and spread only the remaining gaps.
+        public var keepLeading: Bool
 
         /// Creates an item.
-        public init(id: String, width: Double, fillsWidth: Bool = false, shrinks: Bool = false) {
+        public init(id: String, width: Double, fillsWidth: Bool = false, shrinks: Bool = false, keepLeading: Bool = false) {
             self.id = id
             self.width = width
             self.fillsWidth = fillsWidth
             self.shrinks = shrinks
+            self.keepLeading = keepLeading
         }
     }
 
@@ -100,7 +103,12 @@ public enum ServerUIStackPlacement {
         var widths = groups.map { $0.1.map(\.width).max() ?? 0 }
         let growers = groups.indices.filter { groups[$0].0.grow }
         if growers.count > 1 { for index in growers { widths[index] = 0 } }
-        let gaps = between * Double(groups.count - 1)
+        let spreadGaps = groups.indices.dropLast().map { index in !groups[index + 1].1.contains(where: \.keepLeading) }
+        let spreadCount = spreadGaps.filter { $0 }.count
+        let leadingMargins = groups.indices.dropLast().map { index in
+            distribution == .spread && !spreadGaps[index] ? 52.0 : 0.0
+        }
+        let gaps = between * Double(groups.count - 1) + leadingMargins.reduce(0, +)
         let total = widths.reduce(0, +) + gaps
         var extraGap = 0.0
         if total > width {
@@ -119,10 +127,11 @@ public enum ServerUIStackPlacement {
             let leftover = width - total
             if !growers.isEmpty {
                 for index in growers { widths[index] += leftover / Double(growers.count) }
-            } else if distribution == .spread, groups.count > 1 {
-                extraGap = leftover / Double(groups.count - 1)
+            } else if distribution == .spread, spreadCount > 0 {
+                extraGap = leftover / Double(spreadCount)
             }
         }
+        func spreadGap(_ index: Int) -> Double { spreadGaps.indices.contains(index) && spreadGaps[index] ? extraGap : 0 }
         // Each group's content height at its width.
         let heights: [[Double]] = groups.indices.map { index in
             groups[index].1.map { height($0.id, $0.fillsWidth ? widths[index] : min($0.width, widths[index])) }
@@ -155,12 +164,13 @@ public enum ServerUIStackPlacement {
                 y += memberHeight + gap
             }
             x += widths[index]
-            if index < groups.count - 1, let dividerWidth {
-                result.dividers.append(Frame(x: x + spacing + extraGap / 2, y: 0, width: dividerWidth, height: rowHeight))
+            if index < groups.count - 1 {
+                let margin = leadingMargins[index]
+                if let dividerWidth { result.dividers.append(Frame(x: x + spacing + (margin + spreadGap(index)) / 2, y: 0, width: dividerWidth, height: rowHeight)) }
+                x += between + margin + spreadGap(index)
             }
-            x += between + extraGap
         }
-        result.width = max(0, x - between - extraGap)
+        result.width = max(0, x)
         result.height = rowHeight
         return result
     }
