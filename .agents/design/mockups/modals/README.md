@@ -125,13 +125,4 @@
 | [Turn Off Vacation Mode? (alert)](vacation/vacation-disable-alert/vacation-disable-alert.html) | `vacation-disable-alert` | shipped | iphone, duo, ipad | from `vacation-mode` |
 | [Vacation dates (confirmation sheet)](vacation/vacation-confirmation-sheet/vacation-confirmation-sheet.html) | `vacation-confirmation-sheet` | shipped | iphone, duo, ipad | from `vacation-mode` |
 
-## vacuums (4)
-
-| Mockup | Id | Status | Surfaces | Relations |
-|---|---|---|---|---|
-| [Cleaning outcome report (pushed)](vacuums/vacuum-outcome-report/vacuum-outcome-report.html) | `vacuum-outcome-report` | shipped | iphone, duo, ipad | from `vacuum-sheet` |
-| [Use Area / Use Rooms (confirmation)](vacuums/vacuum-switch-dialog/vacuum-switch-dialog.html) | `vacuum-switch-dialog` | shipped | iphone, duo, ipad | from `vacuum-sheet` |
-| [Vacuum area editor (pushed)](vacuums/vacuum-area-editor/vacuum-area-editor.html) | `vacuum-area-editor` | shipped | iphone, duo, ipad | from `vacuum-sheet` |
-| [Vacuum sheet (Controls, Rooms, Auto-Clean, Dock, Info)](vacuums/vacuum-sheet/vacuum-sheet.html) | `vacuum-sheet` | shipped | iphone, duo, ipad | from `vacuums`, `home`; opens `vacuum-area-editor`, `vacuum-outcome-report`, `vacuum-switch-dialog` |
-
 Open the local catalog with `npm run storybook` at `http://127.0.0.1:6006`. How to author or update one: [_kit/AUTHORING.md](../_kit/AUTHORING.md).

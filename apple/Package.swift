@@ -73,7 +73,7 @@ let package = Package(
                 "ServerUIHomeDomainsFixture.json", "ServerUIHomeFixture.json", "ServerUIPresentationFixture.json",
                 "ServerUIRecordsFixture.json", "ServerUIRoomsFixture.json",
                 "ServerUIShellAtomsFixture.json", "ServerUIShellFixture.json",
-                "ServerUITodoP003Publication.json", "ServerUIVacuumDescriptorFixture.json",
+                "ServerUITodoP003Publication.json",
             ]
         ),
         .testTarget(name: "HassDesignTests", dependencies: ["HassDesign"], exclude: ["Fixtures"]),

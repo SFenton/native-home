@@ -229,7 +229,7 @@ public extension HouseConfig {
     }
 }
 
-// MARK: - Sprinklers, Vacation, Vacuums
+// MARK: - Sprinklers, Vacation
 
 public extension HouseConfig {
     /// The Sprinklers page (`SprinklersConfig`).
@@ -256,24 +256,6 @@ public extension HouseConfig {
         public var endEntityId: String
         /// The pre-vacation checklist, in order.
         public var checklist: [Vacation.ChecklistItem]
-    }
-
-    /// One `input_text` marker that reconciles a failed outcome room (`Vacuums.outcomeReconciliations`).
-    struct VacuumReconciliation: Codable, Hashable, Sendable {
-        /// The outcome room id.
-        public var roomId: String
-        /// The marker helper.
-        public var entityId: String
-    }
-
-    /// Robot vacuums (`Vacuums`).
-    struct VacuumsSection: Codable, Hashable, Sendable {
-        /// Vacuums in page order.
-        public var vacuums: [VacuumConfig]
-        /// Auto-Clean tiles; they also order the vacuum tiles.
-        public var autoCleanControls: [Vacuums.AutoCleanControl]
-        /// Outcome reconciliation markers by `vacuumMapId`.
-        public var outcomeReconciliations: [String: [VacuumReconciliation]]
     }
 }
 

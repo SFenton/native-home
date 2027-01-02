@@ -10,8 +10,6 @@ public enum TileActionKind: String, Equatable, Sendable, CaseIterable {
     case garageDoor
     /// ``FanRailActions``.
     case bathroomFan
-    /// ``VacuumActions``.
-    case vacuum
     /// A single config-defined command with no dedicated provider yet.
     case command
     /// ``CommandActions``: one momentary service or script call (Admin's power recovery).
@@ -28,7 +26,7 @@ public enum TileActionKind: String, Equatable, Sendable, CaseIterable {
         switch self {
         case .none: 0
         case .lock, .garageDoor, .command, .momentaryCommand, .bedSidePower, .hotFlash, .sprinkler: 1
-        case .bathroomFan, .vacuum: 2
+        case .bathroomFan: 2
         }
     }
 }

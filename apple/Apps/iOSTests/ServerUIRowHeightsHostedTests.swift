@@ -164,7 +164,9 @@ final class ServerUIRowHeightsHostedTests: DemoHouseTestCase {
         let tile = try bedTile(0)
         let hosted = UKMeasuredView(tile)
         let list = UKModuleListView(.thin, hasGlyphs: false, rows: rows)
-        let holder = UKServerUIFittingView.wrapping(ukVStack([list, hosted], spacing: HassTokens.Spacing.m))
+        let stack = UKColumnView(spacing: HassTokens.Spacing.m)
+        stack.setViews([list, hosted])
+        let holder = UKServerUIFittingView.wrapping(stack)
         let window = host(holder, size: Self.sizes[1])
         defer { window.isHidden = true }
         let column = try XCTUnwrap(holder.superview)

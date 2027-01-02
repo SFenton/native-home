@@ -13,7 +13,6 @@ public struct ComponentGallery {
         case vacation
         case security
         case rooms
-        case vacuums
         case roomDevices = "room-devices"
         case householdSettings = "household-settings"
         case climate

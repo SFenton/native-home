@@ -193,7 +193,7 @@ def hosted_for(file: str, rules: Sequence[Dict], classes: Dict[str, str], root: 
         if stem in HOSTED_HELPERS:
             return sorted(classes)
         matches = [rule for rule in rules if "hosted" in rule and file.startswith(rule["prefix"])]
-        if matches:  # a helper file the map names (VacuumsByPosition) selects what the rule lists
+        if matches:  # a helper file the map names (PictureSurfaceFixture) selects what the rule lists
             longest = max(len(rule["prefix"]) for rule in matches)
             return expand_hosted([n for r in matches if len(r["prefix"]) == longest for n in r["hosted"]], classes)
         own = sorted(name for name, owner in classes.items() if owner == stem)

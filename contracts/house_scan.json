@@ -334,7 +334,7 @@
           "apple/Sources/": 553
         },
         "vacuum": {
-          "apple/Sources/": 1271
+          "apple/Sources/": 148
         },
         "wake light": {
           "apple/Sources/": 292
@@ -361,7 +361,7 @@
         },
         "front yard": {
           ".agents/design/": 56,
-          ".agents/pages/": 2,
+          ".agents/pages/": 1,
           ".agents/patterns/": 1,
           "apple/Apps/": 6,
           "apple/Sources/": 15,
@@ -370,10 +370,10 @@
         },
         "guest room": {
           ".agents/": 1,
-          ".agents/design/": 103,
-          ".agents/pages/": 2,
+          ".agents/design/": 66,
+          ".agents/pages/": 1,
           "apple/Apps/": 6,
-          "apple/Sources/": 45,
+          "apple/Sources/": 44,
           "apple/Tests/": 3
         },
         "master bedroom": {
@@ -386,19 +386,17 @@
         },
         "music room": {
           ".agents/": 1,
-          ".agents/design/": 11,
-          ".agents/pages/": 1,
+          ".agents/design/": 5,
           "apple/Apps/": 4,
           "apple/Sources/": 2,
-          "apple/Tests/": 4
+          "apple/Tests/": 3
         },
         "office pc": {
           ".agents/design/": 1,
           "apple/Tests/": 4
         },
         "theater room": {
-          ".agents/design/": 5,
-          ".agents/pages/": 1
+          ".agents/design/": 5
         },
         "thermostat contact sensors": {
           "apple/Sources/": 5,
@@ -495,14 +493,8 @@
         },
         "valetudo": {
           ".agents/": 2,
-          ".agents/design/": 69,
-          ".agents/pages/": 19,
-          ".agents/patterns/": 23,
-          "apple/Apps/": 26,
-          "apple/Sources/": 158,
-          "apple/Tests/": 153,
-          "contracts/": 16,
-          "tools/": 4
+          ".agents/design/": 1,
+          ".agents/patterns/": 1
         },
         "xbox": {
           ".agents/design/": 8,

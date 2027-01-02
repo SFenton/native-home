@@ -1228,46 +1228,6 @@
    "journeys": []
   },
   {
-   "prefix": "apple/Sources/HassUI/Features/Vacuums",
-   "swift": [
-    "Vacuum"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Vacuums/VacuumSheet",
-   "swift": [
-    "Vacuum"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Vacuums/VacuumComponents",
-   "swift": [
-    "Vacuum"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Vacuums/VacuumMapPanel",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Vacuums/ValetudoMapView",
-   "swift": [
-    "ValetudoMap"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Vacuums/VacuumAreaEditor",
-   "swift": [
-    "MapAreaEdit"
-   ],
-   "journeys": []
-  },
-  {
    "prefix": "apple/Sources/HassCore/Bedroom",
    "swift": [
     "Bedroom"
@@ -1300,8 +1260,6 @@
     "HouseholdSettings",
     "GrillController",
     "BathroomFan",
-    "Vacuum",
-    "ValetudoMap",
     "HouseConfig"
    ],
    "journeys": []
@@ -1458,14 +1416,6 @@
     "TodoList",
     "TodoItem",
     "TodoServicing"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Vacuums",
-   "swift": [
-    "Vacuum",
-    "ValetudoMap"
    ],
    "journeys": []
   },
@@ -1758,13 +1708,6 @@
    "journeys": []
   },
   {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Vacuums/",
-   "swift": [
-    "Vacuum"
-   ],
-   "journeys": []
-  },
-  {
    "prefix": "apple/Sources/HassUI/UIKitPort/Features/Streams/",
    "swift": [
     "CameraUpgrade"
@@ -1809,37 +1752,6 @@
     "UKHostedStateTileViewTests",
     "UKHostedTileActionTests"
    ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Vacuums/UKVacuumTabs",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Vacuums/UKVacuumComponents",
-   "swift": [
-    "Vacuum"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Vacuums/UKVacuumMapPanel",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Vacuums/UKValetudoMapView",
-   "swift": [
-    "ValetudoMap"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Vacuums/UKVacuumAreaEditor",
-   "swift": [
-    "MapAreaEdit"
-   ],
-   "journeys": []
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/App/Shell/UKStackMotion",
@@ -1892,8 +1804,7 @@
    "swift": [
     "HouseholdSettings",
     "OptimisticActions",
-    "VacationConfig",
-    "VacuumController"
+    "VacationConfig"
    ],
    "journeys": []
   },
@@ -2407,12 +2318,6 @@
    ]
   },
   {
-   "prefix": "apple/Apps/iOSTests/VacuumsByPosition",
-   "hosted": [
-    "UKHostedVacuum*Tests"
-   ]
-  },
-  {
    "prefix": "apple/Apps/iOSTests/HostedWindow",
    "hosted": [
     "ServerUIBoundaryHostedTests",
@@ -2699,25 +2604,6 @@
    "journeys": []
   },
   {
-   "prefix": "apple/Sources/HassCore/ServerUIComposition/ServerUIVacuumLowering",
-   "swift": [
-    "ServerUIVacuum",
-    "VacuumLoweringSymbolTests"
-   ],
-   "hosted": [
-    "ServerUIConfiguredVacuumTests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Tests/HassCoreTests/ServerUIVacuumLoweringSupport.swift",
-   "swift": [
-    "ServerUIVacuum",
-    "VacuumLoweringSymbolTests"
-   ],
-   "journeys": []
-  },
-  {
    "prefix": "apple/Tests/HassCoreTests/ServerUIFlowInference.swift",
    "swift": [
     "ServerUIPipelineCorpusTests",
@@ -2979,6 +2865,32 @@
    ],
    "hosted": [
     "UKServerUIFormFlowHostedTests"
+   ]
+  },
+  {
+   "prefix": "apple/Sources/HassCore/ServerUIComposition/ServerUIPictureSurface",
+   "swift": [
+    "PictureSurfaceGeometryTests",
+    "ServerUIPictureSurfaceTests",
+    "PictureSurfacePerformanceTests"
+   ],
+   "journeys": []
+  },
+  {
+   "prefix": "apple/Apps/iOSTests/PictureSurfaceFixture.swift",
+   "hosted": [
+    "UKHostedPictureSurfaceTests",
+    "UKHostedPictureSurfaceShotsTests",
+    "UKHostedPictureSurfacePerformanceTests"
+   ]
+  },
+  {
+   "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIPictureSurface",
+   "swift": [],
+   "hosted": [
+    "UKHostedPictureSurfaceTests",
+    "UKHostedPictureSurfaceShotsTests",
+    "UKHostedPictureSurfacePerformanceTests"
    ]
   }
  ],

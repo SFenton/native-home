@@ -118,6 +118,7 @@ final class UKServerUICallRunner {
         case .string(let value): return .string(value)
         case .number(let value): return .number(value)
         case .bool(let value): return .boolean(value)
+        case .array(let value): return .list(value)
         default: return nil
         }
     }

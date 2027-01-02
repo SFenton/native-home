@@ -494,7 +494,7 @@ public final class ServerUIActionEngine {
                     call.timeoutMs = Int(step["timeoutSeconds"]?.number ?? 10) * 1000
                     call.failureText = step["failureText"].flatMap { evaluated($0, environment: reading)?.string }
                     operationStates[id] = .running
-                    let outcome = await self.call(call, controlKey: "\(controlKey)/\(id)", visualSite: site, policy: .replace)
+                    let outcome = await self.call(call, controlKey: "\(controlKey)/\(id)", visualSite: site, policy: .replace, environment: reading)
                     if let result = outcome.result { results[id] = result }
                     if outcome.state == .failed, let branch = step["onError"]?["steps"]?.array {
                         operationStates[id] = .failed
@@ -548,7 +548,7 @@ public final class ServerUIActionEngine {
                             return true
                         }
                     }
-                    let outcome = await self.call(call, controlKey: "\(controlKey)/\(id)", visualSite: site, policy: .replace)
+                    let outcome = await self.call(call, controlKey: "\(controlKey)/\(id)", visualSite: site, policy: .replace, environment: reading)
                     if let result = outcome.result { results[id] = result }
                     if outcome.state == .failed, let branch = step["onError"]?["steps"]?.array {
                         operationStates[id] = .failed
@@ -566,10 +566,10 @@ public final class ServerUIActionEngine {
                 case "set-local":
                     guard let id = step["stateId"]?.string, let value = step["value"].flatMap({ self.evaluated($0, environment: reading) }) else { return failure(step) }
                     let before = host.localValue(id); if !host.setLocal(id, value) { return failure(step) }
-                    if sequence.undo != nil, let before, before.string != nil || before.number != nil || before.bool != nil { store.snapshot(owner, state: id, before: before, after: value) }
+                    if sequence.undo != nil, let before, before.string != nil || before.number != nil || before.bool != nil || before.array != nil { store.snapshot(owner, state: id, before: before, after: value) }
                     operationStates[id] = .succeeded
                 case "show":
-                    for entry in step["optimistic"]?.array ?? [] where entry["target"]?["type"]?.string != "ha-entity" { commit(entry, owner: owner) }
+                    for entry in step["optimistic"]?.array ?? [] where entry["target"]?["type"]?.string != "ha-entity" { commit(entry, owner: owner, environment: reading) }
                     shown = true
                     operationStates[id] = .succeeded
                 case "capture":

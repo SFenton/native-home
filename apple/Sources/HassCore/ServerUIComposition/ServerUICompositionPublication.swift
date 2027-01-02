@@ -99,10 +99,7 @@ public struct ServerUICompositionPublication: Equatable, Sendable {
         "sh.climate-fan@1", "sh.climate-preset@1", "sh.climate-options@1",
         "sh.climate-status@1", "sh.climate-hub@1",
         "sh.todo-counts@1", "sh.settings-link@1", "sh.room-power-icon@1",
-        "sh.bathroom-fan@1",
-        "sh.grill@1", "sh.sprinkler-state@1",
-        "sh.vacuum@1", "sh.vacuum-map@1", "sh.vacuum-controls@1", "sh.vacuum-auto-clean@1",
-        "sh.vacuum-outcomes@1", "sh.vacuum-area@1", "sh.inventory-list@1",
+        "sh.bathroom-fan@1", "sh.grill@1", "sh.sprinkler-state@1", "sh.inventory-list@1",
         "sh.household-away-status@1", "sh.profile-account@1", "sh.settings-controls@1",
 
         "sh.bootstrap-policy@1", "sh.bootstrap-message@1",

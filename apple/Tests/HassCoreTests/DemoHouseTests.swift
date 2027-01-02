@@ -23,7 +23,7 @@ struct DemoHouseTests {
         let data = try DemoHouse.config.encoded()
         let root = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         let sections = ["home", "security", "climate", "food", "chores", "household",
-                        "roomDevices", "sprinklers", "vacation", "vacuums", "bedroom", "rooms"]
+                        "roomDevices", "sprinklers", "vacation", "bedroom", "rooms"]
         for name in sections {
             let section = try #require(root[name] as? [String: Any], "missing section \(name)")
             #expect(!section.isEmpty, "empty section \(name)")
@@ -36,7 +36,6 @@ struct DemoHouseTests {
     @Test func keepsTheShapesTheAppExercises() {
         let config = DemoHouse.config
         #expect(config.bedroom.beds.count == 2)
-        #expect(config.vacuums.vacuums.count >= 2)
         #expect(config.sprinklers.controllers.count >= 2)
         #expect(!config.home.cameras.isEmpty)
     }
@@ -69,7 +68,7 @@ struct DemoHouseTests {
 
     @Test func everyEntityIdIsSyntheticWhetherKeyOrValue() throws {
         let dotted = try dottedStrings()
-        #expect(dotted.count > 300)
+        #expect(dotted.count > 250, "found \(dotted.count) entity ids")
         for id in dotted {
             #expect(id.range(of: #"^[a-z_]+\.demo_[a-z0-9_]+$"#, options: .regularExpression) != nil, "not synthetic: \(id)")
         }
@@ -92,7 +91,7 @@ struct DemoHouseTests {
         let words = try strings().filter { titleKeys.contains($0.key) }.flatMap {
             $0.text.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)
         }
-        #expect(words.count > 300)
+        #expect(words.count > 250, "found \(words.count) title words")
         let unknown = Set(words).subtracting(Self.neutralWords)
         #expect(unknown.isEmpty, "words outside the neutral set: \(unknown.sorted())")
     }
@@ -121,8 +120,7 @@ struct DemoHouseTests {
         "right", "robot", "room", "rooms", "s", "sam", "screen", "seat", "security", "select", "sensors", "server", "side",
         "sink", "sleep", "smoke", "sofa", "soundbar", "speaker", "spice", "sprinklers", "status", "streamer", "streaming", "studio",
         "system", "table", "take", "tasks", "the", "time", "to", "today", "towel", "trash", "turn", "tv", "unassigned",
-        "unload", "up", "upcoming", "upper", "vacuum", "vacuums", "vent", "vents", "volume", "wake", "wall", "warm",
-        "washing", "waste", "water", "wheels", "window", "windows", "yard",
+        "washing", "waste", "unload", "up", "upcoming", "upper", "vacuum", "vacuums", "vent", "vents", "volume", "wake", "warm", "water", "wheels", "window", "windows", "yard",
     ]
 
     // MARK: - Seed and scope
@@ -130,7 +128,7 @@ struct DemoHouseTests {
     @Test func seedsAStateForEveryIdInTheDocument() throws {
         // Derived by walking the document, not from the list the seed was built from.
         let expected = Set(try dottedStrings())
-        #expect(expected.count > 300)
+        #expect(expected.count > 230, "found \(expected.count) distinct entity ids")
         let store = EntityStore()
         DemoHouse.seed(store)
         #expect(store.hasReceivedFirstState)

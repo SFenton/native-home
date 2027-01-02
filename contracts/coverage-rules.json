@@ -98,7 +98,6 @@
       "apple/Sources/HassUI/Features/Vacation/AwayTileSpecs.swift",
       "apple/Sources/HassUI/Features/Vacation/VacationComponents.swift",
       "apple/Sources/HassUI/Features/Vacation/VacationScheduleDates.swift",
-      "apple/Sources/HassUI/Features/Vacuums/VacuumComponents.swift",
       "apple/Sources/HassUI/UIKitPort/**/UK*.swift",
       "apple/Sources/HassUI/UIKitPort/Design/OnScreenMonitor.swift",
       "apple/Sources/HassUI/[!AU]*/**/*Bar+*.swift",

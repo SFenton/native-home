@@ -88,9 +88,7 @@ final class GalleryServiceRecorder: HassServiceCalling {
         case ("input_boolean", "turn_off"), ("automation", "turn_off"): if let target { set(target, "off") }
         case ("input_select", "select_option"):
             if let target, let option = data["option"] as? String { set(target, option) }
-        default:
-            // The robot echoes the next fixture state without a real run.
-            VacuumFixtures.echo(domain, service, target: target, store: store)
+        default: break
         }
     }
 }

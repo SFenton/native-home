@@ -8,6 +8,7 @@ extension ServerUICompositionShape {
             "string": object(["id": id, "type": fixed("string"), "initial": .text(16_384, blank: true),
                               "maxLength": .number(1, 16_384, integer: true)]),
             "boolean": object(["id": id, "type": fixed("boolean"), "initial": .bool]),
+            "list": object(["id": id, "type": fixed("list"), "item": .flowShape, "maxItems": .number(1, 256, integer: true), "initial": array(.json, 0)]),
             "number": object(["id": id, "type": fixed("number"), "initial": .number(-1_000_000, 1_000_000, integer: false),
                               "minimum": .number(-1_000_000, 1_000_000, integer: false),
                               "maximum": .number(-1_000_000, 1_000_000, integer: false),

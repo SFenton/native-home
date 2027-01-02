@@ -39,7 +39,5 @@ struct TileActionSlotSetTests {
         let on = FanRailActions(config: BathroomFanConfig.all[0], lockState: EntityState(entityId: "x", state: "on")).actions(for: EntityState(entityId: "p", state: "on"))
         let off = FanRailActions(config: BathroomFanConfig.all[0], lockState: nil).actions(for: nil)
         #expect(TileActionSlotSet(on) == TileActionSlotSet(off))
-        let vacuums = ["cleaning", "docked", "error", "unavailable"].map { TileActionSlotSet(VacuumActions(entityId: "v").actions(for: EntityState(entityId: "v", state: $0))) }
-        #expect(vacuums.allSatisfy { $0 == vacuums[0] })
     }
 }

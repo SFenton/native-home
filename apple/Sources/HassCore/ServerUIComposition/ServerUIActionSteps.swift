@@ -147,7 +147,7 @@ public struct ServerUIActionSequence: Equatable, Sendable {
             case "set-local":
                 compiler.require("local-state")
                 if let id = step["stateId"]?.string, let value = step["value"] { compiler.actionLocal(id, value, at: at) }
-                if let value = step["value"], ["literal", "read", "format", "math", "condition", "choose", "control", "viewer", "object", "list", "map", "count", "list-includes", "list-count", "raw-state", "last-changed", "clock", "date", "index", "item", "param", "step"].contains(value["type"]?.string ?? "") { _ = try compiler.actionOperand(value, at: at + "/value") }
+                if let value = step["value"], Self.localOperands.contains(value["type"]?.string ?? "") { _ = try compiler.actionOperand(value, at: at + "/value") }
             case "navigate": if step["action"] == nil { throw ServerUICompositionError(.missingRequired, at + "/action") }
             case "refresh":
                 if let target = step["target"] {
@@ -211,6 +211,8 @@ public struct ServerUIActionSequence: Equatable, Sendable {
         }
     }
 
+    private static let localOperands = ["literal", "read", "format", "math", "condition", "choose", "control", "viewer", "object", "list", "map", "count", "list-includes", "list-count", "raw-state", "last-changed", "clock", "date", "index", "item", "param", "step", "section", "collection", "text", "calendar", "present-arg"]
+
     static func validateOptimistic(_ entry: JSONValue, at: String, compiler: inout ServerUICompositionCompiler) throws {
         if entry["revertMs"] != nil && entry["revertAfterSeconds"] != nil { throw ServerUICompositionError(.invalidValue, at + "/revertAfterSeconds") }
         if entry["target"] == nil { return }
@@ -230,7 +232,7 @@ public struct ServerUIActionSequence: Equatable, Sendable {
             if entry["target"]?["key"]?["field"]?.string == nil { throw ServerUICompositionError(.invalidValue, at + "/target/key/field") }
         default: throw ServerUICompositionError(.invalidValue, at + "/target/type")
         }
-        if let value = entry["value"], ["literal", "read", "format", "math", "condition", "choose", "control"].contains(value["type"]?.string ?? "") { _ = try compiler.actionOperand(value, at: at + "/value") }
+        if let value = entry["value"], Self.localOperands.contains(value["type"]?.string ?? "") { _ = try compiler.actionOperand(value, at: at + "/value") }
         if let key = entry["target"]?["key"]?["value"] { _ = try compiler.actionOperand(key, at: at + "/target/key/value") }
         for (name, value) in entry["fields"]?.object ?? [:] { _ = try compiler.actionOperand(value, at: at + "/fields/" + name) }
         if let source = entry["target"]?["sourceId"]?.string {

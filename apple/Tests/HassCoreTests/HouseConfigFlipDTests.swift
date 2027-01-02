@@ -3,7 +3,7 @@ import Foundation
 import HassTestSupport
 import Testing
 
-/// Batch d of the house-config flip: the media page and remotes, vacuums, sprinklers, chores, food, vacation and the
+/// Batch d of the house-config flip: sprinklers, chores, food, vacation and the
 /// household settings read the loaded document and answer empty values without one. Every test scopes its own
 /// ``HouseConfigSource`` so parallel suites never see its document.
 @MainActor
@@ -11,9 +11,6 @@ struct HouseConfigFlipDTests {
     /// The demo house with every batch d value changed.
     private static func changedHouse() -> HouseConfig {
         var config = DemoHouse.config
-        config.vacuums.autoCleanControls = Array(config.vacuums.autoCleanControls.reversed())
-        config.vacuums.vacuums = Array(config.vacuums.vacuums.dropFirst())
-        config.vacuums.outcomeReconciliations = ["demo_map": [.init(roomId: "demo_room", entityId: "input_text.demo_demo")]]
         config.sprinklers.visibilityEntityId = "input_boolean.demo_sprinklers"
         config.sprinklers.lowBatteryPercent = 35
         config.sprinklers.defaultStartTime = "06:30"
@@ -53,9 +50,6 @@ struct HouseConfigFlipDTests {
 
     @Test func withoutADocumentEveryFlippedValueIsEmpty() {
         HouseConfigSource.$scoped.withValue(HouseConfigSource()) {
-            #expect(Vacuums.all.isEmpty)
-            #expect(Vacuums.autoCleanControls.isEmpty)
-            #expect(Vacuums.outcomeReconciliations("any").isEmpty)
             #expect(SprinklersConfig.visibilityEntityId.isEmpty)
             #expect(SprinklersConfig.lowBatteryPercent == 0)
             #expect(SprinklersConfig.defaultStartTime.isEmpty)
@@ -80,23 +74,11 @@ struct HouseConfigFlipDTests {
 
     // MARK: - With a document
 
-    @Test func aLoadedDocumentProvidesTheMediaValues() {
+    @Test func aLoadedDocumentProvidesTheSprinklerValues() {
         let source = HouseConfigSource()
         let house = Self.changedHouse()
         source.set(house)
         HouseConfigSource.$scoped.withValue(source) {
-        }
-    }
-
-    @Test func aLoadedDocumentProvidesTheVacuumAndSprinklerValues() {
-        let source = HouseConfigSource()
-        let house = Self.changedHouse()
-        source.set(house)
-        HouseConfigSource.$scoped.withValue(source) {
-            #expect(Vacuums.all == house.vacuums.vacuums)
-            #expect(Vacuums.autoCleanControls == house.vacuums.autoCleanControls)
-            #expect(Vacuums.outcomeReconciliations("demo_map").map(\.entityId) == ["input_text.demo_demo"])
-            #expect(Vacuums.outcomeReconciliations("another_map").isEmpty)
             #expect(SprinklersConfig.visibilityEntityId == "input_boolean.demo_sprinklers")
             #expect(SprinklersConfig.lowBatteryPercent == 35)
             #expect(SprinklersConfig.defaultStartTime == "06:30")
@@ -157,8 +139,6 @@ struct HouseConfigFlipDTests {
 
     @Test func aDocumentWithEmptyListsNeverCrashesAndAnswersPlaceholdersWhereAValueIsNeeded() {
         var house = DemoHouse.config
-        house.vacuums.vacuums = []
-        house.vacuums.autoCleanControls = []
         house.sprinklers.controllers = []
         house.chores.pages = []
         house.chores.quickLinks = []
@@ -169,8 +149,6 @@ struct HouseConfigFlipDTests {
         let source = HouseConfigSource()
         source.set(house)
         HouseConfigSource.$scoped.withValue(source) {
-            #expect(Vacuums.all.isEmpty)
-            #expect(Vacuums.config(entityId: "vacuum.demo_none") == nil)
             #expect(SprinklersConfig.controllers.isEmpty)
             #expect(ChoresConfig.page("chores") == nil)
             #expect(ChoresConfig.quickLinks.isEmpty)
@@ -181,17 +159,6 @@ struct HouseConfigFlipDTests {
     }
 
     // MARK: - Duplicates and frozen actions
-
-    @Test func aDocumentThatMapsTwoSourceRolesToOneStateNeverCrashes() async {
-        var house = DemoHouse.config
-        var controls = house.vacuums.autoCleanControls
-        controls.append(controls[0])
-        house.vacuums.autoCleanControls = controls
-        let source = HouseConfigSource()
-        source.set(house)
-        HouseConfigSource.$scoped.withValue(source) {
-        }
-    }
 
     @Test func thePowerRecoveryActionFollowsTheDocument() {
         var house = DemoHouse.config

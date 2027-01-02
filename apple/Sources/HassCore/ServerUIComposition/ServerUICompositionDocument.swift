@@ -419,7 +419,6 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         case deviceProvider(id: String, descriptor: ServerUIDeviceProviderDescriptor)
         case bedroom(id: String, providerId: String, kind: ServerUIBedroomControl.ProviderKind)
         case sprinklerState(id: String, configuration: SprinklerState)
-        case vacuum(id: String, descriptor: ServerUIVacuumDescriptor)
         case inventoryList(id: String, space: InventorySpace)
         case todoCollection(id: String, configuration: TodoCollection)
         case profileAccount(id: String)
@@ -435,7 +434,7 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
                  .inventorySummary(let id, _),
                  .climate(let id, _), .todoCounts(let id, _),
                  .roomDevice(let id, _), .deviceProvider(let id, _), .bedroom(let id, _, _),
-                 .sprinklerState(let id, _), .vacuum(let id, _),
+                 .sprinklerState(let id, _),
                  .inventoryList(let id, _), .todoCollection(let id, _), .householdAwayStatus(let id, _),
                  .profileAccount(let id), .stream(let id, _), .settingsProvider(let id, _), .appState(let id, _), .pipeline(let id, _): id
             }
@@ -445,7 +444,7 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
             case .haEntity(_, let value): value
             case .householdAwayStatus(_, let value): .literal(value)
             case .inventorySummary, .todoCounts, .roomDevice, .deviceProvider, .bedroom,
-                 .sprinklerState, .vacuum, .inventoryList, .todoCollection, .profileAccount, .settingsProvider, .appState, .pipeline: nil
+                 .sprinklerState, .inventoryList, .todoCollection, .profileAccount, .settingsProvider, .appState, .pipeline: nil
             case .climate(_, let configuration): .literal(configuration.entityId)
             case .stream(_, let configuration): configuration.entityId.map { .literal($0) }
             }
@@ -710,7 +709,7 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         case roomDeviceControl(ServerUIRoomDeviceControl)
         case deviceControl(ServerUIDeviceControl)
         case bedroom(ServerUIBedroomControl)
-        case vacuum(VacuumControl)
+        case pictureSurface(ServerUIPictureSurface)
         case video(ServerUIVideo)
         case bootstrapMessage(BootstrapMessage)
         case notificationBanner(NotificationBanner)
@@ -753,7 +752,7 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
             case .roomDeviceControl(let value): value.node
             case .deviceControl(let value): value.node
             case .bedroom(let value): value.node
-            case .vacuum(let value): value.node
+            case .pictureSurface(let value): value.node
             case .accountHeader(let value): value.node
             case .video(let value): value.node
             case .bootstrapMessage(let value): value.node

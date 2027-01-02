@@ -54,7 +54,6 @@ struct HouseLayoutColdLaunchTests {
             #expect(HouseConfigSource.active.read { $0.home.cameras } == demo.home.cameras)
             #expect(ClimateConfig.rooms == demo.climate.rooms)
             #expect(!demo.rooms.shared.wakeLightPage.sheet.isEmpty)
-            #expect(Vacuums.all == demo.vacuums.vacuums)
             #expect(ChoresConfig.pages == demo.chores.pages)
             #expect(SprinklersConfig.controllers == demo.sprinklers.controllers)
             #expect(MasterBedroom.beds == demo.bedroom.beds)

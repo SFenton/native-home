@@ -62,9 +62,9 @@ public enum ServerUIIngestedCapabilities {
     /// A state style rule's icon colour (`glyphTint`), drawn where a tile's own `glyphTint` draws.
     public static let styleGlyphTint: [String] = ["sh.state-style-glyph-tint@1"]
 
-    /// A picture's flip and corner buttons, and a sheet's Weather ground, forecast mode lifetime, subtitle and grouped reveal.
+    /// A picture's flip and corner buttons, a sheet's scene ground, subtitle and grouped reveal, and list local state.
     public static let surface: [String] = [
-        "sh.surface-orientation@1", "sh.surface-controls@1", "sh.surface-ground@1",
+        "sh.surface-orientation@1", "sh.surface-controls@1", "sh.picture-surface@1", "sh.local-state-list@1", "sh.surface-ground@1",
         "sh.sheet-subtitle@1", "sh.sheet-reveal@1"
     ]
 
