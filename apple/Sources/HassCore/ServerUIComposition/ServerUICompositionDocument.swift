@@ -612,15 +612,15 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
     }
     /// An account header resolves its identity and avatar exclusively from a native provider.
     public struct Avatar: Equatable, Sendable {
-        public let node: Node
+        public var node: Node
         public let person: Person
         public let size: Size
         public var look: String? = nil
         public var fill: UInt32? = nil
         public var action: Action? = nil
-        public var badge: Badge? = nil
+        public var badge: Badge? { get { node.badge } set { var node = self.node; node.badge = newValue; self.node = node } }
         public enum Size: String, Sendable { case row, large }
-        public init(node: Node, person: Person, size: Size, action: Action? = nil, badge: Badge? = nil) { self.node = node; self.person = person; self.size = size; self.action = action; self.badge = badge }
+        public init(node: Node, person: Person, size: Size, action: Action? = nil, badge: Badge? = nil) { var node = node; if let badge { node.badge = badge }; self.node = node; self.person = person; self.size = size; self.action = action }
         public enum Person: Equatable, Sendable { case viewer, person(String) }
     }
     /// An authored settings link using the canonical grouped row and navigation intent.

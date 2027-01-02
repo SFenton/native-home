@@ -774,7 +774,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                     entry.bag.observe { [weak view, weak renderer] in
                         guard let view, let renderer else { return }
                         view.apply(header, viewer: renderer.reader().viewer, store: renderer.bindings.context.store, avatar: renderer.accountProvider?.account, avatars: renderer.bindings.context.avatars)
-                        if let badge = header.badge, case .face(let text, let spoken) = ServerUILooks.badgeFace(badge, in: renderer.reader()) { view.setBadge(text, spoken) }
+                        if let badge = header.node.badge, case .face(let text, let spoken) = ServerUILooks.badgeFace(badge, in: renderer.reader()) { view.setBadge(text, spoken) }
                     }
                     view.onTap = { [weak self, weak renderer] in guard let self, let action = header.action else { return }; renderer?.activate(action, from: self) }
                 }

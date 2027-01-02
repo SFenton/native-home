@@ -2167,7 +2167,7 @@ struct ServerUICompositionCompiler {
             let who: D.Avatar.Person = try person.s("type") == "viewer" ? .viewer : .person(person.s("entityId"))
             if case .person(let id) = who, id.range(of: "^person\\.[a-z0-9_]+$", options: .regularExpression) == nil { add(.invalidValue, person.path("entityId")) }
             let size = props.value["size"]?.string.flatMap(D.Avatar.Size.init(rawValue:)) ?? .row
-            var avatar = D.Avatar(node: node, person: who, size: size, action: action, badge: try badge(in: c, added: true))
+            var avatar = D.Avatar(node: node, person: who, size: size, action: action)
             avatar.look = props.value["look"]?.string
             if let fill = props.value["fill"], fill["type"]?.string == "solid-rgb", let red = fill["red"]?.number, let green = fill["green"]?.number, let blue = fill["blue"]?.number { avatar.fill = (UInt32(red) << 16) | (UInt32(green) << 8) | UInt32(blue) }
             return .avatar(avatar)
