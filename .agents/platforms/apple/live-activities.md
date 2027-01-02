@@ -8,6 +8,8 @@
 
 The widget draws only published presentation and wire state. A job control with an available SF Symbol is a 44 pt round icon button; other controls are text pills. Attention always uses text pills. Pending uses the control's `pendingLabel` or `Working…`. The compact attention word is `short`, then `Help` for critical or `Check` for warning. Symbols fall back to `circle.dashed` (attention: `exclamationmark`). Generic tint tokens are `neutral`, `teal`, `cyan`, `blue`, `purple`, `pink`, `green`, `orange`, `yellow`; custom `#RRGGBB` is lifted to at least 4.5:1 on black. Publication tint `engine` preserves the engine's tint.
 
+The attention symbol is monochrome white, centered in its severity shape at every family size; the Lock Screen and island render the same symbol. The gallery's `headline-single` scenario shows the matching Lock Screen, compact/minimal/expanded island and small surfaces together.
+
 Only `stop`, `cancel`, `pause`, `resume`, `return`, `done` and `try_again` may run from the Lock Screen. The compiled allowlist is checked by the intent, action handler and card; publication cannot extend it. The handler checks that the live card still offers the control. Service calls stay in Home Assistant. The existing `fenton_live_activity_action` and `fenton_live_activity_dismissed` events are preserved.
 
 ## Platform and verification

@@ -43,11 +43,11 @@ public final class PushCoordinator {
     /// The routes the person is offered, for a Spotlight tap that names a route id. The app sets it to the accepted
     /// catalog, or the saved one at a cold launch before a publication is restored; nil resolves nothing.
     @ObservationIgnored public var routeCatalog: (@MainActor () -> RouteCatalog?)?
-    /// The first path segments that mark a link as the dashboard's (`extensions.linkPrefixes`); nil reads
-    /// ``PushLink/migrationPrefixes`` while the publication authors none.
+    /// The first path segments that mark a link as the dashboard's (`extensions.linkPrefixes`); nil means none.
     @ObservationIgnored public private(set) var linkPrefixes: [String]?
 
     @ObservationIgnored private var linkPrefixesKnown = false
+    /// The most recent link waiting for a server and, for same-server links, its publication's prefixes.
     @ObservationIgnored private var heldLink: String?
     @ObservationIgnored private let platform: PushPlatform
     @ObservationIgnored private var server: HassServer?
@@ -86,6 +86,7 @@ public final class PushCoordinator {
     func sessionStarted(server: HassServer, accessToken: @escaping @Sendable () async throws -> String) {
         self.server = server
         mobileApp.sessionStarted(server: server, accessToken: accessToken)
+        resolveHeldLink()
     }
 
     /// The websocket is up and the user is known: ask for permission (first time only), register for remote
@@ -252,7 +253,7 @@ public final class PushCoordinator {
         let changed = prefixes != linkPrefixes
         linkPrefixes = prefixes
         linkPrefixesKnown = true
-        if let held = heldLink { heldLink = nil; open(link: held) }
+        resolveHeldLink()
         guard changed else { return }
         guard let request = pendingRequest, let link = request.link else { return }
         if case let .dashboard(route)? = PushLink(link, server: server, prefixes: prefixes) {
@@ -265,21 +266,32 @@ public final class PushCoordinator {
 
     /// Opens a notification link: an app page, Home Assistant's own page, or another site.
     func open(link: String) {
-        if !linkPrefixesKnown {
-            if let host = URLComponents(string: link)?.host {
-                if let server, host.lowercased() == server.baseURL.host?.lowercased() { heldLink = link; return }
-            } else { heldLink = link; return }
-        }
+        guard let server else { heldLink = link; return }
+        if !linkPrefixesKnown, isSameServer(link, server: server) { heldLink = link; return }
         switch PushLink(link, server: server, prefixes: linkPrefixes) {
         case let .dashboard(route)?:
             requestID += 1
             pendingRequest = PushNavigationRequest(id: requestID, route: route, link: link)
         case let .homeAssistant(path)?:
-            if let server { platform.openExternal(server.url(path)) }
+            platform.openExternal(server.url(path))
         case let .external(url)?:
             platform.openExternal(url)
         case nil:
             return
         }
+    }
+
+    /// A cold launch cannot classify an absolute URL until it knows its server. Once known, other hosts open at once;
+    /// same-server and relative links still wait for the first publication event (including an explicit nil).
+    private func resolveHeldLink() {
+        guard let server, let link = heldLink else { return }
+        if !linkPrefixesKnown, isSameServer(link, server: server) { return }
+        heldLink = nil
+        open(link: link)
+    }
+
+    private func isSameServer(_ link: String, server: HassServer) -> Bool {
+        guard let host = URLComponents(string: link)?.host else { return true }
+        return host.lowercased() == server.baseURL.host?.lowercased()
     }
 }

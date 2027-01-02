@@ -320,6 +320,49 @@ struct PushNavigationTests {
         #expect(push.pendingRequest?.route == RouteRequest(path: nil, anchor: nil))
     }
 
+    @Test func anAbsoluteColdLaunchLinkWaitsForItsServerAndPublication() async throws {
+        let probe = PlatformProbe()
+        let push = PushCoordinator(platform: probe.platform, store: InMemoryMobileAppRegistrationStore(), transport: StubHTTPTransport([]))
+        let link = "https://HA.example.com/my-dash/home?path=kitchen#counter"
+        await push.handle(.open, userInfo: userInfo(["v": 2, "url": link]))
+        #expect(probe.opened.isEmpty)
+        #expect(push.pendingRequest == nil)
+
+        push.sessionStarted(server: server) { "token" }
+        #expect(probe.opened.isEmpty)
+        #expect(push.pendingRequest == nil)
+        push.updateLinkPrefixes(["my-dash"])
+        let request = try #require(push.pendingRequest)
+        #expect(request.route == RouteRequest(path: "kitchen", anchor: "counter"))
+        #expect(request.link == link)
+        #expect(probe.opened.isEmpty)
+    }
+
+    @Test func aHeldForeignLinkOpensWhenItsServerIsKnownAndSignOutDropsHeldLinks() {
+        let probe = PlatformProbe()
+        let push = PushCoordinator(platform: probe.platform, store: InMemoryMobileAppRegistrationStore(), transport: StubHTTPTransport([]))
+        push.open(link: "https://outside.example/page")
+        #expect(probe.opened.isEmpty)
+        push.sessionStarted(server: server) { "token" }
+        #expect(probe.opened.map(\.absoluteString) == ["https://outside.example/page"])
+        push.open(link: "https://ha.example.com/my-dash/home?path=kitchen")
+        #expect(push.pendingRequest == nil && probe.opened.count == 1)
+        push.invalidateSession()
+        push.updateLinkPrefixes(["my-dash"])
+        #expect(push.pendingRequest == nil && probe.opened.count == 1)
+    }
+
+    @Test func publicationCanSettleBeforeTheServerWithoutLosingTheHeldLink() {
+        let probe = PlatformProbe()
+        let push = PushCoordinator(platform: probe.platform, store: InMemoryMobileAppRegistrationStore(), transport: StubHTTPTransport([]))
+        push.open(link: "https://ha.example.com/my-dash/home?path=kitchen")
+        push.updateLinkPrefixes(nil)
+        #expect(probe.opened.isEmpty)
+        push.sessionStarted(server: server) { "token" }
+        #expect(probe.opened.map(\.path) == ["/my-dash/home"])
+        #expect(push.pendingRequest == nil)
+    }
+
     @Test func aRouteFromASiriPhraseOrAShortcutIsStamped() throws {
         let push = coordinator()
         push.open(RouteRequest(path: "kitchen"))

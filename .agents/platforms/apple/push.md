@@ -118,3 +118,5 @@ The system alert is never raised on sign-in. `PushCoordinator.didConnect` only r
 ## Generic media
 
 Alerts use `v: 2` and `fenton.media` carries `kind` (`stream`, `image`, `video`, `file`). Stream entries use `entityId`; other kinds use `url`. Only Home Assistant decides that a camera produces a stream; Swift never infers a domain from an entity ID. Commands remain `v: 1`.
+
+Cold-launch taps hold their latest link until the signed-in server is known. A foreign host opens immediately once known; relative and same-host links wait for the first publication event, including an unpublished or incompatible result with no prefixes. Sign-out drops the held link.

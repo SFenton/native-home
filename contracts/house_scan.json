@@ -68,6 +68,7 @@
       "button.vs",
       "calendar.badge",
       "camera.apns",
+      "camera.demo",
       "camera.fill",
       "camera.viewer",
       "climate.columns",
@@ -102,6 +103,7 @@
       "fan.slash",
       "group.day",
       "group.room",
+      "image.apns",
       "image.changed",
       "image.failures",
       "image.fetches",
@@ -149,6 +151,7 @@
       "sun.sun",
       "switch.2",
       "switch.fan",
+      "text.apns",
       "text.bubble",
       "text.strip",
       "todo.append",
@@ -310,7 +313,7 @@
           "apple/Sources/": 244
         },
         "hot flash": {
-          "apple/Sources/": 173
+          "apple/Sources/": 172
         },
         "humidifier": {
           "apple/Sources/": 1
@@ -334,7 +337,7 @@
           "apple/Sources/": 553
         },
         "vacuum": {
-          "apple/Sources/": 1212
+          "apple/Sources/": 1211
         },
         "wake light": {
           "apple/Sources/": 292

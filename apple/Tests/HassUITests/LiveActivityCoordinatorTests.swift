@@ -153,6 +153,7 @@ struct LiveActivityRegistrationTests {
 struct LiveActivityLinkTests {
     @Test func aTapOnTheActivityOpensTheJobsPage() throws {
         let push = PushCoordinator.inert()
+        push.sessionStarted(server: HassServer.example) { "token" }
         var state = try #require(HomeActivityFixtures.fixture("countdown", now: now)).state
         state.url = "/demo/home?path=kitchen"
         let url = try #require(ActivityDeepLink.url(for: state))

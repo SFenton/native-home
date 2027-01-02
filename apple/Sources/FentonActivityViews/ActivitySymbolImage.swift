@@ -13,7 +13,9 @@ struct ActivitySymbolImage: View {
     }
     var body: some View {
         Image(systemName: Self.isAvailable(glyph) ? glyph : (attention ? ActivitySymbol.attentionFallback : ActivitySymbol.fallback))
-            .font(.system(size: size, weight: weight)).foregroundStyle(color)
-            .frame(width: size, height: size)
+            .font(.system(size: size, weight: weight))
+            .symbolRenderingMode(.monochrome)
+            .foregroundStyle(color)
+            .accessibilityHidden(true)
     }
 }

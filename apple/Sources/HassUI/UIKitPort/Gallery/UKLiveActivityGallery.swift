@@ -11,13 +11,13 @@ import UIKit
 ///
 /// `FENTON_GALLERY_SCENARIO` picks the content:
 /// - a fixture name (`HomeActivityFixtures.allNames`): that card plus every island presentation and the small family;
-/// - a group (`HomeActivityFixtures.groups`: `stack`, `jobs`, `vacuums`, `hotflash`, `complete`, `states`, `problems`,
-///   `problems-flipped`): every card in it, one under the other, each named `liveactivity.card.<fixture>`;
+/// - a group (`HomeActivityFixtures.groups`: `stack`, `jobs`, `headline`, `detail`, `done`, `states`, `attention`,
+///   `generic`): every card in it, one under the other, each named `liveactivity.card.<fixture>`;
 /// - `catalog`: every card of every group, group after group (a fixture in two groups appears twice), so a test can count the
 ///   whole catalog in one launch;
 /// - `island-widths`: the expanded island for a long `H:MM:SS` value on the narrowest, a standard and the widest camera
 ///   regions, to check nothing clips;
-/// - `compact-widths`: the compact island for an `MM:SS` time, an `H:MM:SS` time and two vacuum words, each beside a probe of
+/// - `compact-widths`: the compact island for an `MM:SS` time, an `H:MM:SS` time and two compact words, each beside a probe of
 ///   its hidden template, to check the trailing side's width is the template's and not the width the island offers.
 ///
 /// Launch with `FENTON_GALLERY=live-activity`; the default scenario is `stack` (four cards, the cap).
@@ -60,8 +60,10 @@ struct LiveActivityGallery: View {
     }
 
     var body: some View {
-        ScrollView {
+        ScrollViewReader { proxy in
+            ScrollView {
             VStack(alignment: .leading, spacing: HassTokens.Spacing.l) {
+                Color.clear.frame(height: 0).id("liveactivity.top")
                 if !GalleryEnvironment.isClean {
                     Text("Last action: \(lastAction)")
                         .font(.caption.monospaced())
@@ -122,6 +124,15 @@ struct LiveActivityGallery: View {
                 }
             }
             .padding(HassTokens.Spacing.l)
+            }
+            .defaultScrollAnchor(.top)
+            .scrollDisabled(!isGroup && !showsIslandWidths && !showsCompactWidths)
+            .onAppear { proxy.scrollTo("liveactivity.top", anchor: .top) }
+            .task {
+                try? await Task.sleep(for: .milliseconds(350))
+                guard !Task.isCancelled else { return }
+                proxy.scrollTo("liveactivity.top", anchor: .top)
+            }
         }
         .environment(\.activityActions, actions)
         // The system draws a time ring only inside a Live Activity; here it is the fraction elapsed when drawn.

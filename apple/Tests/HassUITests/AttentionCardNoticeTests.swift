@@ -41,6 +41,27 @@ struct AttentionCardNoticeTests {
         return host.fittingSize.height
     }
 
+    @Test func criticalOctagonDrawsAWhiteExclamationAtLockScreenAndIslandSizes() throws {
+        _ = NSApplication.shared
+        for size: CGFloat in [24, 28, 44] {
+            let view = SeverityCircle(glyph: "exclamationmark", severity: .critical, diameter: size)
+            let renderer = ImageRenderer(content: view.frame(width: size, height: size))
+            renderer.scale = 2
+            let image = try #require(renderer.cgImage)
+            let bitmap = NSBitmapImageRep(cgImage: image)
+            let middle = Int(size)
+            let white = (0..<Int(size * 2)).filter { y in
+                let color = bitmap.colorAt(x: middle, y: y)
+                return (color?.redComponent ?? 0) > 0.9 && (color?.greenComponent ?? 0) > 0.9 && (color?.blueComponent ?? 0) > 0.9
+            }
+            #expect(white.count >= 3, "the symbol is white at \(size) pt")
+            #expect(white.min().map { $0 > 3 } == true)
+            #expect(white.max().map { $0 < Int(size * 2) - 3 } == true)
+            let edge = try #require(bitmap.colorAt(x: 3, y: middle))
+            #expect(edge.redComponent > edge.greenComponent + 0.2)
+        }
+    }
+
     /// Fails if: a problem card with a notice does not draw the notice words, or draws the instruction beside them.
     @Test func aNoticeStandsInPlaceOfTheInstruction() throws {
         let plain = try card("attention-warning")
