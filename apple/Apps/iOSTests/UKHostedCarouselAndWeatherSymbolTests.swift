@@ -153,7 +153,7 @@ final class UKHostedCarouselAndWeatherSymbolTests: XCTestCase {
     func testLightMulticolorContrastKeepsPaleCloudsVisibleAndWindInheritsInk() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let data = try Data(contentsOf: root.appendingPathComponent("Tests/HassCoreTests/ContractCorpus/accept/grammar-visible-when-in-carousel.json"))
-        for name in ["cloud.fill", "moon.stars.fill", "smoke.fill", "wind"] {
+        for name in ["cloud.fill", "moon.stars.fill", "smoke.fill", "sun.max.fill", "cloud.rain.fill", "wind"] {
             var json = try JSONDecoder().decode(JSONValue.self, from: data)
             let node = JSONValue.object(["id": .string("glyph"), "type": .string("symbol"), "title": .string("Symbol"), "layout": .object(["span": .number(1)]), "a11y": .object(["element": .string("hidden")]), "props": .object([
                 "name": .object(["type": .string("sf-symbol"), "name": .string(name), "rendering": .string("canonical"), "unavailable": .string("fallback")]),
@@ -170,11 +170,54 @@ final class UKHostedCarouselAndWeatherSymbolTests: XCTestCase {
             let images = view.subviews.compactMap { $0 as? UIImageView }
             XCTAssertEqual(images.count, 2)
             XCTAssertEqual(images[1].isHidden, name == "wind", name)
-            if name != "wind" { XCTAssertNotNil(images[1].image); XCTAssertEqual(images[1].tintColor?.cgColor.alpha, 0.30) }
+            if name != "wind" { XCTAssertNotNil(images[1].image); XCTAssertEqual(images[1].tintColor?.cgColor.alpha, 0.20) }
+            let light = try XCTUnwrap(images[0].image)
+            let lightPixels = pixels(light).filter { $0.a > 0.94 }
+            XCTAssertFalse(lightPixels.isEmpty, name)
+            if name == "cloud.fill" {
+                let mean = lightPixels.reduce(0) { $0 + 0.2126 * $1.r + 0.7152 * $1.g + 0.0722 * $1.b } / CGFloat(lightPixels.count)
+                XCTAssertLessThanOrEqual(mean, 0.78, name)
+                XCTAssertTrue(lightPixels.contains { $0.r < 0.70 && $0.g < 0.76 && $0.b < 0.84 }, name)
+            }
+            if name == "sun.max.fill" { XCTAssertTrue(lightPixels.contains { max($0.r, $0.g, $0.b) - min($0.r, $0.g, $0.b) > 0.25 }, name) }
+            if name == "cloud.rain.fill" { XCTAssertTrue(lightPixels.contains { $0.b - $0.r > 0.2 && $0.b - $0.g > 0.05 }, name) }
+            if name == "wind" {
+                XCTAssertEqual(images[0].image?.renderingMode, .alwaysTemplate)
+                XCTAssertEqual(images[0].tintColor?.resolvedColor(with: view.traitCollection), UIColor.label.resolvedColor(with: view.traitCollection))
+            }
             window.overrideUserInterfaceStyle = .dark; view.overrideUserInterfaceStyle = .dark; view.layoutIfNeeded()
             XCTAssertTrue(images[1].isHidden, name)
+            if name == "cloud.fill" {
+                let dark = try XCTUnwrap(images[0].image)
+                let opaque = pixels(dark).filter { $0.a > 0.94 }
+                let mean = opaque.reduce(0) { $0 + 0.2126 * $1.r + 0.7152 * $1.g + 0.0722 * $1.b } / CGFloat(opaque.count)
+                XCTAssertGreaterThan(mean, 0.95, name)
+            }
+            if name == "wind" { XCTAssertEqual(images[0].tintColor?.resolvedColor(with: view.traitCollection), UIColor.label.resolvedColor(with: view.traitCollection)) }
             HostedPage.hideTracked()
         }
+    }
+
+    private func pixels(_ image: UIImage) -> [(r: CGFloat, g: CGFloat, b: CGFloat, a: CGFloat)] {
+        let format = UIGraphicsImageRendererFormat(); format.scale = 4; format.opaque = false; format.preferredRange = .standard
+        let raster = UIGraphicsImageRenderer(size: image.size, format: format).image { _ in image.draw(at: .zero) }
+        guard let cg = raster.cgImage else { return [] }
+        let width = Int(ceil(image.size.width * 4)), height = Int(ceil(image.size.height * 4))
+        let info = CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue
+        guard width > 0, height > 0, let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+                bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: info),
+              let data = context.data?.assumingMemoryBound(to: UInt8.self) else { return [] }
+        context.draw(cg, in: CGRect(x: 0, y: 0, width: width, height: height))
+        var result: [(r: CGFloat, g: CGFloat, b: CGFloat, a: CGFloat)] = []
+        for y in 0..<height {
+            for x in 0..<width {
+                let i = y * context.bytesPerRow + x * 4, a = CGFloat(data[i + 3]) / 255
+                if a > 0 {
+                    result.append((CGFloat(data[i]) / (255 * a), CGFloat(data[i + 1]) / (255 * a), CGFloat(data[i + 2]) / (255 * a), a))
+                }
+            }
+        }
+        return result
     }
 
 

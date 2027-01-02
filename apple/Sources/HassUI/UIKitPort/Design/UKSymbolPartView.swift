@@ -1,4 +1,5 @@
 #if os(iOS)
+import CoreImage
 import HassCore
 import UIKit
 
@@ -46,14 +47,16 @@ final class UKSymbolPartView: UIView, UKStackMeasuring {
         disc.layer.zPosition = -2
         lightContrast.layer.zPosition = -1
         lightContrast.contentMode = .scaleAspectFit
-        lightContrast.tintColor = UIColor.black.withAlphaComponent(0.30)
+        lightContrast.tintColor = UIColor.black.withAlphaComponent(0.20)
         lightContrast.isHidden = true
         isUserInteractionEnabled = false
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: UKSymbolPartView, _) in
             view.redraw()
             view.ukRemeasureContainers(includingSelf: true)
         }
-        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: UKSymbolPartView, _) in view.updateContrast() }
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: UKSymbolPartView, _) in
+            if view.rendering == .multicolor { view.redraw() } else { view.updateContrast() }
+        }
     }
 
     @available(*, unavailable)
@@ -112,8 +115,15 @@ final class UKSymbolPartView: UIView, UKStackMeasuring {
         var configuration = UIImage.SymbolConfiguration(pointSize: drawnPoints, weight: .regular)
         if rendering == .multicolor { configuration = configuration.applying(UIImage.SymbolConfiguration.preferringMulticolor()) }
         let image = name.isEmpty ? nil : UIImage(systemName: name, withConfiguration: configuration)
-        imageView.image = rendering == .monochrome ? image?.withRenderingMode(.alwaysTemplate) : image
-        lightContrast.image = image?.withRenderingMode(.alwaysTemplate)
+        let light = traitCollection.userInterfaceStyle == .light
+        if rendering == .monochrome || name == "wind" {
+            imageView.image = image?.withRenderingMode(.alwaysTemplate)
+        } else if rendering == .multicolor, light, let image {
+            imageView.image = UKSymbolLightInk.image(image, name: name, points: drawnPoints)
+        } else {
+            imageView.image = image
+        }
+        lightContrast.image = rendering == .multicolor && light && name != "wind" ? image.flatMap { UKSymbolLightInk.shadow($0, name: name, points: drawnPoints) } : nil
         updateContrast()
         inset = trim == .leading ? image.map { UKSymbolInk.leadingInset(of: $0, name: name, points: drawnPoints) } ?? 0 : 0
         invalidateIntrinsicContentSize()
@@ -150,7 +160,7 @@ final class UKSymbolPartView: UIView, UKStackMeasuring {
         imageView.bounds = CGRect(origin: .zero, size: natural)
         imageView.center = center
         imageView.transform = transform
-        lightContrast.bounds = imageView.bounds
+        lightContrast.bounds = imageView.bounds.insetBy(dx: -2, dy: -2)
         lightContrast.center = CGPoint(x: center.x, y: center.y + 0.6)
         lightContrast.transform = transform
     }
@@ -162,6 +172,83 @@ final class UKSymbolPartView: UIView, UKStackMeasuring {
 
 extension UKSymbolPartView: UKGridMeasuring {
     func gridHeight(forWidth width: CGFloat) -> CGFloat { intrinsicContentSize.height }
+}
+
+// MARK: - Light multicolor ink
+
+/// Apple's multicolor clouds and smoke are white; only their near-white, low-chroma ink changes on a light surface.
+@MainActor
+private enum UKSymbolLightInk {
+    private static var images: [String: UIImage] = [:]
+    private static var shadows: [String: UIImage] = [:]
+
+    static func image(_ image: UIImage, name: String, points: CGFloat) -> UIImage {
+        let key = "\(name)@\(points)@light"
+        if let known = images[key] { return known }
+        guard let bitmap = bitmap(image), let data = bitmap.context.data?.assumingMemoryBound(to: UInt8.self) else { return image }
+        let stride = bitmap.context.bytesPerRow
+        for y in 0..<bitmap.height {
+            for x in 0..<bitmap.width {
+                let i = y * stride + x * 4, alpha = CGFloat(data[i + 3]) / 255
+                guard alpha > 0 else { continue }
+                let r = CGFloat(data[i]) / (255 * alpha), g = CGFloat(data[i + 1]) / (255 * alpha), b = CGFloat(data[i + 2]) / (255 * alpha)
+                let low = min(r, g, b), high = max(r, g, b)
+                guard low > 0.78, high - low < 0.16 else { continue }
+                data[i] = UInt8(min(255, Int((r * 0.64 * 255 * alpha).rounded())))
+                data[i + 1] = UInt8(min(255, Int((g * 0.70 * 255 * alpha).rounded())))
+                data[i + 2] = UInt8(min(255, Int((b * 0.78 * 255 * alpha).rounded())))
+            }
+        }
+        guard let cg = bitmap.context.makeImage() else { return image }
+        let result = UIImage(cgImage: cg, scale: 4, orientation: .up).withRenderingMode(.alwaysOriginal)
+        let format = UIGraphicsImageRendererFormat(); format.scale = 4; format.opaque = false; format.preferredRange = .standard
+        let sized = UIGraphicsImageRenderer(size: image.size, format: format).image { _ in
+            result.draw(in: CGRect(origin: .zero, size: image.size))
+        }.withRenderingMode(.alwaysOriginal)
+        images[key] = sized
+        return sized
+    }
+
+    /// A soft, offset silhouette under the remapped glyph; the glyph itself remains crisp.
+    static func shadow(_ image: UIImage, name: String, points: CGFloat) -> UIImage? {
+        let key = "\(name)@\(points)@light-shadow"
+        if let known = shadows[key] { return known }
+        guard let bitmap = bitmap(image), let data = bitmap.context.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
+        let stride = bitmap.context.bytesPerRow
+        for y in 0..<bitmap.height {
+            for x in 0..<bitmap.width {
+                let i = y * stride + x * 4
+                data[i] = 0; data[i + 1] = 0; data[i + 2] = 0
+            }
+        }
+        guard let cg = bitmap.context.makeImage() else { return nil }
+        let padding: CGFloat = 2
+        let size = CGSize(width: image.size.width + 2 * padding, height: image.size.height + 2 * padding)
+        let format = UIGraphicsImageRendererFormat(); format.scale = 4; format.opaque = false; format.preferredRange = .standard
+        let silhouette = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            UIImage(cgImage: cg, scale: 4, orientation: .up).draw(in: CGRect(x: padding, y: padding, width: image.size.width, height: image.size.height))
+        }
+        guard let input = CIImage(image: silhouette) else { return nil }
+        let blurred = input.clampedToExtent().applyingGaussianBlur(sigma: 0.6).cropped(to: input.extent)
+        guard let cg = CIContext(options: [.useSoftwareRenderer: false]).createCGImage(blurred, from: input.extent) else { return nil }
+        let result = UIImage(cgImage: cg, scale: 4, orientation: .up).withRenderingMode(.alwaysTemplate)
+        shadows[key] = result
+        return result
+    }
+
+    private static func bitmap(_ image: UIImage) -> (context: CGContext, width: Int, height: Int)? {
+        let format = UIGraphicsImageRendererFormat(); format.scale = 4; format.opaque = false; format.preferredRange = .standard
+        let raster = UIGraphicsImageRenderer(size: image.size, format: format).image { _ in
+            image.withRenderingMode(.alwaysOriginal).draw(at: .zero)
+        }
+        guard let cg = raster.cgImage else { return nil }
+        let width = Int(ceil(image.size.width * 4)), height = Int(ceil(image.size.height * 4))
+        let info = CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue
+        guard width > 0, height > 0, let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+                bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: info) else { return nil }
+        context.draw(cg, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return (context, width, height)
+    }
 }
 
 // MARK: - Leading ink
