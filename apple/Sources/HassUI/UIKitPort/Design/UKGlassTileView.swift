@@ -216,6 +216,8 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
     private(set) var environment = UKTileEnvironment()
     /// Runs when the tile's body is tapped (after the tap haptic).
     var action: (() -> Void)?
+    var suppressTap = false
+    var holdRepeating = false
     /// Runs with the item's id for a disc tap, or a body tap that performs that action, once any confirmation was answered.
     var onPerform: ((TileActionItem.ID) -> Void)?
     /// VoiceOver's swipe up (`true`) and down on the body (`tileAdjustable(_:)`): a light's brightness steps. Nil: the tile is not adjustable.
@@ -707,8 +709,12 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
     override var isHighlighted: Bool {
         didSet { if isHighlighted != oldValue { face.alpha = isHighlighted ? HassTokens.ControlState.pressedOpacity : 1 } }
     }
+    override var isHidden: Bool { didSet { if isHidden { UKHoldRepeat.cancel(self) } } }
+    override var isEnabled: Bool { didSet { if !isEnabled { UKHoldRepeat.cancel(self) } } }
+    override func didMoveToWindow() { super.didMoveToWindow(); if window == nil { UKHoldRepeat.cancel(self) } }
 
     @objc private func tapped() {
+        if suppressTap { return }
         if swipe?.suppressesTap == true { return }
         if model.kind.playsTapFeedback { UKTapFeedback.tap() }
         // A body that performs an action runs the item it names (the primary of the set); the others open or run the tile's own action.
@@ -1045,8 +1051,7 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
             element.accessibilityCustomActions = named
             element.activate = { [weak self] in
                 guard let self, !isInert, isEnabled else { return false }
-                tapped()
-                return true
+                return accessibilityActivate()
             }
             bodyElement = element
         } else {
@@ -1125,7 +1130,9 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
 
     override func accessibilityActivate() -> Bool {
         guard !isInert, isEnabled else { return false }
-        tapped()
+        if holdRepeating {
+            if case let .perform(id) = model.behavior, model.usesItems { performed(id) } else { action?() }
+        } else { tapped() }
         return true
     }
 

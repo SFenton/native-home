@@ -6,16 +6,16 @@
   "tools/parity_loop/surfaces.json",
   ".agents/patterns/*.md"
  ],
- "count": 194,
+ "count": 192,
  "byKind": {
   "alert": 6,
-  "control": 83,
+  "control": 82,
   "dialog": 7,
   "flow": 23,
   "full-screen-cover": 1,
   "push": 20,
   "push-in-sheet": 12,
-  "sheet": 32,
+  "sheet": 31,
   "tab-switch": 10
  },
  "proposalsSkipped": 56,
@@ -1172,7 +1172,6 @@
    ],
    "patterns": [
     "entity-tile",
-    "media-remote",
     "dynamic-grid"
    ],
    "status": "shipped",
@@ -1223,7 +1222,6 @@
    ],
    "patterns": [
     "entity-tile",
-    "media-remote",
     "dynamic-grid"
    ],
    "status": "shipped",
@@ -4111,111 +4109,6 @@
    },
    "expect": {
     "text": "tab switch is a cut",
-    "tokens": [],
-    "seconds": [],
-    "cut": true
-   },
-   "scenario": null,
-   "reduceMotion": "motion.md section 8"
-  },
-  {
-   "item": "media-remote-sheet",
-   "itemKind": "modal",
-   "area": "media",
-   "title": "Media remote sheet (Controls, Apps, Devices, Hue Sync)",
-   "devices": [
-    "iphone",
-    "duo",
-    "ipad"
-   ],
-   "patterns": [
-    "media-remote",
-    "modal-sheet"
-   ],
-   "status": "shipped",
-   "id": "media-remote-sheet:sheet",
-   "kind": "sheet",
-   "presentation": "sheet (page, large, section tabs)",
-   "trigger": {
-    "from": [
-     "media",
-     "room-page",
-     "room-master-bedroom"
-    ],
-    "reference": {
-     "launch": "--gallery-fixture",
-     "route": "Media card > open remote (large sheet, tabs Controls, Apps, Devices)",
-     "steps": [
-      "manual: Header trailing group: Quick Links button (opens the Quick Links sheet)",
-      "Media",
-      "a device card"
-     ]
-    },
-    "native": {
-     "launch": "--server-ui-preview",
-     "route": "device-modal-remote-* (4)",
-     "steps": [
-      "manual: Header trailing group: Quick Links button (opens the Quick Links sheet)",
-      "Media",
-      "a device card"
-     ]
-    },
-    "status": "mapped"
-   },
-   "expect": {
-    "text": "system sheet",
-    "tokens": [],
-    "seconds": [],
-    "cut": false
-   },
-   "scenario": null,
-   "reduceMotion": "motion.md section 8"
-  },
-  {
-   "item": "media-remote-sheet",
-   "itemKind": "modal",
-   "area": "media",
-   "title": "Media remote sheet (Controls, Apps, Devices, Hue Sync)",
-   "devices": [
-    "iphone",
-    "duo",
-    "ipad"
-   ],
-   "patterns": [
-    "media-remote",
-    "modal-sheet"
-   ],
-   "status": "shipped",
-   "id": "media-remote-sheet:control-1",
-   "kind": "control",
-   "trigger": {
-    "from": [
-     "media",
-     "room-page",
-     "room-master-bedroom"
-    ],
-    "reference": {
-     "launch": "--gallery-fixture",
-     "route": "Media card > open remote (large sheet, tabs Controls, Apps, Devices)",
-     "steps": [
-      "manual: Header trailing group: Quick Links button (opens the Quick Links sheet)",
-      "Media",
-      "a device card"
-     ]
-    },
-    "native": {
-     "launch": "--server-ui-preview",
-     "route": "device-modal-remote-* (4)",
-     "steps": [
-      "manual: Header trailing group: Quick Links button (opens the Quick Links sheet)",
-      "Media",
-      "a device card"
-     ]
-    },
-    "status": "mapped"
-   },
-   "expect": {
-    "text": "tab switch is a cut; keys scale on press",
     "tokens": [],
     "seconds": [],
     "cut": true

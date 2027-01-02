@@ -4,6 +4,15 @@ import Testing
 import HassTestSupport
 
 struct ServerUIHttpTests {
+    @Test func staticArtworkIsSameOriginAndRefusesTraversalAndNewlines() throws {
+        let server = HassServer(baseURL: try #require(URL(string: "https://example.com")))
+        let url = try #require(ServerUIStaticArtworkURL.make(server: server, path: "/local/images/my app.png"))
+        #expect(url.absoluteString == "https://example.com/local/images/my%20app.png")
+        for path in ["/local/../x", "/local//x", "/local/x/.", "/local/x/", "//host/x", "/local/x\n", "/local/x\r"] {
+            #expect(!ServerUIStaticArtworkURL.valid(path))
+            #expect(ServerUIStaticArtworkURL.make(server: server, path: path) == nil)
+        }
+    }
     @Test func idsAndCanonicalImageURL() throws {
         #expect(ServerUIHttpReference.validID("demo-items"))
         #expect(!ServerUIHttpReference.validID("Bad"))

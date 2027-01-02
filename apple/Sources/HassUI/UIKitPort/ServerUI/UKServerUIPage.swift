@@ -1421,18 +1421,6 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                     }
                     row.setNeedsLayout()
                 }
-            case .remote(let remote):
-                if let view = entry.view as? UKServerUIRemoteAtom, let session = renderer.bindings.remotes[remote.sourceId] {
-                    view.configure(remote, session: session, context: context, artwork: { [weak renderer] key in
-                        guard let renderer, case .mediaRemote(_, let providerID) = renderer.bindings.definitions[remote.sourceId] else { return nil }
-                        return renderer.artworkURL(providerID: providerID, appID: key)
-                    }, navigate: { [weak self] action, source in
-                        guard let self else { return }
-                        self.renderer?.activate(action, from: self, source: source)
-                    }, residentId: renderer.viewerResidentId, onError: { [weak renderer] in
-                        renderer?.onError(.init(code: .unavailableSource, pointer: "/document/dataSources"))
-                    })
-                }
             }
             if let rule = component.node.visibleWhen { observeVisibility(of: entry, rule: rule, component: component) }
             UKServerUIBadgeViews.bind(component, entry: entry, renderer: renderer)
@@ -1770,7 +1758,7 @@ final class UKServerUIBoundCallbackInstallation {
 final class UKServerUINode {
     private enum Kind: Equatable {
         case settingsControl(ServerUISettingsControl.Kind)
-        case text, grid, navigationTile, inlineAlert, settingsLink, remote, accountHeader
+        case text, grid, navigationTile, inlineAlert, settingsLink, accountHeader
         case section, row, localTabs, localControl, boundControl(ServerUICompositionDocument.BoundControl.Kind, ServerUICompositionDocument.BoundControl.Surface)
         case button, rowCollection
         case scheduleEditor
@@ -1878,6 +1866,7 @@ final class UKServerUINode {
         case .boundControl(let control):
             switch (control.kind, control.surface) {
             case (.button, .tile): view = UKGlassTileView(model: UKGlassTileModel(title: control.node.title, symbol: control.icon?.drawn ?? "play", isActive: false, identifier: control.node.id))
+            case (.button, .key), (.toggle, .key): view = UKKeyButton()
             case (.button, _): view = UKServerUIPrimaryButton()
             case (.toggle, .tile):
                 view = UKGlassTileView(model: UKGlassTileModel(title: control.node.title, symbol: control.icon?.drawn ?? "power",
@@ -1896,7 +1885,6 @@ final class UKServerUINode {
         case .inlineAlert:
             view = UKInlineAlertView("", severity: .info, stacksAtAccessibilitySizes: true)
         case .settingsLink: view = UKServerUISettingsLink()
-        case .remote: view = UKServerUIRemoteAtom()
         }
         view.accessibilityIdentifier = component.node.id
     }
@@ -1955,7 +1943,6 @@ final class UKServerUINode {
         case .stateTile(let tile):
             if case .wakeFace = tile.binding { .stateTileWithFeedback } else { .stateTile }
         case .settingsLink: .settingsLink
-        case .remote: .remote
         case .accountHeader: .accountHeader
         case .video: .video
         }

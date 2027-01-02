@@ -16,9 +16,8 @@ import Testing
 /// `studio` or `fixture`) and a reason; the suite fails on a difference the manifest does not list and on a manifest entry the
 /// code no longer produces, so a fix flips its entry out of the file. An entry with `fixedBy` names the lane that fixes it.
 ///
-/// The remote device line is evaluated by ``CurrentRemoteLine``, a mirror of the line `UKServerUIRemoteAtoms` draws today. The
-/// `state-text-core` lane moves that line into `ServerUIRemoteDeviceText.line`; when it lands, `CurrentRemoteLine` calls it and the
-/// `fixedBy: state-text-core` entries leave the manifest.
+/// The generic state rows are evaluated by their style. The
+
 @Suite(.timeLimit(.minutes(2)))
 struct StateGoldenTests {
     // MARK: Files
@@ -85,16 +84,6 @@ struct StateGoldenTests {
 
     // MARK: Evaluation
 
-    /// A test-local mirror, not production code: the remote rows compare the old app with this copy until `state-text-core` lands. The line a remote device or card draws today (`UKServerUIRemoteAtoms.swift`, `states.first { $0.value == display.state }?.label ?? fallback`),
-    /// kept in the shape of `ServerUIRemoteDeviceText.line` so the swap is one call.
-    enum CurrentRemoteLine {
-        static func line(isUnavailable: Bool, unavailable: String, state: String, options: [Row.Option], controllerText: String?,
-                         fallback: String) -> String {
-            if isUnavailable { return unavailable }
-            return options.first { $0.value == state }?.label ?? fallback
-        }
-    }
-
     /// The text of a JSON value as the comparison reads it: strings bare, booleans `true` and `false`, null `nil`.
     static func text(_ value: JSONValue?) -> String {
         switch value {
@@ -128,13 +117,6 @@ struct StateGoldenTests {
         switch kind.evaluator {
         case "room-text":
             return ["text": roomWithUnit(entity), "compact": roomCompact(entity), "active": flag(roomActive(entity))]
-        case "remote-device":
-            let shown = row.state ?? "unavailable"
-            let unavailable = EntityState.isUnavailable(shown)
-            // The controller's own text for a state with no authored label (`MediaRemoteController.display`).
-            let line = CurrentRemoteLine.line(isUnavailable: unavailable, unavailable: "Unavailable", state: shown,
-                                              options: row.options ?? [], controllerText: MediaRemoteState.format(shown), fallback: "Unknown")
-            return ["line": line, "unavailable": flag(unavailable)]
         case "style":
             guard let id = kind.style, let style = StateStyle.builtIn(id: id) else { return [:] }
             var out: [String: String] = [:]
@@ -240,28 +222,13 @@ struct StateGoldenTests {
             if item.fixedBy != nil { fixed += item.ids.count }
         }
         // The counts the PR reports; a flipped or added entry changes them and this fails until the numbers are restated.
-        #expect(byClass == ["native": 31, "fixture": 5])
-        #expect(fixed == 24)
+        #expect(byClass == ["native": 3, "fixture": 5])
+        #expect(fixed == 0)
         #expect(Self.expected.allSatisfy { $0.fixedBy == nil || $0.fixedBy == "state-text-core" })
     }
 
     // MARK: What the old words were (pinned, independent of the files)
 
-    /// The PC case in three rows: the old tile read a text helper and raised its first letter; the device line shows the controller's
-    /// words for a state with no authored label.
-    @Test func theOldWordsOfThePCCaseAreInTheGolden() {
-        func fields(_ id: String) -> [String: JSONValue] {
-            guard case .object(let o)? = Self.golden.rows[id] else { return [:] }
-            return o
-        }
-        #expect(Self.text(fields("room-power.helper.demo-ready")["text"]) == "Demo ready")
-        #expect(Self.text(fields("room-power.helper.demo-busy")["text"]) == "Demo Busy...")
-        #expect(Self.text(fields("remote-device.options-none.off")["line"]) == "Off")
-        #expect(Self.text(fields("remote-device.options-none.unknown")["line"]) == "Unknown")
-    }
+    /// Generic old golden words remain frozen.
 
-    @Test func theCurrentDeviceLineDropsTheControllerText() {
-        let none = CurrentRemoteLine.line(isUnavailable: false, unavailable: "Unavailable", state: "off", options: [], controllerText: "Off", fallback: "Unknown")
-        #expect(none == "Unknown", "the test-local mirror changed; it does not see production code. When state-text-core lands, point CurrentRemoteLine at ServerUIRemoteDeviceText.line and empty the fixedBy entries")
-    }
 }

@@ -12,7 +12,7 @@ Rules:
   constant. Every state the entity can have reads the constant. A slot with a ``projection`` takes its text from a native
   projection and is skipped.
 - ``partial-map``: ``states`` lists some values but not every ordinary state of the closed set the node's kind implies (a
-  remote ``device`` or ``card`` reads a boolean: ``on`` and ``off``). The missing states read the constant fallback.
+  generic ``device`` or ``card`` slot reads a boolean: ``on`` and ``off``). The missing states read the constant fallback.
 - ``reachable-fallback``: a constant that reads as a failure ("Unknown", "Unavailable", "Error", "N/A") sits in a slot the two
   rules above did not flag, so it is still reachable by a state the lint cannot rule out. Low severity: review.
 - ``unread-helper``: a data source nothing reads, or an entity id named in ``--helpers`` (a JSON list of ids the old layout read,
@@ -94,7 +94,7 @@ def lint(data: dict, helpers: list[str] | None = None) -> list[dict]:
         fallback = obj["fallbackText"]
         values = covered_values(obj["states"])
         kind = (node or {}).get("props", {}).get("kind")
-        closed = set(BINARY) if kind in DEVICE_KINDS and (node or {}).get("type") == "remote-control" else None
+        closed = set(BINARY) if kind in DEVICE_KINDS and (node or {}).get("type") == "state-tile" else None
         if not obj["states"] and fallback:
             add("empty-map", path, node, "no state maps to a word; every state reads the constant fallback")
         elif obj["states"] and closed and closed - values:

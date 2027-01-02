@@ -31,8 +31,6 @@ final class UKServerUIBindings {
     private(set) var bedroomProviders: [String: UKServerUIBedroomProvider]
     private(set) var bedroomRegistry: UKServerUIBedroomRegistry?
     private(set) var deviceProviders: ServerUIDeviceProviders?
-    private(set) var remotes: [String: ServerUIRemoteSession]
-    private var remoteProviders: [String: ServerUIRemoteSession]
     private(set) var vacuums: [String: UKServerUIVacuumSource]
     private let vacuumEnvironment: UKServerUIVacuumEnvironment
     private(set) var cameras: [String: UKServerUIStreamSource]
@@ -44,7 +42,6 @@ final class UKServerUIBindings {
     init(sources: [D.Source], context: UKContext,
          bedroomProviders: [String: UKServerUIBedroomProvider] = [:],
          bedroomRegistry: UKServerUIBedroomRegistry? = nil,
-         remoteProviders: [String: ServerUIRemoteSession] = [:],
          deviceProviders: ServerUIDeviceProviders? = nil,
          vacuums: UKServerUIVacuumEnvironment = .init(),
          cameraPool: StreamPool = .shared, weatherReader: ServerUIWeatherReader? = nil) {
@@ -57,12 +54,7 @@ final class UKServerUIBindings {
         self.weatherReader = weatherReader
         self.bedroomProviders = bedroomProviders
         self.bedroomRegistry = bedroomRegistry
-        self.remoteProviders = remoteProviders
         self.deviceProviders = deviceProviders
-        remotes = Dictionary(uniqueKeysWithValues: sources.compactMap {
-            guard case .mediaRemote(let id, let providerID) = $0, let session = remoteProviders[providerID] else { return nil }
-            return (id, session)
-        })
         vacuumEnvironment = vacuums
         self.cameraPool = cameraPool
         definitions = Dictionary(uniqueKeysWithValues: sources.map { ($0.id, $0) })
@@ -106,17 +98,10 @@ final class UKServerUIBindings {
             || cameras.values.contains(where: \.hasPendingIntent) {
             throw UKServerUIRendererError(code: .interactionBlocked, pointer: "/document/dataSources")
         }
-        for source in sources {
-
-        }
-        for id in changed where remotes[id]?.hasInteraction == true {
-            throw UKServerUIRendererError(code: .interactionBlocked, pointer: "/document/dataSources")
-        }
     }
 
-    func replaceProviders(bedrooms: [String: UKServerUIBedroomProvider], remotes: [String: ServerUIRemoteSession]) {
+    func replaceProviders(bedrooms: [String: UKServerUIBedroomProvider]) {
         bedroomProviders = bedrooms
-        remoteProviders = remotes
     }
 
     func apply(_ sources: [D.Source]) {
@@ -125,10 +110,6 @@ final class UKServerUIBindings {
             guard case .roomDevice(_, let descriptor) = source, let caller = context.caller ?? context.connection else { return nil }
             let retained = definitions[source.id] == source ? devices[source.id] : nil
             return (source.id, retained ?? ServerUIRoomDeviceSource(descriptor: descriptor, store: context.store, caller: caller))
-        })
-        remotes = Dictionary(uniqueKeysWithValues: sources.compactMap {
-            guard case .mediaRemote(let id, let providerID) = $0, let session = remoteProviders[providerID] else { return nil }
-            return (id, session)
         })
         vacuums = Dictionary(uniqueKeysWithValues: sources.compactMap { source in
             guard case .vacuum(_, let descriptor) = source else { return nil }
@@ -480,7 +461,7 @@ final class UKServerUIBindings {
             default: return .unavailable
             }
         case .inventorySummary, .todoCounts, .roomDevice, .bedroom,
-             .mediaRemote, .deviceProvider, .sprinklerState, .vacuum, .inventoryList, .todoCollection, .profileAccount, .stream, .settingsProvider, .appState, .pipeline:
+             .deviceProvider, .sprinklerState, .vacuum, .inventoryList, .todoCollection, .profileAccount, .stream, .settingsProvider, .appState, .pipeline:
             return .unavailable
         case .homeWeather: return .unavailable
         }
@@ -524,7 +505,6 @@ final class UKServerUIBindings {
     func install(_ prepared: UKServerUIDeviceProviders) {
         bedroomProviders = prepared.bedrooms
         bedroomRegistry = prepared.bedroomRegistry
-        remoteProviders = prepared.remotes
         deviceProviders = prepared.domain
     }
 }

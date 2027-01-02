@@ -3,85 +3,12 @@ import Foundation
 import HassTestSupport
 import Testing
 
-// MARK: - Media page
-
-/// The Media page's cards match the web (`DashboardViewPage.tsx` `MediaPage`) and send its service calls.
-@MainActor
-@Suite(.demoHouse)
-struct MediaPageConfigTests {
-    typealias M = MediaRemotes.MusicRoom
-
-    @Test func sectionsAndCardsFollowTheWeb() {
-        #expect(MediaPageConfig.sections.map(\.title) == ["Living Room", "Studio", "Media room"])
-        #expect(MediaPageConfig.sections.map { $0.cards.map(\.device.title) } == [
-            ["Living Room STREAMER"],
-            ["Studio Remote", "Game Console", "Server", "Computer", "Game"],
-            ["Media room", "Handheld Console", "Media STREAMER"],
-        ])
-        #expect(Set(MediaPageConfig.cards.map(\.id)).count == MediaPageConfig.cards.count, "Ids are unique")
-        let music = MediaPageConfig.sections[1]
-        #expect(music.lead?.device.title == "Studio Remote")
-        #expect(music.followUps.count == 4)
-    }
-
-    @Test func leadTilesOpenTheirRoomsRemote() {
-        #expect(MediaPageConfig.sections.map { $0.lead?.remote?.id } == ["living-room-streamer", "studio-remote", "media-room-streamer"])
-        #expect(MediaPageConfig.sections.allSatisfy { $0.lead?.isFullWidth == true })
-        #expect(MediaPageConfig.sections.flatMap(\.followUps).allSatisfy { $0.remote == nil && $0.device.action != nil })
-        #expect(MediaPageConfig.cards.first?.offIcon == "mdi:television-off")
-    }
-
-    @Test func sourceTilesLabelTheirOwnSourceOnly() {
-        let xbox = MediaPageConfig.sections[1].cards[1].device
-        #expect(xbox.stateLabels[M.Source.xbox] == "On")
-        #expect(xbox.stateLabels[M.Source.fortnite] == "On", "Fortnite runs on the Xbox")
-        #expect(xbox.stateLabels[M.Source.server] == "Off")
-        #expect(xbox.activeStates == [M.Source.xbox, M.Source.fortnite])
-    }
-
-    func run(_ title: String, states: [String: String]) async -> (RecordingCaller, MediaRemoteController.DeviceDisplay) {
-        let store = makeStore(states)
-        let caller = RecordingCaller()
-        let controller = MediaRemoteController(config: MediaRemotes.sourceSelectRemote, store: store, caller: caller, scheduler: ManualScheduler())
-        let card = MediaPageConfig.cards.first { $0.device.title == title }!
-        controller.tap(card.device)
-        await controller.waitForCalls()
-        return (caller, controller.display(card.device))
-    }
-
-    @Test func xboxStartsTheXboxScriptUnlessItIsTheSource() async {
-        let (caller, shown) = await run("Game Console", states: [M.activeMediaSourceEntityId: M.Source.tv])
-        #expect(caller.calls.map(\.service) == ["demo_studio_console"])
-        #expect(shown.isActive, "The source shows optimistically")
-        #expect(shown.subtitle == "On")
-
-        let (offCaller, _) = await run("Game Console", states: [M.activeMediaSourceEntityId: M.Source.fortnite])
-        #expect(offCaller.calls.map(\.service) == ["demo_studio_tv_off"], "Fortnite counts as the Xbox")
-    }
-
-    @Test func serverAndWindowsToggle() async {
-        #expect(await run("Server", states: [M.activeMediaSourceEntityId: M.Source.tv]).0.calls.map(\.service) == ["demo_studio_server"])
-        #expect(await run("Server", states: [M.activeMediaSourceEntityId: M.Source.server]).0.calls.map(\.service) == ["demo_studio_tv_off"])
-        #expect(await run("Computer", states: [M.activeMediaSourceEntityId: M.Source.tv]).0.calls.map(\.service) == ["demo_studio_windows_pc"])
-        #expect(await run("Game", states: [M.activeMediaSourceEntityId: M.Source.tv]).0.calls.map(\.service) == ["demo_studio_game"])
-    }
-
-    @Test func mediaRoomTilesRunTheirScriptsWithoutATarget() async {
-        let (caller, shown) = await run("Handheld Console", states: ["input_boolean.demo_switch_1": "off"])
-        #expect(caller.calls == [RecordingCaller.Call(domain: "script", service: "demo_media_room_handheld_switch", data: [:])])
-        #expect(!shown.isActive)
-        #expect(shown.semantics == .toggle(isOn: false))
-        let (movie, on) = await run("Media STREAMER", states: ["input_boolean.demo_input_boolean_5": "on"])
-        #expect(movie.calls.map(\.service) == ["demo_media_room_tv_movie"])
-        #expect(on.isActive && on.subtitle == "On")
-    }
-
-    @Test func unavailableSourcesDisable() async {
-        let (_, shown) = await run("Handheld Console", states: [:])
-        #expect(shown.isDisabled)
-        #expect(shown.subtitle == "Unavailable")
-    }
+@MainActor func makeStore(_ states: [String: String], attributes: [String: [String: JSONValue]] = [:]) -> EntityStore {
+    let store = EntityStore()
+    store.replaceAll(states.map { EntityState(entityId: $0.key, state: $0.value, attributes: attributes[$0.key] ?? [:]) })
+    return store
 }
+@MainActor func set(_ store: EntityStore, _ id: String, _ state: String, _ attributes: [String: JSONValue]? = nil) { store.apply([EntityState(entityId: id, state: state, attributes: attributes ?? [:])]) }
 
 // MARK: - Sprinklers
 

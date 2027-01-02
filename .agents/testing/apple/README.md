@@ -81,7 +81,7 @@ Suite traits in `HassTestSupport/DemoHouseTrait.swift` do the scoping for you:
 
 - `@Suite(.demoHouse)` runs each test inside `HouseConfigSource.$scoped.withValue(DemoHouse.source)`. Use it for logic that computes from config; write demo ids and titles in the test. The scope does not cross a main-queue hop, so a test that hops injects `DemoHouse.source`. That is for the Swift Testing suites on the Mac host; a hosted test (app-hosted `FentonHomeTests`) subclasses `DemoHouseTestCase` instead, because a scope or source set from test code does not reach the screens under test (above).
 - A suite that reads a facade without a scope sees **no document**, and every facade answers empty (the app compiles in no house, so there is no "compiled house" to test against). Put `.demoHouse` on every suite that reads a facade; to test the empty case scope an empty source: `HouseConfigSource.$scoped.withValue(HouseConfigSource()) { … }`.
-- Name a demo thing by its place in the demo document, never by a real value: `BathroomFanConfig.all[0]`, `MediaRemotes.all[0]`, `Vacuums.mainFloor` (`HassTestSupport/VacuumsByPosition.swift`) read inside the scope. Test a literal only when it is a `demo_` id.
+- Name a demo thing by its place in the demo document, never by a real value: `BathroomFanConfig.all[0]`, `Vacuums.mainFloor` (`HassTestSupport/VacuumsByPosition.swift`) read inside the scope. Test a literal only when it is a `demo_` id.
 
 ## Journey health rules (2026-10-17)
 

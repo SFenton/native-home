@@ -195,11 +195,8 @@
  "R8": [
   "pages/media/media/media.html",
   "pages/watch/watch-app/watch-app.html",
-  "modals/media/media-remote-sheet/media-remote-sheet.html",
   "modals/cameras/video-player/video-player.html",
   "components/media/media-card-tile/media-card-tile.html",
-  "components/media/media-remote-app-tile/media-remote-app-tile.html",
-  "components/media/media-remote-controls/media-remote-controls.html",
   "components/tiles/brightness-tile/brightness-tile.html",
   "components/widgets/camera-notification-content/camera-notification-content.html",
   "components/widgets/home-live-activity-widget/home-live-activity-widget.html",

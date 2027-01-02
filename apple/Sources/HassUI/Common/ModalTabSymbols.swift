@@ -6,16 +6,6 @@ import HassDesign
 /// ``ModalTabBar`` shows them in place of titles on iPhone (owner, 2026-10-16: "show icons like the web app"); the
 /// titles stay the segments' accessible names.
 enum ModalTabSymbols {
-    /// The web's Material Design Icon for each section.
-    static func mdi(for tab: MediaRemoteTab) -> String {
-        switch tab {
-        case .controls: "mdi:remote" // surfaceSemantics.ts:37
-        case .apps: "mdi:play-box" // :44
-        case .devices: "mdi:projector" // :56
-        case .hueSync: "mdi:lightbulb-multiple" // :63
-        }
-    }
-
     static func mdi(for tab: BedSideSheet.Tab) -> String {
         switch tab {
         case .temperature: "mdi:thermostat" // SLEEPYPOD_MODAL_TABS, :233
@@ -36,7 +26,6 @@ enum ModalTabSymbols {
     static func mdi(for tab: ClimateConfig.Tab) -> String { tab.icon }
 
     /// The SF Symbol for a section.
-    static func symbol(for tab: MediaRemoteTab) -> String { SymbolMap.symbol(for: mdi(for: tab)) }
     static func symbol(for tab: BedSideSheet.Tab) -> String { SymbolMap.symbol(for: mdi(for: tab)) }
     static func symbol(for tab: WakeLightSheet.Tab) -> String { SymbolMap.symbol(for: mdi(for: tab)) }
     static func symbol(for tab: ClimateConfig.Tab) -> String { SymbolMap.symbol(for: mdi(for: tab)) }

@@ -63,12 +63,9 @@ struct ServerUIContractCorpusTests {
 
     /// The house document a case needs: one remote that declares exactly the named scripts, else the demo house.
     static func house(for item: Case) -> HouseConfigSource {
-        guard let scripts = item.houseScripts else {
-            let source = HouseConfigSource()
-            source.set(DemoHouse.config)
-            return source
-        }
-        return ServerUIRemoteTestProvider.houseSource(scripts: scripts)
+        let source = HouseConfigSource()
+        source.set(DemoHouse.config)
+        return source
     }
 
     @Test func indexIsCompleteAndWellFormed() throws {

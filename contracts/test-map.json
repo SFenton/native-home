@@ -1059,20 +1059,6 @@
    ]
   },
   {
-   "prefix": "apple/Sources/HassUI/Features/MediaRemote",
-   "swift": [
-    "MediaRemote"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Media",
-   "swift": [
-    "MediaRemote"
-   ],
-   "journeys": []
-  },
-  {
    "prefix": "apple/Sources/HassUI/Features/Notifications",
    "swift": [
     "PushCoordinator"
@@ -1268,10 +1254,8 @@
     "VacationConfig",
     "ClimateLogic",
     "ClimateController",
-    "MediaPageConfig",
     "Sprinkler",
     "HouseholdSettings",
-    "MediaRemote",
     "GrillController",
     "BathroomFan",
     "Vacuum",
@@ -1342,13 +1326,6 @@
    "prefix": "apple/Sources/HassCore/Location",
    "swift": [
     "LocationReporter"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/MediaRemote",
-   "swift": [
-    "MediaRemote"
    ],
    "journeys": []
   },
@@ -1718,9 +1695,7 @@
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Features/Rooms/",
-   "swift": [
-    "RoomOverview"
-   ],
+   "swift": [],
    "journeys": []
   },
   {
@@ -1877,7 +1852,6 @@
    "prefix": "apple/Sources/HassCore/Connection/ServiceCall",
    "swift": [
     "HouseholdSettings",
-    "MediaRemote",
     "OptimisticActions",
     "VacationConfig",
     "VacuumController"
@@ -1947,12 +1921,6 @@
    "prefix": "apple/Sources/HassUI/UIKitPort/Features/Rooms/",
    "hosted": [
     "UKHostedCustomRowTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Rooms/MediaRemote/",
-   "hosted": [
-    "ServerUIRemoteRendererTests"
    ]
   },
   {

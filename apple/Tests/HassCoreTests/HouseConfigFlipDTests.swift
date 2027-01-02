@@ -11,18 +11,6 @@ struct HouseConfigFlipDTests {
     /// The demo house with every batch d value changed.
     private static func changedHouse() -> HouseConfig {
         var config = DemoHouse.config
-        config.media.pageSections = Array(config.media.pageSections.dropFirst())
-        config.media.remotes = Array(config.media.remotes.reversed())
-        config.media.remoteIdByMediaPlayer = ["media_player.demo_demo": "demo-remote"]
-        config.media.sourceSelect.entityIds["control"] = "media_player.demo_tv"
-        config.media.sourceSelect.entityIds["activeMediaSource"] = "sensor.demo_source"
-        config.media.sourceSelect.entityIds["syncPower"] = "switch.demo_sync"
-        config.media.sourceSelect.syncHdmiStatusEntityIds = ["sensor.demo_hdmi"]
-        config.media.sourceSelect.sources["tv"] = "Demo TV"
-        config.media.sourceSelect.revertSeconds["sync"] = 3
-        config.media.sourceSelect.activeHoldSeconds = 7
-        config.media.sourceSelect.activeStates = ["on"]
-        config.media.sourceSelect.linkedState = "demo-linked"
         config.vacuums.autoCleanControls = Array(config.vacuums.autoCleanControls.reversed())
         config.vacuums.vacuums = Array(config.vacuums.vacuums.dropFirst())
         config.vacuums.outcomeReconciliations = ["demo_map": [.init(roomId: "demo_room", entityId: "input_text.demo_demo")]]
@@ -65,15 +53,6 @@ struct HouseConfigFlipDTests {
 
     @Test func withoutADocumentEveryFlippedValueIsEmpty() {
         HouseConfigSource.$scoped.withValue(HouseConfigSource()) {
-            #expect(MediaPageConfig.sections.isEmpty)
-            #expect(MediaRemotes.all.isEmpty)
-            #expect(MediaRemotes.remoteIdByMediaPlayer.isEmpty)
-            #expect(MediaRemotes.sourceSelectRemote == .unconfigured)
-            #expect(MediaRemotes.MusicRoom.controlEntityId.isEmpty)
-            #expect(MediaRemotes.MusicRoom.Source.tv.isEmpty)
-            #expect(MediaRemotes.MusicRoom.Revert.hueSync == .zero)
-            #expect(MediaRemotes.MusicRoom.xboxActiveHold == .zero)
-            #expect(MediaRemotes.MusicRoom.xboxActiveStates.isEmpty)
             #expect(Vacuums.all.isEmpty)
             #expect(Vacuums.autoCleanControls.isEmpty)
             #expect(Vacuums.outcomeReconciliations("any").isEmpty)
@@ -106,25 +85,6 @@ struct HouseConfigFlipDTests {
         let house = Self.changedHouse()
         source.set(house)
         HouseConfigSource.$scoped.withValue(source) {
-            #expect(MediaPageConfig.sections == house.media.pageSections)
-            #expect(MediaPageConfig.sections.count == 2)
-            #expect(MediaRemotes.all == house.media.remotes)
-            #expect(MediaRemotes.config(id: MediaRemotes.sourceSelectRemoteId) == MediaRemotes.sourceSelectRemote)
-            #expect(MediaRemotes.remoteIdByMediaPlayer == ["media_player.demo_demo": "demo-remote"])
-            #expect(MediaRemotes.config(forMediaPlayer: "media_player.demo_demo") == nil)
-            #expect(MediaRemotes.MusicRoom.controlEntityId == "media_player.demo_tv")
-            #expect(MediaRemotes.MusicRoom.activeMediaSourceEntityId == "sensor.demo_source")
-            #expect(MediaRemotes.MusicRoom.hueSyncPowerEntityId == "switch.demo_sync")
-            #expect(MediaRemotes.MusicRoom.xboxEntityId == house.media.sourceSelect.entityIds["console"])
-            #expect(MediaRemotes.MusicRoom.hueSyncHdmiStatusEntityIds == ["sensor.demo_hdmi"])
-            #expect(MediaRemotes.MusicRoom.Source.tv == "Demo TV")
-            #expect(MediaRemotes.MusicRoom.Source.xbox == house.media.sourceSelect.sources["console"])
-            #expect(MediaRemotes.MusicRoom.Revert.hueSync == .seconds(3))
-            #expect(MediaRemotes.MusicRoom.Revert.xbox == house.media.sourceSelect.revertSeconds["console"].map { .seconds($0) })
-            #expect(MediaRemotes.MusicRoom.xboxActiveHold == .seconds(7))
-            #expect(MediaRemotes.MusicRoom.xboxActiveStates == ["on"])
-            #expect(MediaRemotes.MusicRoom.xboxLinkedState == "demo-linked")
-            #expect(MediaRemotes.MusicRoom.mediaOptimisticEntityIds.first == "sensor.demo_source")
         }
     }
 
@@ -197,8 +157,6 @@ struct HouseConfigFlipDTests {
 
     @Test func aDocumentWithEmptyListsNeverCrashesAndAnswersPlaceholdersWhereAValueIsNeeded() {
         var house = DemoHouse.config
-        house.media.pageSections = []
-        house.media.remotes = []
         house.vacuums.vacuums = []
         house.vacuums.autoCleanControls = []
         house.sprinklers.controllers = []
@@ -211,11 +169,6 @@ struct HouseConfigFlipDTests {
         let source = HouseConfigSource()
         source.set(house)
         HouseConfigSource.$scoped.withValue(source) {
-            #expect(MediaPageConfig.sections.isEmpty)
-            #expect(MediaPageConfig.cards.isEmpty)
-            #expect(MediaRemotes.all.isEmpty)
-            #expect(MediaRemotes.config(id: MediaRemotes.sourceSelectRemoteId) == nil)
-            #expect(MediaRemotes.sourceSelectRemote == .unconfigured, "A missing remote answers the unconfigured placeholder")
             #expect(Vacuums.all.isEmpty)
             #expect(Vacuums.config(entityId: "vacuum.demo_none") == nil)
             #expect(SprinklersConfig.controllers.isEmpty)
@@ -231,16 +184,12 @@ struct HouseConfigFlipDTests {
 
     @Test func aDocumentThatMapsTwoSourceRolesToOneStateNeverCrashes() async {
         var house = DemoHouse.config
-        let console = house.media.sourceSelect.sources["console"] ?? ""
-        house.media.sourceSelect.sources["launcher"] = console
         var controls = house.vacuums.autoCleanControls
         controls.append(controls[0])
         house.vacuums.autoCleanControls = controls
         let source = HouseConfigSource()
         source.set(house)
         HouseConfigSource.$scoped.withValue(source) {
-            #expect(MediaRemotes.MusicRoom.Source.all.filter { $0 == console }.count == 1, "Each source appears once")
-            #expect(MediaRemotes.MusicRoom.sourceLabels(active: console)[console] == "On")
         }
     }
 

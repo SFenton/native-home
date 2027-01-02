@@ -46,8 +46,6 @@ public struct HouseConfig: Codable, Equatable, Sendable {
     public var chores: ChoresSection
     /// The household Settings pages: admin tiles, presence rooms and the vehicle page.
     public var household: HouseholdSection
-    /// The Media page and every media remote.
-    public var media: MediaSection
     /// Bathroom fans and grills.
     public var roomDevices: RoomDevicesSection
     /// The Sprinklers page.
@@ -65,7 +63,7 @@ public struct HouseConfig: Codable, Equatable, Sendable {
     public init(
         schema: Int = HouseConfig.supportedSchema, home: HomeSection, security: SecuritySection, climate: ClimateSection,
         food: FoodSection, chores: ChoresSection, household: HouseholdSection,
-        media: MediaSection, roomDevices: RoomDevicesSection, sprinklers: SprinklersSection, vacation: VacationSection,
+        roomDevices: RoomDevicesSection, sprinklers: SprinklersSection, vacation: VacationSection,
         vacuums: VacuumsSection, bedroom: BedroomSection, rooms: RoomsSection
     ) {
         self.schema = schema
@@ -75,7 +73,6 @@ public struct HouseConfig: Codable, Equatable, Sendable {
         self.food = food
         self.chores = chores
         self.household = household
-        self.media = media
         self.roomDevices = roomDevices
         self.sprinklers = sprinklers
         self.vacation = vacation
@@ -105,7 +102,7 @@ public struct HouseConfig: Codable, Equatable, Sendable {
     /// The `schema` is checked first, so a document written by a newer server is refused with
     /// ``DecodeError/unsupportedSchema(found:supported:)`` even when its sections have changed shape.
     /// - Parameter data: The JSON document.
-    /// - Throws: ``DecodeError``, including `malformed` when a role-keyed map lacks a role the app reads (``validateRoles()``).
+    /// - Throws: ``DecodeError``,.
     public static func decode(_ data: Data) throws -> HouseConfig {
         let decoder = JSONDecoder()
         let probe: SchemaProbe
@@ -126,7 +123,6 @@ public struct HouseConfig: Codable, Equatable, Sendable {
         } catch {
             throw DecodeError.malformed(String(describing: error))
         }
-        try config.validateRoles()
         return config
     }
 

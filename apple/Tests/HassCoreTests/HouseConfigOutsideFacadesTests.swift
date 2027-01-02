@@ -40,28 +40,6 @@ struct HouseConfigOutsideFacadesTests {
         }
     }
 
-    // MARK: - Source-select remote
-
-    @Test func sourceSelectRemoteIdComesFromTheDocument() {
-        let source = Self.source { $0.media.sourceSelect.remoteId = $0.media.remotes[0].id }
-        HouseConfigSource.$scoped.withValue(source) {
-            #expect(MediaRemotes.sourceSelectRemote == DemoHouse.config.media.remotes[0])
-        }
-    }
-
-    @Test func missingRemoteIdAnswersEmpty() {
-        let source = Self.source { $0.media.sourceSelect.remoteId = nil }
-        HouseConfigSource.$scoped.withValue(source) {
-            #expect(MediaRemotes.sourceSelectRemoteId.isEmpty)
-        }
-    }
-
-    @Test func theDemoHouseResolvesTheSourceSelectRemote() {
-        HouseConfigSource.$scoped.withValue(DemoHouse.source) {
-            #expect(MediaRemotes.sourceSelectRemote.id == DemoHouse.config.media.remotes.last?.id)
-        }
-    }
-
     // MARK: - Household Away (existing bedroom fields)
 
     @Test func householdAwayIdsFollowTheDocumentAndAreEmptyWithoutOne() {
@@ -84,7 +62,6 @@ struct HouseConfigOutsideFacadesTests {
     @Test func theDemoHouseCarriesTheNewFieldsAndTheyRoundTrip() throws {
         let demo = DemoHouse.config
         #expect(demo.home.airQualityEntityId != nil && demo.home.sunEntityId != nil)
-        #expect(demo.media.sourceSelect.remoteId != nil)
         #expect(try HouseConfig.decode(demo.encoded()) == demo)
     }
 
@@ -92,7 +69,6 @@ struct HouseConfigOutsideFacadesTests {
         var house = DemoHouse.config
         house.home.airQualityEntityId = nil
         house.home.sunEntityId = nil
-        house.media.sourceSelect.remoteId = nil
         #expect(try HouseConfig.decode(house.encoded()) == house)
     }
 }

@@ -2,6 +2,29 @@ import XCTest
 @testable import HassCore
 
 final class ServerUIActionEngineTests: XCTestCase {
+    @MainActor
+    func testTargetOptimisticControlAndMathUseScopedReader() async {
+        struct Reader: ServerUIReading {
+            var viewer: ServerUIViewer? { nil }
+            var controlValue: JSONValue? { .number(32) }
+            func viewerPersonState() -> ServerUIReadResult { .unavailable }
+            func read(sourceId: String, path: [String]) -> ServerUIReadResult { .unavailable }
+        }
+        var host = ServerUIActionHost { _ in .null }
+        host.target = { $0 }
+        let engine = ServerUIActionEngine(host: host)
+        func entry(_ value: JSONValue, _ path: [String]) -> JSONValue {
+            .object(["target": .object(["type": .string("ha-entity"), "sourceId": .string("media_player.demo_speaker"), "path": .array(path.map(JSONValue.string))]), "value": value, "revertMs": .number(100)])
+        }
+        let control = JSONValue.object(["type": .string("control")])
+        let math = JSONValue.object(["type": .string("math"), "op": .string("divide"), "args": .array([control, .object(["type": .string("literal"), "value": .number(100)])])])
+        var call = ServerUINormalizedCall(id: "site", domain: "script", service: "demo")
+        call.optimistic = [entry(control, ["state"]), entry(math, ["attributes", "volume_level"])]
+        let outcome = await engine.call(call, environment: Reader())
+        XCTAssertEqual(outcome.state, .succeeded)
+        XCTAssertEqual(engine.store.read(.entity("media_player.demo_speaker", ["state"])), .number(32))
+        XCTAssertEqual(engine.store.read(.entity("media_player.demo_speaker", ["attributes", "volume_level"])), .number(0.32))
+    }
     private struct RowReading: ServerUIReading {
         let item: JSONValue?
         var viewer: ServerUIViewer? { nil }

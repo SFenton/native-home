@@ -25,7 +25,6 @@ GALLERY_SWIFT = """
 public struct ComponentGallery {
     public enum Page: String, CaseIterable, Sendable {
         case food
-        case mediaRemote = "media-remote"
         /// A documented page.
         case rooms
         case home, vacation // two on a line
@@ -75,7 +74,7 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual(pair_cases.document_sha256({"a": ["é"], "b": 1}), expected)
 
     def test_reads_the_gallery_pages_from_swift(self):
-        self.assertEqual(pair_cases.gallery_pages(GALLERY_SWIFT), ["food", "media-remote", "rooms", "home", "vacation"])
+        self.assertEqual(pair_cases.gallery_pages(GALLERY_SWIFT), ["food", "rooms", "home", "vacation"])
         self.assertEqual(pair_cases.gallery_pages("struct Nothing {}"), [])
 
     def test_chooses_a_page_that_exists(self):

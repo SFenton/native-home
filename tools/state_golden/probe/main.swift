@@ -46,11 +46,6 @@ func evaluate(_ row: Row, kind: Registry.Kind) -> Fields? {
     switch kind.evaluator {
     case "room-text":
         return ["text": RoomFormat.withUnit(entity), "compact": RoomFormat.compact(entity), "active": RoomFormat.isActive(entity)]
-    case "remote-device":
-        // The old device rule: `device.stateLabels[shown] ?? MediaRemoteState.format(shown)`; a missing entity reads as unavailable.
-        let shown = row.state ?? "unavailable"
-        let labels = Dictionary(uniqueKeysWithValues: (row.options ?? []).map { ($0.value, $0.label) })
-        return ["line": labels[shown] ?? MediaRemoteState.format(shown), "unavailable": EntityState.isUnavailable(shown)]
     case "style":
         guard let name = kind.old, let provider = provider(name, entityId: row.entity_id) else { return nil }
         var out: Fields = ["candidates": provider.stateTextCandidates]

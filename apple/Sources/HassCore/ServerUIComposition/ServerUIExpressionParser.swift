@@ -151,6 +151,7 @@ struct ServerUIExpressionParser {
                 for (index, item) in items.enumerated() {
                     if item["target"] != nil {
                         if item["revertMs"] != nil && item["revertAfterSeconds"] != nil { add(.invalidValue, pointer + "/optimistic/\(index)/revertAfterSeconds") }
+                        if let ms = item["revertMs"], ["ha-entity", "pipeline-item"].contains(item["target"]?["type"]?.string ?? "") { validateRevertMs(ms, at: pointer + "/optimistic/\(index)/revertMs") }
                         optimisticEntries.append(item)
                         continue
                     }
@@ -911,6 +912,11 @@ struct ServerUIExpressionParser {
     }
 
     // MARK: Pieces
+
+    mutating func validateRevertMs(_ value: JSONValue, at pointer: String) {
+        guard case .number(let number) = value, number.isFinite, number.rounded() == number else { add(.invalidValue, pointer); return }
+        if !(100...300_000).contains(number) { add(.limitExceeded, pointer) }
+    }
 
     private mutating func optimisticEntry(_ json: JSONValue, _ pointer: String) -> ServerUICallService.Optimistic? {
         guard let object = fields(json, pointer, ["sourceId", "value", "revertAfterSeconds", "failsOnTimeout"]) else { return nil }

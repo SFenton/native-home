@@ -25,7 +25,6 @@ ALLOW = [
     ("transition", "HassUI/App/Layout/HingedPanes.swift", "the trailing pane opening beside the leading one is an in-place swap on a wide or unfolded window, not a push"),
     ("transition", "HassUI/App/Layout/OnDemandSplit.swift", "the split pane opening beside the root is an in-place swap on regular width, not a push"),
     ("transition", "HassUI/Features/Home/StatusRail.swift", "the chip's neutral and tinted grounds swap in place (the approved status chip fade)"),
-    ("transition", "HassUI/Features/MediaRemote/MediaRemoteControls.swift", "the keyboard form swaps in place inside the remote sheet"),
     ("transition", "HassUI/Features/Streams/UKStreamVideoView.swift", "the live video fades over its snapshot in place"),
     ("transition", "HassUI/Features/Home/UKStreamVideoView.swift", "the tile's live dot, arc and offline icon cross-fade in place"),
     ("transition", "HassUI/Features/Inventory/InventoryScreen.swift", "the split detail pane swaps in place on regular width"),

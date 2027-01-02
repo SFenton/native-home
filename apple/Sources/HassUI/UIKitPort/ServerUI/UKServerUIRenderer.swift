@@ -126,14 +126,12 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     private var standaloneSignals: UKDeviceSignals?
     private let needsSignals: Bool
     private let sheetFitNamespace = UUID().uuidString
-    private var remoteProviders: [String: ServerUIRemoteSession]
     private var suppliedBedrooms: [String: UKServerUIBedroomProvider]
     private var suppliedCollections: [String: ServerUIRowCollection]
     private let deviceResponder: (any HassServiceResponding)?
     private var canEditBedroom: Bool
     private(set) var deviceProviders: ServerUIDeviceProviders
     /// Resolves an app's artwork URL from its provider id and app id; never an authored URL.
-    let remoteArtwork: (String, String) -> URL?
     var stagedAssetURL: (String) -> URL?
     private let weatherReader: ServerUIWeatherReader?
     /// The id of the resident whose room the room nodes treat as current, if known.
@@ -281,7 +279,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     static func preflight(_ publication: ServerUICompositionPublication,
                           collections: [String: ServerUIRowCollection] = [:],
                           records: UKServerUIRecords = .init(),
-                          remoteProviders: [String: ServerUIRemoteSession] = [:], store: EntityStore? = nil,
+                          store: EntityStore? = nil,
                           formFlowHost: (any ServerUIFormFlowHost)? = nil,
                           accountProvider: (any UKServerUIAccountProvider)? = nil,
                           settingsProviders: [String: any UKServerUISettingsProvider] = [:],
@@ -291,13 +289,6 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         try records.validate(publication.document, hasFormFlowHost: formFlowHost != nil)
         if publication.capabilities.contains("sh.shell-header@1"), shellHeader == nil {
             throw UKServerUIRendererError(code: .unavailableSource, pointer: "/document/navigation/chrome")
-        }
-        if let store {
-            try UKServerUIRemoteProviders.validate(publication.document, providers: remoteProviders, store: store)
-        } else if publication.document.dataSources.contains(where: {
-            if case .mediaRemote = $0 { return true }; return false
-        }) {
-            throw UKServerUIRendererError(code: .unavailableSource, pointer: "/document/dataSources")
         }
         if accountProvider == nil, publication.document.dataSources.contains(where: {
             if case .profileAccount = $0 { return true }
@@ -314,10 +305,8 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
          localState: ServerUILocalState? = nil,
          formFlowHost: (any ServerUIFormFlowHost)? = nil,
          bedroomProviders: [String: UKServerUIBedroomProvider] = [:],
-         remoteProviders: [String: ServerUIRemoteSession] = [:],
          deviceResponder: (any HassServiceResponding)? = nil,
          canEditBedroom: Bool = false,
-         remoteArtwork: @escaping (String, String) -> URL? = { _, _ in nil },
          stagedAssetURL: @escaping (String) -> URL? = { _ in nil },
          viewerResidentId: @escaping () -> String? = { nil },
          vacuums: UKServerUIVacuumEnvironment = .init(),
@@ -329,9 +318,9 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
          scheduleStore: (any HassScheduleStoring)? = nil) throws {
         let prepared = try UKServerUIDeviceProviders(sources: publication.document.dataSources, context: context,
             responder: deviceResponder, canEditBedroom: canEditBedroom, bedrooms: bedroomProviders,
-            remotes: remoteProviders, collections: collections, retaining: nil)
+            collections: collections, retaining: nil)
         try Self.preflight(publication, collections: prepared.collections,
-                           records: prepared.bedroomRegistry.addingCollections(to: records), remoteProviders: prepared.remotes,
+                           records: prepared.bedroomRegistry.addingCollections(to: records),
                            store: context.store, formFlowHost: formFlowHost,
                            accountProvider: accountProvider, settingsProviders: settingsProviders,
                            shellHeader: shellHeader)
@@ -371,8 +360,6 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         self.canEditBedroom = canEditBedroom
         suppliedBedrooms = bedroomProviders
         suppliedCollections = collections
-        self.remoteProviders = remoteProviders
-        self.remoteArtwork = remoteArtwork
         self.stagedAssetURL = stagedAssetURL
         self.weatherReader = weatherReader
         try Self.validateWeatherProvider(publication.document, context: context, reader: weatherReader)
@@ -395,7 +382,6 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         }
         bindings = UKServerUIBindings(sources: publication.document.dataSources, context: pageContext,
                                       bedroomProviders: prepared.bedrooms, bedroomRegistry: prepared.bedroomRegistry,
-                                      remoteProviders: prepared.remotes,
                                       deviceProviders: prepared.domain, vacuums: vacuums, cameraPool: cameraPool, weatherReader: weatherReader)
         try bindings.validateBedroomSources(publication.document.dataSources)
         notificationSource = UKServerUINotificationSource(push: context.push)
@@ -465,10 +451,9 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                         formFlowHost nextFormFlowHost: (any ServerUIFormFlowHost)? = nil,
                         settingsProviders nextSettings: [String: any UKServerUISettingsProvider]? = nil,
                         bedroomProviders nextBedrooms: [String: UKServerUIBedroomProvider]? = nil,
-                        remoteProviders nextRemotes: [String: ServerUIRemoteSession]? = nil,
                         canEditBedroom nextCanEditBedroom: Bool? = nil) throws {
         try Self.validateWeatherProvider(candidate.document, context: pageContext, reader: weatherReader)
-        let prepared = try prepareDeviceProviders(candidate, collections: nextCollections, bedrooms: nextBedrooms, remotes: nextRemotes,
+        let prepared = try prepareDeviceProviders(candidate, collections: nextCollections, bedrooms: nextBedrooms,
                                                   canEditBedroom: nextCanEditBedroom)
         let replacementRecords = nextRecords ?? records
         let replacementFormFlowHost = nextFormFlowHost ?? formFlowHost
@@ -481,7 +466,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                 || suppliedCollections.keys.contains { next[$0] == nil }
         } ?? false
         try Self.preflight(candidate, collections: prepared.collections,
-                           records: prepared.bedroomRegistry.addingCollections(to: replacementRecords), remoteProviders: prepared.remotes,
+                           records: prepared.bedroomRegistry.addingCollections(to: replacementRecords),
                            store: pageContext.store, formFlowHost: replacementFormFlowHost,
                            accountProvider: accountProvider, settingsProviders: replacementSettings,
                            shellHeader: shellHeader)
@@ -524,11 +509,6 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         do { try localState.validateReplacement(candidate.document.localState) }
         catch { throw blocked("/document/localState") }
         try bindings.validateBedroomSources(candidate.document.dataSources, providers: prepared.bedrooms, registry: prepared.bedroomRegistry)
-        if let nextRemotes {
-            for (id, provider) in remoteProviders where nextRemotes[id] !== provider && provider.hasInteraction {
-                throw blocked("/document/dataSources")
-            }
-        }
         for (id, provider) in bindings.bedroomProviders
             where prepared.bedrooms[id]?.identity != provider.identity && (provider.protectsPublication || hasFocusedBedroomInput) {
             throw blocked("/document/dataSources")
@@ -559,12 +539,6 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                       next.components.indices.contains(index), next.components[index] == component else {
                     throw blocked("/document/dataSources")
                 }
-            }
-        }
-        let nextRemoteAttachments = UKServerUIRemoteProviders.attachments(candidate.document)
-        for (sourceID, attachments) in UKServerUIRemoteProviders.attachments(publication.document) {
-            if bindings.remotes[sourceID]?.hasInteraction == true, attachments != nextRemoteAttachments[sourceID] {
-                throw blocked("/document/dataSources")
             }
         }
         try validateActionRebindings(candidate.document)
@@ -809,16 +783,14 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                formFlowHost nextFormFlowHost: (any ServerUIFormFlowHost)? = nil,
                settingsProviders nextSettings: [String: any UKServerUISettingsProvider]? = nil,
                bedroomProviders nextBedrooms: [String: UKServerUIBedroomProvider]? = nil,
-               remoteProviders nextRemotes: [String: ServerUIRemoteSession]? = nil,
                canEditBedroom nextCanEditBedroom: Bool? = nil) throws {
         if candidate == publication, backdrop === backdropStore, nextRecords == nil, nextFormFlowHost == nil,
-           nextBedrooms == nil, nextRemotes == nil,
            nextCanEditBedroom == nil, nextSettings == nil, nextCollections == nil { return }
         try validateUpdate(candidate, collections: nextCollections, records: nextRecords,
                            formFlowHost: nextFormFlowHost, settingsProviders: nextSettings,
-                           bedroomProviders: nextBedrooms, remoteProviders: nextRemotes,
+                           bedroomProviders: nextBedrooms,
                            canEditBedroom: nextCanEditBedroom)
-        let prepared = try prepareDeviceProviders(candidate, collections: nextCollections, bedrooms: nextBedrooms, remotes: nextRemotes,
+        let prepared = try prepareDeviceProviders(candidate, collections: nextCollections, bedrooms: nextBedrooms,
                                                   canEditBedroom: nextCanEditBedroom)
         let previousPresentations = navigation.snapshot.presentations
         try navigation.apply(catalog: ServerUINavigationCatalog(composition: candidate.document))
@@ -838,7 +810,6 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         if let nextFormFlowHost { formFlowHost = nextFormFlowHost }
         if let nextSettings { settingsProviders = nextSettings }
         if let nextCollections { suppliedCollections = nextCollections }
-        if let nextRemotes { remoteProviders = nextRemotes }
         if let nextBedrooms { suppliedBedrooms = nextBedrooms }
         if let nextCanEditBedroom { canEditBedroom = nextCanEditBedroom }
         deviceProviders = prepared.domain
@@ -865,24 +836,14 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     private func prepareDeviceProviders(_ candidate: ServerUICompositionPublication,
                                         collections: [String: ServerUIRowCollection]? = nil,
                                         bedrooms: [String: UKServerUIBedroomProvider]? = nil,
-                                        remotes: [String: ServerUIRemoteSession]? = nil,
                                         canEditBedroom nextCanEditBedroom: Bool? = nil) throws -> UKServerUIDeviceProviders {
         try UKServerUIDeviceProviders(sources: candidate.document.dataSources, context: pageContext,
             responder: deviceResponder, canEditBedroom: nextCanEditBedroom ?? canEditBedroom, bedrooms: bedrooms ?? suppliedBedrooms,
-            remotes: remotes ?? remoteProviders, collections: collections ?? suppliedCollections, retaining: deviceProviders,
+            collections: collections ?? suppliedCollections, retaining: deviceProviders,
             retainingBedrooms: bindings.bedroomRegistry)
     }
 
     // MARK: - Native shell
-
-    /// Artwork comes from the same retained remote descriptor as its controls, never an authored URL.
-    func artworkURL(providerID: String, appID: String) -> URL? {
-        if let supplied = remoteArtwork(providerID, appID) { return supplied }
-        guard let connection = pageContext.connection,
-              pageContext.session?.isCurrentConnection(connection) == true,
-              let path = remoteProviders[providerID]?.controller.config.apps.first(where: { $0.id == appID })?.imagePath else { return nil }
-        return connection.server.url(path)
-    }
 
     /// Navigation accepts the tap before its immutable visit command starts; dismissal never cancels the command.
 
@@ -2758,7 +2719,8 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             }
             if let attempt = self.callRunner.run(site: identifier, call: call, resolved: resolved, entities: entities,
                                                  clearing: clearing, revertAfter: revertAfter, completion: completion,
-                                                 policy: control == nil ? .ignore : .latest) {
+                                                 policy: control == nil ? .ignore : .latest,
+                                                 environment: self.reader(control: control, controlValues: controlValues, page: page)) {
                 submission?(.sent(attempt))
             } else {
                 submission?(.rejected)

@@ -818,47 +818,6 @@
       "supersededBy": null
     },
     {
-      "id": "media-remote",
-      "title": "Media remote",
-      "status": "current",
-      "doc": ".agents/patterns/media-remote.md",
-      "summary": "the media remote sheet (the 3\u00d73 remote grid with power, and the Remote/Apps/Devices/Hue Sync sections) shared by every TV in the house.",
-      "keywords": [
-        "media remote",
-        "tv",
-        "remote",
-        "d-pad",
-        "apps tab",
-        "hue sync",
-        "power",
-        "projector"
-      ],
-      "web": [
-        "src/components/hass/MediaRemoteModalContent.tsx"
-      ],
-      "canonical": {
-        "apple": [
-          {
-            "path": "apple/Sources/HassUI/Features/MediaRemote/MediaRemoteControls.swift",
-            "symbol": "DirectionalPad"
-          }
-        ]
-      },
-      "owns": [
-        "apple/Sources/HassUI/Features/MediaRemote/**",
-        "apple/Sources/HassCore/MediaRemote/**"
-      ],
-      "guards": [],
-      "related": {
-        "patterns": [
-          "content-gate",
-          "image-cache"
-        ]
-      },
-      "supersedes": [],
-      "supersededBy": null
-    },
-    {
       "id": "modal-sheet",
       "title": "Modal sheet",
       "status": "current",
@@ -1971,34 +1930,6 @@
               "scheduleSetTopic",
               "wakeLight"
             ],
-            "MediaPageConfig": [
-              "sections"
-            ],
-            "MediaRemotes": [
-              "all",
-              "remoteIdByMediaPlayer",
-              "sourceSelectRemote",
-              "sourceSelectRemoteId"
-            ],
-            "MusicRoom": [
-              "activeMediaSourceEntityId",
-              "controlEntityId",
-              "hueSyncBrightnessEntityId",
-              "hueSyncHdmiInputEntityId",
-              "hueSyncHdmiStatusEntityIds",
-              "hueSyncIntensityEntityId",
-              "hueSyncLightSyncEntityId",
-              "hueSyncModeEntityId",
-              "hueSyncPowerEntityId",
-              "mediaSourceEntityId",
-              "remoteEntityId",
-              "volumeEntityId",
-              "xboxActiveHold",
-              "xboxActiveStates",
-              "xboxEntityId",
-              "xboxHdmiStatusEntityId",
-              "xboxLinkedState"
-            ],
             "ProfileSummary": [
               "expiredFoodEntityId"
             ],
@@ -2014,26 +1945,9 @@
             "Resident": [
               "allCases"
             ],
-            "Revert": [
-              "fortnite",
-              "hueSync",
-              "server",
-              "tv",
-              "windowsPC",
-              "xbox",
-              "xboxOff"
-            ],
             "ScriptPowerActions": [
               "all",
               "toggleScript"
-            ],
-            "Source": [
-              "fortnite",
-              "off",
-              "server",
-              "tv",
-              "windowsPC",
-              "xbox"
             ],
             "SpecialDeviceModes": [
               "highAqiTile"

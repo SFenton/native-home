@@ -16,7 +16,7 @@ lint = load("state_space_lint", "tools/state_space/lint.py")
 def device(node_id, states, fallback="Unknown", kind="device", extra=None):
     props = {"kind": kind, "states": [{"value": v, "label": v.title()} for v in states], "fallbackText": fallback}
     props.update(extra or {})
-    return {"id": node_id, "type": "remote-control", "props": props}
+    return {"id": node_id, "type": "state-tile", "props": props}
 
 
 def publication(components, sources=None, extra=None):
@@ -95,7 +95,7 @@ class ReportTests(unittest.TestCase):
         for private in ("secret-node-id", "Private Title", "orphan-source", "demo_private_helper"):
             self.assertNotIn(private, text)
         self.assertIn("| empty-map | high | 1 |", text)
-        self.assertIn("| empty-map | remote-control | device | 1 |", text)
+        self.assertIn("| empty-map | state-tile | device | 1 |", text)
 
     def test_counts_and_exit_status_through_main(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -118,8 +118,8 @@ class ReportTests(unittest.TestCase):
         document = publication([device("d1", [])])["document"]
         self.assertEqual(rules(lint.lint(document)), ["empty-map"])
 
-    def test_the_corpus_fixture_with_a_listed_device_is_clean_of_empty_maps(self):
-        fixture = Path(__file__).resolve().parents[2] / "apple/Tests/HassCoreTests/ContractCorpus/accept/fixture-remote-composition.json"
+    def test_the_corpus_fixture_is_clean_of_empty_maps(self):
+        fixture = Path(__file__).resolve().parents[2] / "apple/Tests/HassCoreTests/ContractCorpus/accept/fixture-composition-first-slice.json"
         found = lint.lint(json.loads(fixture.read_text(encoding="utf-8")))
         self.assertNotIn("empty-map", rules(found))
 

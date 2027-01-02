@@ -71,10 +71,6 @@ interpreted in-memory image. The backdrop source test can export it with
 Clean bedroom galleries omit their debugging-only indigo tint so it cannot
 contaminate a comparison with the production backdrop.
 
-Configured remote calls retain the native `speakerdevice` entity-array argument.
-Its use requires `sh.remote-speaker-targets@1`, including inside state-conditioned
-commands. Like `sonosdevice`, the array is bounded to 16 entity IDs; other unknown
-argument keys remain rejected. Existing `sonosdevice` documents need no new capability.
 
 Pending room commands pin their source and containing root component, including
 its position and visibility policy. They do not freeze unrelated page titles or

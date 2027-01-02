@@ -55,7 +55,7 @@ final class UKServerUIPreview: UIViewController {
             renderer = try UKServerUIRenderer(publication: publication, context: context, backdrop: backdrop,
                 collections: live?.collections ?? fixtures?.collections(for: publication.document) ?? [:],
                 records: live?.records ?? fixtures?.records ?? .init(), localState: fixtures?.localState(for: publication.document),
-                bedroomProviders: live?.bedrooms ?? [:], remoteProviders: live?.remotes ?? [:],
+                bedroomProviders: live?.bedrooms ?? [:],
                 deviceResponder: live?.responder ?? fixtures?.caller,
                 canEditBedroom: live?.canEditBedroom ?? (fixtures?.configuration.administrator == true),
                 stagedAssetURL: { [assets] id in assets.assets.first { $0.id == id }?.fileURL },
