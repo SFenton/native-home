@@ -25,6 +25,7 @@ public enum JSONValue: Codable, Hashable, Sendable {
         case let value as [String: Any]: self = .object(value.mapValues { JSONValue(any: $0) })
         default: self = .null
         }
+
     }
 
     // MARK: - Accessors
@@ -72,4 +73,11 @@ public enum JSONValue: Codable, Hashable, Sendable {
         case .null: try container.encodeNil()
         }
     }
+}
+
+/// Lets configs and tests write service data as literals.
+extension JSONValue: ExpressibleByStringLiteral, ExpressibleByBooleanLiteral, ExpressibleByArrayLiteral {
+    public init(stringLiteral value: String) { self = .string(value) }
+    public init(booleanLiteral value: Bool) { self = .bool(value) }
+    public init(arrayLiteral elements: JSONValue...) { self = .array(elements) }
 }

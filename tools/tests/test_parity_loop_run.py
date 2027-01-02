@@ -32,7 +32,7 @@ class SurfacesTests(unittest.TestCase):
     def test_file_is_generic_and_complete(self) -> None:
         text = json.dumps(SURFACES)
         self.assertEqual(SURFACES["schema"], build_surfaces.SCHEMA)
-        self.assertEqual(len(SURFACES["surfaces"]), 104)
+        self.assertEqual(len(SURFACES["surfaces"]), 103)
         self.assertEqual(build_surfaces.ENTITY_ID.findall(text), [])
         self.assertNotIn("required_state", text)
         self.assertNotIn("notes", text)

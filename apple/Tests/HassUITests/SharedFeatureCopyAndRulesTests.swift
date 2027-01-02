@@ -96,55 +96,6 @@ struct SharedFeatureCopyAndRulesTests {
         #expect(LocationAccountSection.linkNotice(nil) == nil)
     }
 
-    // MARK: Remote controls
-
-    @Test func theDirectionalPadShrinksToFitAndNeverBelowATarget() {
-        #expect(DirectionalPad.diameter(scaled: 76, maxWidth: nil) == 76)
-        #expect(DirectionalPad.diameter(scaled: 10, maxWidth: nil) == 64)
-        #expect(DirectionalPad.diameter(scaled: 500, maxWidth: nil) == 104)
-        #expect(DirectionalPad.diameter(scaled: 100, maxWidth: 200) < 100)
-        #expect(DirectionalPad.diameter(scaled: 76, maxWidth: 10) >= 44)
-    }
-
-    @Test func aSliderDraftCommitsOnceOnReleaseAndShowsTheDraftWhileDragging() {
-        var draft = SliderDraft()
-        var committed: [Double] = []
-        #expect(draft.shown(live: 30) == 30)
-        draft.set(40, commit: { committed.append($0) })
-        #expect(committed == [40], "an accessibility adjust with no drag commits at once")
-        draft.editingChanged(true, live: 30, commit: { committed.append($0) })
-        draft.set(55, commit: { committed.append($0) })
-        #expect(draft.shown(live: 30) == 55)
-        #expect(committed == [40])
-        draft.editingChanged(false, live: 30, commit: { committed.append($0) })
-        #expect(committed == [40, 55])
-        #expect(draft.draft == nil)
-        draft.editingChanged(false, live: 30, commit: { committed.append($0) })
-        #expect(committed == [40, 55], "releasing without a drag commits nothing")
-    }
-
-    @Test func theKeyboardPromptTogglesPerTargetAndIgnoresBlankText() {
-        var prompt = KeyboardPrompt()
-        #expect(!prompt.isOpen)
-        prompt.toggle("remote.demo_tv")
-        #expect(prompt.isOpen)
-        prompt.toggle("remote.demo_tv")
-        #expect(!prompt.isOpen)
-        prompt.toggle("remote.demo_a")
-        prompt.toggle("remote.demo_b")
-        #expect(prompt.target == "remote.demo_b")
-        #expect(prompt.isBlank)
-        prompt.text = "  \n"
-        #expect(prompt.isBlank)
-        prompt.text = "hello"
-        #expect(!prompt.isBlank)
-        prompt.close()
-        #expect(prompt == KeyboardPrompt())
-    }
-
-    @Test func percentSlidersStepByFiveWithinZeroToAHundred() {
-    }
-
     // MARK: Bedroom clock field
 
     @Test func clockTimesRoundTripAsTwoDigitHoursAndMinutes() {

@@ -85,7 +85,7 @@ class Fault:
 
 FAULTS: Dict[str, Fault] = {f.id: f for f in (
     Fault("offline", "offline", {"FENTON_GALLERY_OFFLINE": "1"}, {"connection": "offline"},
-          frozenset({"shell-header", "media-remote"}), note="Profile offline badge; the reference reads it on the shell header and media remote galleries"),
+          frozenset({"shell-header"}), note="Profile offline badge; the reference reads it on the shell header"),
     Fault("reconnecting", "offline", {"FENTON_GALLERY_RECONNECTING": "1"}, {"connection": "reconnecting", "animationsPaused": True},
           frozenset({"shell-header"}), reference_pause=True, note="lit arc beside Quick Links, arc held still on both sides"),
     Fault("unavailable", "unavailable", {"FENTON_GALLERY_SCENARIO": "unavailable"}, {}, frozenset({"security"}),

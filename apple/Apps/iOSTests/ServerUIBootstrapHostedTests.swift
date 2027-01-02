@@ -799,52 +799,34 @@ final class ServerUIBootstrapHostedTests: XCTestCase {
         let providers = UKServerUIProductionProviders(session: session, connection: connection)
         let publication = try ServerUIRendererFixture.publication()
         try providers.prepare(publication)
-        let id = try XCTUnwrap(DemoHouse.config.media.remotes.first?.id)
-        let remote = try XCTUnwrap(providers.remotes[id])
-        try providers.prepare(publication)
-        XCTAssertTrue(providers.remotes[id] === remote)
         XCTAssertEqual(providers.bedrooms[DemoHouse.config.bedroom.wakeLight.id]?.kind, .wake)
         var context = UKContext(store: connection.store, caller: providers.caller)
         context.connection = connection
         context.session = session
         let renderer = try UKServerUIRenderer(publication: publication, context: context,
-            backdrop: ServerUIRendererFixture.backdrop(), bedroomProviders: providers.bedrooms, remoteProviders: providers.remotes)
-        var replacements = providers.remotes
-        replacements[id] = ServerUIRemoteSession(controller: MediaRemoteController(config: remote.controller.config,
-            store: connection.store, caller: providers.caller))
-        remote.setEditing(true, controlID: "synthetic-gesture")
-        XCTAssertThrowsError(try renderer.validateUpdate(publication, remoteProviders: replacements))
-        remote.setEditing(false, controlID: "synthetic-gesture")
-        XCTAssertNoThrow(try renderer.validateUpdate(publication, remoteProviders: replacements))
+            backdrop: ServerUIRendererFixture.backdrop(), bedroomProviders: providers.bedrooms)
         let wakeID = DemoHouse.config.bedroom.wakeLight.id
         let replacementWake = UKServerUIBedroomProvider.wake(WakeLightController(
             config: DemoHouse.config.bedroom.wakeLight, store: connection.store, caller: providers.caller, canEdit: false))
         var bedrooms = providers.bedrooms
         bedrooms[wakeID] = replacementWake
         try renderer.apply(publication: publication, backdrop: ServerUIRendererFixture.backdrop(),
-                           bedroomProviders: bedrooms, remoteProviders: replacements)
+                           bedroomProviders: bedrooms)
         XCTAssertEqual(renderer.bindings.bedroomProviders[wakeID]?.identity, replacementWake.identity)
         try renderer.apply(publication: publication, backdrop: ServerUIRendererFixture.backdrop())
         XCTAssertEqual(renderer.bindings.bedroomProviders[wakeID]?.identity, replacementWake.identity,
                        "A later publication must not restore the superseded house-config provider.")
-        for (providerID, remote) in providers.remotes {
-            for app in remote.controller.config.apps {
-                if let path = app.imagePath {
-                    XCTAssertEqual(renderer.artworkURL(providerID: providerID, appID: app.id), server.url(path))
-                }
-            }
-        }
         for useHouseIDs in [false, true] {
             let json = try ServerUIRendererFixture.authoredBedroom(useHouseIDs: useHouseIDs)
             let authored = try ServerUIRendererFixture.publication(json)
             try providers.prepare(authored)
             let supplied = providers.supplementalProviders(for: authored)
             let host = try UKServerUIRenderer(publication: authored, context: context,
-                backdrop: ServerUIRendererFixture.backdrop(), bedroomProviders: supplied.bedrooms,
-                remoteProviders: supplied.remotes, deviceResponder: providers.caller)
+                backdrop: ServerUIRendererFixture.backdrop(), bedroomProviders: supplied,
+deviceResponder: providers.caller)
             let room = try XCTUnwrap(host.deviceProviders.bedrooms["authored-bedroom"])
             let key = room.descriptor.wakeProviderId
-            XCTAssertNil(supplied.bedrooms[key])
+            XCTAssertNil(supplied[key])
             XCTAssertEqual(host.bindings.bedroomProviders[key]?.identity, ObjectIdentifier(room.devices.wakeLight))
             XCTAssertNotEqual(host.bindings.bedroomProviders[key]?.identity, providers.bedrooms[key]?.identity)
             let index = try XCTUnwrap(json["document"]?["dataSources"]?.array?.count) - 1
@@ -853,7 +835,6 @@ final class ServerUIBootstrapHostedTests: XCTestCase {
             XCTAssertThrowsError(try providers.prepare(ServerUIRendererFixture.publication(missing)))
         }
         session.signOut()
-        XCTAssertNil(renderer.artworkURL(providerID: id, appID: remote.controller.config.apps.first?.id ?? "missing"))
         let scopedOperations: [@MainActor () async throws -> Void] = [
             { _ = try await providers.caller.accessToken() },
             { _ = try await providers.caller.callServiceForResponse("evershelf", "inventory_list", data: [:]) },

@@ -96,9 +96,6 @@ Owner, 2026-10-18: "make sure background color changes are animated, and that ev
 | **Inventory** `CameraStatusPill`, `ScanProductHeader`, `StateMessage` | none | — | Static | — | — |
 | **Location** `LocationStatusRow` | permission | Cell fixed | Static | — | — |
 | **Media** cards | playing | `GlassTile` | Inherits | `GlassTileFace` | — |
-| **MediaRemote** `RemoteIconButton` | pressed | 0.12 snappy | OK, move to token | `quick` | existing |
-| **MediaRemote** `PowerButton` | power | Not animated | Fix | `state` | `MediaRemoteTests` |
-| **MediaRemote** `AppTile` | active | `GlassTile` | Inherits | `GlassTileFace` | — |
 | **RoomDevices** `GrillControls` flame badge | on/off | Fill jumps | Fix | `state` | `RoomDevicesTests` |
 | **RoomDevices** `BathroomFanRoomTile` | power, lock | `GlassTile` | Inherits | `GlassTileFace` (fan lane owns the layout) | — |
 | **Rooms** cards, Quick Links | active, alarm fill | `GlassTile` | Inherits | `GlassTileFace` (fillRGB is part of the key) | — |
@@ -161,7 +158,6 @@ Every row above is built except the ones marked **open**. The audit name is what
 | `GroceryAction` | Done: the button/confirmation swap fades, the check replaces | `GroceryAction` | needs a `RecipeDetailModel` | open |
 | `WeatherBarChart`, `WeatherPagedCarousel` | Done | `WeatherBarChart`, `WeatherPagedCarousel` | `MotionComponentsTests` (`WeatherBarChart`) | open |
 | `InventoryRow` | Done: selected wash | `InventoryRow` | needs an `InventoryModels` | open |
-| `PowerButton` (`RemoteButtonIcon`) | Done | `RemoteButtonIcon` | needs a `MediaRemoteController` | open |
 | `GrillControls` flame badge | Done | `GrillControls` | `MotionComponentsTests` | `open` |
 | `AppIconChoiceButton` | Done: ring | `AppIconChoiceButton` | `MotionComponentsTests` | open |
 | `DayPicker`, `SprinklerRow` | Done | `DayPicker`, `SprinklerRow` | `MotionComponentsTests` | `dayPicker`, `sprinklerRow` |

@@ -258,7 +258,7 @@ extension ServerUICompositionDocument.Component {
         case .stack(let value): return value.action.map { [$0] } ?? []
         case .climate(let value): return value.action.map { [$0] } ?? []
         case .button(let value): return [value.action]
-        case .boundControl(let value): return value.actions.map { .callService($0) } + [value.onAction, value.offAction, value.action].compactMap { $0?.action }.filter { if case .player = $0 { true } else { false } }
+        case .boundControl(let value): return value.actions.map { .callService($0) } + [value.onAction, value.offAction, value.action].compactMap { $0?.action }.filter { switch $0 { case .player, .setLocal: true; default: false } }
         case .dialControl(let value):
             return (value.action.map { [.callService($0)] } ?? [])
                 + value.stoppers.compactMap(\.action).map { .callService($0) }
@@ -276,9 +276,6 @@ extension ServerUICompositionDocument.Component {
         case .roomDeviceControl(let value): return value.navigationAction.map { [$0] } ?? []
         case .deviceControl(let value): return value.action.map { [$0] } ?? []
         case .bedroom(let value): return value.action.map { [$0] } ?? []
-        case .remote(let value):
-            if case .card(_, _, _, _, _, _, _, _, _, let action) = value.control { return [action] }
-            return []
         case .vacuum(let value):
             switch value.primitive {
             case .target(_, _, let destination), .report(let destination), .card(_, _, let destination):

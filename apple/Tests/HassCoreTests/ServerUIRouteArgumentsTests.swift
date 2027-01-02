@@ -233,7 +233,6 @@ import Testing
         #expect(D.Source.haEntity(id: "b", entityId: .presentArg("entity", [])).entityId == .presentArg("entity", []))
         #expect(D.Source.profileAccount(id: "a").entityId == nil)
         #expect(D.Source.appState(id: "a", topic: .clock).entityId == nil)
-        #expect(D.Source.mediaRemote(id: "a", providerId: "b").entityId == nil)
     }
 
     @Test func computedOperandParserRefusesInvalidInputsAtTheirPointers() {

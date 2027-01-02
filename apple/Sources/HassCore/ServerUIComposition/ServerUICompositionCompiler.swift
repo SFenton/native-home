@@ -52,7 +52,6 @@ struct ServerUICompositionCompiler {
     private var providerControlRefs: [(ServerUIDeviceControl, String)] = []
     private var bedroomRefs: [(String, [ServerUIBedroomControl.ProviderKind], String)] = []
     private var titleSourceRefs: [(String, String)] = []
-    private var remoteRefs: [(String, String)] = []
     private var vacuumRefs: [(D.VacuumControl, String)] = []
     private var profileRefs: [(String, String)] = []
     private var settingsRefs: [(ServerUISettingsControl, String)] = []
@@ -687,9 +686,6 @@ struct ServerUICompositionCompiler {
         if let model, ServerUICompositionShape.providerModels.contains(model) {
             require(String(model.dropLast(2)))
             let inputs = try c.field("inputs")
-            if model == "media-remote-config@1", ServerUICompositionShape.remoteUsesSpeakerTargets(inputs.value) {
-                require("remote-speaker-targets")
-            }
             let descriptor: ServerUIDeviceProviderDescriptor
             do {
                 descriptor = try .decode(model: model, data: Data(ServerUICompositionJSON.canonical(inputs.value).utf8))
@@ -714,10 +710,6 @@ struct ServerUICompositionCompiler {
             require("bedroom-sources")
             let inputs = try c.field("inputs")
             return try .bedroom(id: id, providerId: inputs.s("providerId"), kind: inputs.e("kind"))
-        }
-        if model == "media-remote@1" {
-            require("media-remote")
-            return try .mediaRemote(id: id, providerId: c.field("inputs").s("providerId"))
         }
         if model == "vacuum@1" {
             require("vacuum")
@@ -1336,6 +1328,17 @@ struct ServerUICompositionCompiler {
         let kind: D.BoundControl.Kind = try props.e("kind")
         let surface: D.BoundControl.Surface = try props.value["surface"] == nil ? .row : props.e("surface")
         if props.value["surface"] != nil, kind != .toggle && kind != .button { add(.invalidCombination, props.path("surface")) }
+        if surface == .key {
+            require("control-key")
+            if c.value["icon"] == nil { add(.missingRequired, c.path("icon")) }
+        }
+        if props.value["key"] != nil && surface != .key { add(.invalidCombination, props.path("key")) }
+        if surface == .key {
+            for name in ["subtitle", "hint", "metrics", "failureText", "glyph", "face", "checkTint"] where props.value[name] != nil { add(.invalidCombination, props.path(name)) }
+            if kind == .button {
+                for name in ["activeIcon", "activeLabel", "activeFill"] where props.value["key"]?[name] != nil { add(.invalidCombination, props.path("key") + "/" + name) }
+            }
+        }
         if surface == .tile && (kind == .button || props.value["subtitle"] != nil) { require("control-tile-parts") }
         // The fields each kind uses, and only those.
         let allowed: [D.BoundControl.Kind: Set<String>] = [
@@ -1367,6 +1370,13 @@ struct ServerUICompositionCompiler {
         defer { controlContext = false }
         func call(_ key: String, in compiler: inout Self) throws -> ServerUIControlAction? {
             guard c.value[key] != nil else { return nil }
+            if c.value[key]?["type"]?.string == "set-local" {
+                let raw = try c.field(key)
+                compiler.require("control-key")
+                if surface != .key { compiler.add(.invalidCombination, raw.path("type")); return nil }
+                guard case .setLocal(let id, let value) = try compiler.action(raw) else { return nil }
+                return .local(stateId: id, value: value)
+            }
             if c.value[key]?["type"]?.string == "player" { let raw = try c.field(key); if kind != .toggle && kind != .button { compiler.add(.invalidCombination, raw.path("type")) }; let source = try raw.s("sourceId"); compiler.streamReference(source, at: raw.path("sourceId")); compiler.require("player-action"); return try .player(sourceId: source, command: raw.s("command")) }
             return try .call(compiler.callService(c.field(key)))
         }
@@ -1419,6 +1429,12 @@ struct ServerUICompositionCompiler {
             onAction: onAction, offAction: offAction, action: action, unavailableText: props.s("unavailableText"))
         control.optionsFrom = optionsFrom
         control.row = rowParts
+        if let raw = props.value["key"] {
+            let key = try props.field("key")
+            control.key = try .init(size: raw["size"] == nil ? .regular : key.e("size"),
+                activeIcon: raw["activeIcon"] == nil ? nil : symbol(key.field("activeIcon")), activeLabel: key.optionalString("activeLabel"),
+                activeFill: raw["activeFill"].flatMap(ServerUIRuleDecoder.exactFill))
+        }
         control.commit = policy
         control.follow = try followPolicy(props)
         control.onDragChange = drag
@@ -1442,6 +1458,7 @@ struct ServerUICompositionCompiler {
         if let hold = props.value["holdRepeat"] {
             let raw = try props.field("holdRepeat")
             control.holdRepeat = try .init(initialDelayMs: raw.i("initialDelayMs"), repeatIntervalMs: raw.i("repeatIntervalMs"))
+            if action?.call == nil { add(.invalidCombination, props.path("holdRepeat")) }
             if let action, case .additional = action.confirmation { add(.invalidCombination, props.path("holdRepeat")) }
             if let action, let domain = action.domain, ["lock", "alarm_control_panel", "cover", "valve", "homeassistant"].contains(domain) { add(.invalidCombination, props.path("holdRepeat")) }
             _ = hold
@@ -2100,24 +2117,6 @@ struct ServerUICompositionCompiler {
                 kind: props.e("kind"), zone: props.value["zone"].map { _ in try props.i("zone") }, action: intent)
             providerControlRefs.append((control, props.pointer))
             return .deviceControl(control)
-        case "remote-control":
-            require("bindings"); require("media-remote")
-            let binding = try c.field("binding"), sourceId = try binding.s("sourceId")
-            remoteRefs.append((sourceId, binding.path("sourceId")))
-            let control = try remoteControl(props)
-            requirements.insert(control.capability)
-            let feedback = try c.field("feedback")
-            let personalization = try props.value["personalization"].map { _ -> D.ViewerPersonalization in
-                let p = try props.field("personalization")
-                return try .init(residentId: p.s("residentId"), ownTitle: p.s("ownTitle"), otherTitle: p.s("otherTitle"))
-            }
-            if props.value["presentation"] != .string("tile") {
-                for key in ["personalization", "family"] where props.value[key] != nil { add(.invalidCombination, props.path(key)) }
-            }
-            return try .remote(.init(node: node, sourceId: sourceId, control: control,
-                                      feedback: .init(loadingText: feedback.s("loadingText"), errorText: feedback.s("errorText")),
-                                      deviceTile: props.value["presentation"] == .string("tile"), personalization: personalization,
-                                      deviceFamily: props.optionalString("family").flatMap(ServerUIRemoteFamily.init(rawValue:)) ?? .media))
         case "vacuum-control":
             require("vacuum"); require("bindings")
             let p = try props.field("primitive")
@@ -2349,6 +2348,11 @@ struct ServerUICompositionCompiler {
                     let assetID = try art.s("assetId")
                     artworkAssets.append((assetID, art.path("assetId")))
                     tile.artwork = .init(source: .asset(assetID), placement: placement, fit: fit ?? (placement == .icon ? .contain : .cover), background: background, refreshSeconds: refresh)
+                } else if try art.s("type") == "static-path" {
+                    require("static-artwork")
+                    let path = try art.s("path")
+                    if !ServerUIStaticArtworkURL.valid(path) { add(.invalidValue, art.path("path")) }
+                    tile.artwork = .init(source: .staticPath(path), placement: placement, fit: fit ?? (placement == .icon ? .contain : .cover), background: background)
                 } else if try art.s("type") == "entity-picture" {
                     let source = art.value["sourceId"]?.string, entity = art.value["entity"]
                     if source != nil && entity != nil { add(.invalidCombination, art.path("entity")) }
@@ -2470,92 +2474,6 @@ struct ServerUICompositionCompiler {
         let intent = try action(c.field("action"))
         check(intent, at: c.path("action")) { Self.navigates($0) }
         return intent
-    }
-
-    // MARK: - Media remote controls
-
-    private mutating func remoteOptions(_ c: Cursor) throws -> [D.RemoteOption] {
-        var seen: Set<String> = []
-        return try c.array().map { item in
-            let value = try item.s("value")
-            if !seen.insert(value).inserted { add(.invalidCombination, item.path("value")) }
-            return try .init(value: value, label: item.s("label"))
-        }
-    }
-
-    private mutating func remoteKeys(_ c: Cursor, layout: D.RemoteKeysLayout?, volume: Bool = false) throws -> [D.RemoteKey] {
-        var positions: Set<Int> = [], slots: Set<D.RemoteSlot> = []
-        let keys = try c.array().map { item -> D.RemoteKey in
-            let position = try item.i("position"), slot: D.RemoteSlot = try item.e("slot")
-            if !positions.insert(position).inserted { add(.invalidCombination, item.path("position")) }
-            if !slots.insert(slot).inserted { add(.invalidCombination, item.path("slot")) }
-            let allowed: Set<D.RemoteSlot> = volume ? [.volumeDown, .volumeMute, .volumeUp]
-                : layout == .transport ? [.pause, .play] : [.power, .up, .left, .select, .right, .down, .back, .home, .keyboard]
-            if !allowed.contains(slot) { add(.invalidCombination, item.path("slot")) }
-            if (volume || layout == .transport), position > 2 { add(.invalidCombination, item.path("position")) }
-            if volume {
-                let expected: [D.RemoteSlot: Int] = [.volumeMute: 0, .volumeDown: 1, .volumeUp: 2]
-                if expected[slot] != position { add(.invalidCombination, item.path("position")) }
-            }
-            let icon = try item.field("icon")
-            return try .init(position: position, slot: slot, label: item.s("label"),
-                             icon: icon.s("type") == "none" ? nil : symbol(icon), rotation: item.n("rotation"),
-                             activeText: item.s("activeText"), inactiveText: item.s("inactiveText"))
-        }
-        return keys
-    }
-
-    private mutating func remoteApp(_ c: Cursor, icon: Cursor) throws -> D.RemoteControl {
-        try .app(key: c.s("key"), icon: symbol(icon), artwork: c.e("artwork"),
-                 whiteBackground: c.b("whiteBackground"), activeText: c.s("activeText"))
-    }
-
-    private mutating func remoteControl(_ c: Cursor) throws -> D.RemoteControl {
-        switch try c.s("kind") {
-        case "keys":
-            let layout: D.RemoteKeysLayout = try c.e("layout")
-            return try .keys(layout: layout, label: c.s("label"), keys: remoteKeys(c.field("keys"), layout: layout))
-        case "volume":
-            return try .volume(keys: remoteKeys(c.field("keys"), layout: nil, volume: true),
-                               unavailableText: c.s("unavailableText"), errorText: c.s("errorText"))
-        case "keyboard":
-            return try .keyboard(.init(label: c.s("label"), placeholder: c.s("placeholder"),
-                                       sendLabel: c.s("sendLabel"), cancelLabel: c.s("cancelLabel"), errorText: c.s("errorText")))
-        case "app":
-            return try remoteApp(c, icon: c.field("icon"))
-        case "device":
-            return try .device(key: c.s("key"), icon: symbol(c.field("icon")), states: remoteOptions(c.field("states")),
-                               fallbackText: c.s("fallbackText"), unavailableText: c.s("unavailableText"))
-        case "hue-toggle":
-            return try .hueToggle(target: c.e("target"), icon: symbol(c.field("icon")),
-                                  onText: c.s("onText"), offText: c.s("offText"), unavailableText: c.s("unavailableText"))
-        case "hue-choice":
-            let options = try remoteOptions(c.field("options"))
-            if options.isEmpty { add(.invalidCombination, c.path("options")) }
-            return try .hueChoice(target: c.e("target"), options: options, unavailableText: c.s("unavailableText"))
-        case "hue-brightness": return try .hueBrightness(unavailableText: c.s("unavailableText"))
-        case "hue-input":
-            return try .hueInput(option: c.s("option"), icon: symbol(c.field("icon")), selectedText: c.s("selectedText"),
-                                 connectedText: c.s("connectedText"), disconnectedText: c.s("disconnectedText"),
-                                 unavailableText: c.s("unavailableText"))
-        case "card":
-            let intent = try action(c.field("action"))
-            switch intent {
-            case .push, .present, .selectTab, .dismissThenPush: break
-            default: add(.invalidCombination, c.path("action") + "/type")
-            }
-            var slots: Set<String> = []
-            let actions = try c.field("actions").array().map { a -> D.RemoteCardAction in
-                let slot = try a.s("slot")
-                if !slots.insert(slot).inserted { add(.invalidCombination, a.path("slot")) }
-                return try .init(slot: a.e("slot"), label: a.s("label"), icon: symbol(a.field("icon")))
-            }
-            return try .card(key: c.s("key"), icon: symbol(c.field("icon")), states: remoteOptions(c.field("states")),
-                             fallbackText: c.s("fallbackText"), unavailableText: c.s("unavailableText"),
-                             errorText: c.s("errorText"), actions: actions,
-                             showsVolume: c.b("showsVolume"), volumeLabel: c.s("volumeLabel"), action: intent)
-        default: throw Issue(.unknownVariant, c.path("kind"))
-        }
     }
 
     // MARK: - Manifest descriptors
@@ -2942,10 +2860,6 @@ struct ServerUICompositionCompiler {
             guard case .deviceProvider(_, .sprinkler(let configuration)) = source else { add(.bindingType, path + "/sourceId"); continue }
             if let zone = control.zone, !configuration.controller.zones.indices.contains(zone) { add(.invalidReference, path + "/zone") }
         }
-        for (id, pointer) in remoteRefs {
-            guard let source = sources[id] else { add(.invalidReference, pointer); continue }
-            if case .mediaRemote = source {} else { add(.bindingType, pointer) }
-        }
         for (control, pointer) in vacuumRefs {
             guard let source = sources[control.sourceId] else { add(.invalidReference, pointer + "/sourceId"); continue }
             guard case .vacuum(_, let descriptor) = source else { add(.bindingType, pointer + "/sourceId"); continue }
@@ -3071,9 +2985,6 @@ struct ServerUICompositionCompiler {
                 case .needs(let capability)?: require(capability)
                 default: break
                 }
-            case .mediaRemote:
-                // Domain projections are typed atoms, not a second generic state/command DSL.
-                add(.invalidReference, pointer + "/from/path")
             case .profileAccount, .settingsProvider:
                 add(.invalidReference, pointer + "/from/path")
             }

@@ -8,14 +8,12 @@ import HassCore
 struct UKServerUIDeviceProviders {
     let domain: ServerUIDeviceProviders
     let bedrooms: [String: UKServerUIBedroomProvider]
-    let remotes: [String: ServerUIRemoteSession]
     let collections: [String: ServerUIRowCollection]
     let bedroomRegistry: UKServerUIBedroomRegistry
 
     init(sources: [ServerUICompositionDocument.Source], context: UKContext,
          responder: (any HassServiceResponding)?, canEditBedroom: Bool,
          bedrooms suppliedBedrooms: [String: UKServerUIBedroomProvider],
-         remotes suppliedRemotes: [String: ServerUIRemoteSession],
          collections suppliedCollections: [String: ServerUIRowCollection],
          retaining old: ServerUIDeviceProviders?,
          retainingBedrooms: UKServerUIBedroomRegistry? = nil) throws {
@@ -29,7 +27,6 @@ struct UKServerUIDeviceProviders {
             throw UKServerUIRendererError(code: .unavailableSource, pointer: "/document/dataSources")
         }
         var bedrooms = suppliedBedrooms
-        var remotes = suppliedRemotes
         var collections = suppliedCollections
         func insert<T>(_ value: T, id: String, into values: inout [String: T]) throws {
             guard values[id] == nil else {
@@ -37,7 +34,6 @@ struct UKServerUIDeviceProviders {
             }
             values[id] = value
         }
-        for (id, remote) in domain.remotes { try insert(remote, id: id, into: &remotes) }
         for session in domain.bedrooms.values {
             try insert(.wake(session.devices.wakeLight), id: session.descriptor.wakeProviderId, into: &bedrooms)
             for (index, bed) in session.descriptor.beds.enumerated() {
@@ -46,7 +42,6 @@ struct UKServerUIDeviceProviders {
             for (id, collection) in session.collections { try insert(collection, id: id, into: &collections) }
         }
         self.bedrooms = bedrooms
-        self.remotes = remotes
         self.collections = collections
         bedroomRegistry = try UKServerUIBedroomRegistry(domain: domain, retaining: retainingBedrooms)
         try bedroomRegistry.validate(sources, supplied: bedrooms)

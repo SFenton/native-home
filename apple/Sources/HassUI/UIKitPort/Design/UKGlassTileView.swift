@@ -216,6 +216,8 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
     private(set) var environment = UKTileEnvironment()
     /// Runs when the tile's body is tapped (after the tap haptic).
     var action: (() -> Void)?
+    var suppressTap = false
+    var holdRepeating = false
     /// Runs with the item's id for a disc tap, or a body tap that performs that action, once any confirmation was answered.
     var onPerform: ((TileActionItem.ID) -> Void)?
     /// VoiceOver's swipe up (`true`) and down on the body (`tileAdjustable(_:)`): a light's brightness steps. Nil: the tile is not adjustable.
@@ -281,9 +283,11 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
             image.clipsToBounds = true
             insertSubview(image, belowSubview: face)
         }
-        artworkScrim.colors = [UIColor.black.withAlphaComponent(0.12).cgColor, UIColor.black.withAlphaComponent(0.68).cgColor]
-        artworkScrim.locations = [0, 1]
+        // Studio's 0deg gradient runs bottom to top: 72% at 0%, 60% at 50%, 12% at 100%.
+        artworkScrim.colors = [0.12, 0.60, 0.72].map { UIColor.black.withAlphaComponent($0).cgColor }
+        artworkScrim.locations = [0, 0.5, 1]
         artworkScrim.isHidden = true
+        artworkScrim.masksToBounds = true
         layer.insertSublayer(artworkScrim, above: artworkImage.layer)
         artworkScrim.zPosition = 1
         face.layer.zPosition = 2
@@ -302,6 +306,7 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
             view.ukRemeasureContainers()
         }
         motion.seenGeneration = model.reapplyGeneration
+        configureArtwork(model.artwork)
         apply(animated: false)
         hasConfigured = true
     }
@@ -568,6 +573,7 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
 
     /// The ground the discs sit on, from the same face the tile draws.
     private var actionFace: TileActionFace {
+        if artworkFill { return .filled }
         let style = resolvedStyle
         let level = swipeFrame?.level ?? model.progress
         let hasBand = level.map { $0 > 0 } ?? true
@@ -665,6 +671,7 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
 
     /// The face's primary ink, the title's colour: what the arc standing in for a disc is drawn in, never the warning or error ink.
     private var arcTint: UIColor {
+        if artworkFill { return .white }
         let style = resolvedStyle
         let appearance = UKDesign.tileAppearance(surface: environment.surface, traits: traitCollection)
         let ground = model.isDisabled || model.isUnavailable ? model.disabledFill ?? model.offFill : model.offFill
@@ -696,7 +703,7 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
         // An authored button icon colour applies on a dark face only (`sh.tile-ink@1`): a filled face keeps its black 18% disc and white glyph.
         let discTint = AuthoredTileInk.discGlyphTintApplies(to: actionFace) ? model.discGlyphTint?.token : nil
         strip.configure(items: items, title: model.title, tileIdentifier: model.identifier, face: actionFace, family: discFamily,
-                        surface: environment.surface, animated: animated, arcTint: arcTint, discGlyphTint: discTint)
+                        surface: environment.surface, animated: animated, arcTint: arcTint, discGlyphTint: discTint, hasArtworkFill: artworkFill)
         stripConfiguredFor = items
     }
 
@@ -707,8 +714,12 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
     override var isHighlighted: Bool {
         didSet { if isHighlighted != oldValue { face.alpha = isHighlighted ? HassTokens.ControlState.pressedOpacity : 1 } }
     }
+    override var isHidden: Bool { didSet { if isHidden { UKHoldRepeat.cancel(self) } } }
+    override var isEnabled: Bool { didSet { if !isEnabled { UKHoldRepeat.cancel(self) } } }
+    override func didMoveToWindow() { super.didMoveToWindow(); if window == nil { UKHoldRepeat.cancel(self) } }
 
     @objc private func tapped() {
+        if suppressTap { return }
         if swipe?.suppressesTap == true { return }
         if model.kind.playsTapFeedback { UKTapFeedback.tap() }
         // A body that performs an action runs the item it names (the primary of the set); the others open or run the tile's own action.
@@ -811,6 +822,8 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
         artworkImage.layer.cornerCurve = .continuous
         artworkRemote.layer.cornerCurve = .continuous
         artworkScrim.frame = bounds
+        artworkScrim.cornerRadius = artwork?.placement == .fill ? HassTokens.Radius.tile : 0
+        artworkScrim.cornerCurve = .continuous
         let pad = HassTokens.Spacing.m
         let s = HassTokens.Spacing.s
         let mirror = effectiveUserInterfaceLayoutDirection == .rightToLeft
@@ -1045,8 +1058,7 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
             element.accessibilityCustomActions = named
             element.activate = { [weak self] in
                 guard let self, !isInert, isEnabled else { return false }
-                tapped()
-                return true
+                return accessibilityActivate()
             }
             bodyElement = element
         } else {
@@ -1125,7 +1137,9 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
 
     override func accessibilityActivate() -> Bool {
         guard !isInert, isEnabled else { return false }
-        tapped()
+        if holdRepeating {
+            if case let .perform(id) = model.behavior, model.usesItems { performed(id) } else { action?() }
+        } else { tapped() }
         return true
     }
 

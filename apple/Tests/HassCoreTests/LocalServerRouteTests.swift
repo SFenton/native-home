@@ -162,7 +162,6 @@ struct LocalServerAdvertisementTests {
         #expect(LocalServerRoute.isEnabled(environment: [:]))
         #expect(!LocalServerRoute.isEnabled(environment: ["FENTON_UITEST_RESET": "1"]))
         #expect(!LocalServerRoute.isEnabled(environment: ["FENTON_HASS_TOKEN": "x"]))
-        #expect(!LocalServerRoute.isEnabled(environment: ["FENTON_GALLERY": "media-remote"]))
         #expect(LocalServerRoute.isEnabled(environment: ["FENTON_HASS_TOKEN": "x", "FENTON_LOCAL_ROUTE": "1"]))
         #expect(!LocalServerRoute.isEnabled(environment: ["FENTON_LOCAL_ROUTE": "0"]))
     }

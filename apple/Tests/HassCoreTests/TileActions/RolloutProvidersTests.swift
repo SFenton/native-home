@@ -232,7 +232,7 @@ struct RolloutRegistrationTests {
         #expect(TileActionKind.bedSidePower.restingActionCount == BedSidePowerActions(MasterBedroom.bed(.left)).actions(for: nil).count)
         #expect(TileActionKind.hotFlash.restingActionCount == HotFlashActions(MasterBedroom.bed(.left)).actions(for: nil).count)
         #expect(TileActionKind.sprinkler.restingActionCount == SprinklerActions(SprinklersConfig.controllers[1]).actions(for: nil).count)
-        #expect(TileActionKind.allCases.count == 11)
+        #expect(TileActionKind.allCases.count == 10)
     }
 
 }

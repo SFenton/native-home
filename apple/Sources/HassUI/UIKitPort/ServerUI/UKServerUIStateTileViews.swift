@@ -200,6 +200,8 @@ enum UKServerUIStateTileViews {
                 let local: Bool
                 switch artwork.source {
                 case .asset(let id): url = page.stagedAssetURL(id); local = true
+                case .staticPath(let path):
+                    url = page.context.connection.flatMap { $0.server }.flatMap { ServerUIStaticArtworkURL.make(server: $0, path: path) }; local = false
                 case .request(let reference):
                     let values = reference.params.mapValues { $0.evaluate(renderer.reader()).json }
                     let params = values.compactMapValues { $0 }

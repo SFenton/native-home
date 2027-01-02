@@ -181,12 +181,14 @@ extension ServerUICompositionShape {
         func node(_ type: String, _ extra: [String: Shape]) -> Shape {
             object(base.merging(["type": fixed(type)]) { _, rhs in rhs }.merging(extra) { _, rhs in rhs })
         }
-        let controlAction = Shape.variant("type", ["call-service": callService, "player": object(["type": fixed("player"), "sourceId": id, "command": .choice(["mute", "unmute", "save-frame", "start-pip", "stop-pip", "retry"])])])
+        let controlAction = Shape.variant("type", ["call-service": callService, "player": object(["type": fixed("player"), "sourceId": id, "command": .choice(["mute", "unmute", "save-frame", "start-pip", "stop-pip", "retry"])]), "set-local": object(["type": fixed("set-local"), "stateId": id, "value": localValue])])
         let boundControl = node("bound-control", [
             "icon": .optional(symbol),
             "props": object([
                 "kind": .choice(ServerUICompositionDocument.BoundControl.Kind.allCases.map(\.rawValue)),
-                "surface": .optional(.choice(["row", "tile"])),
+                "surface": .optional(.choice(["row", "tile", "key"])),
+                "key": .optional(object(["size": .optional(.choice(["compact", "regular"])), "activeIcon": .optional(symbol),
+                    "activeLabel": .optional(label), "activeFill": .optional(exactSolid)])),
                 "isOn": .optional(predicate), "value": .optional(operand),
                 "range": .optional(object(["min": .number(-1_000_000, 1_000_000, integer: false),
                                            "max": .number(-1_000_000, 1_000_000, integer: false),

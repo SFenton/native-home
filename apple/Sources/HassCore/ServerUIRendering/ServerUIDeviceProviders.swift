@@ -7,7 +7,6 @@ import Foundation
 public final class ServerUIDeviceProviders {
     /// The authored failure choices.
     public enum Failure: Error, Equatable { case missingTransport(String), busy(String), duplicateProvider(String), storeMismatch, transportMismatch }
-    public private(set) var remotes: [String: ServerUIRemoteSession] = [:]
     public private(set) var bedrooms: [String: ServerUIBedroomSession] = [:]
     public private(set) var sprinklers: [String: ServerUISprinklerSource] = [:]
     private var descriptors: [String: ServerUIDeviceProviderDescriptor] = [:]
@@ -41,13 +40,6 @@ public final class ServerUIDeviceProviders {
         for (id, descriptor) in next.sorted(by: { $0.key < $1.key }) {
             let unchanged = old?.descriptors[id] == descriptor
             switch descriptor {
-            case .remote(let config):
-                guard providerIDs.insert(id).inserted else { throw Failure.duplicateProvider(id) }
-                if unchanged, let existing = old?.remotes[id] { remotes[id] = existing }
-                else {
-                    guard let caller else { throw Failure.missingTransport(id) }
-                    remotes[id] = ServerUIRemoteSession(controller: MediaRemoteController(config: config.controllerConfiguration, store: store, caller: caller))
-                }
             case .bedroom(let room):
                 for providerID in room.beds.map(\.providerId) + [room.wakeProviderId] {
                     guard providerIDs.insert(providerID).inserted else { throw Failure.duplicateProvider(providerID) }
@@ -69,7 +61,7 @@ public final class ServerUIDeviceProviders {
 
     public var protectsPublication: Bool { descriptors.keys.contains(where: protects) }
     private func protects(_ id: String) -> Bool {
-        remotes[id]?.hasInteraction == true || bedrooms[id]?.protectsPublication == true
+        bedrooms[id]?.protectsPublication == true
             || sprinklers[id]?.protectsPublication == true
     }
 }

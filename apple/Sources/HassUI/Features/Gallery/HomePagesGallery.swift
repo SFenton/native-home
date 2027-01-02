@@ -112,7 +112,7 @@ enum HomePageFixtures {
         return store
     }
 
-    static var states: [EntityState] { MediaRemoteFixtures.states + media + sprinklers }
+    static var states: [EntityState] { media + sprinklers }
 
     static var media: [EntityState] {
         [entity("media_player.demo_living_room_1", "playing"),

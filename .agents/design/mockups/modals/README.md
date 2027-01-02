@@ -70,12 +70,6 @@
 |---|---|---|---|---|
 | [Location permission (stages)](location/location-permission-sheet/location-permission-sheet.html) | `location-permission-sheet` | shipped | iphone, duo | from `your-summary`, `launch-cold-signed-in` |
 
-## media (1)
-
-| Mockup | Id | Status | Surfaces | Relations |
-|---|---|---|---|---|
-| [Media remote sheet (Controls, Apps, Devices, Hue Sync)](media/media-remote-sheet/media-remote-sheet.html) | `media-remote-sheet` | shipped | iphone, duo, ipad | from `media`, `home`, `room-master-bedroom` |
-
 ## room-devices (2)
 
 | Mockup | Id | Status | Surfaces | Relations |

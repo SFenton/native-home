@@ -4,14 +4,12 @@ import Foundation
 
 /// Values needed to construct the canonical controllers. Permissions and transports are never authored.
 public enum ServerUIDeviceProviderDescriptor: Equatable, Sendable {
-    case remote(ServerUIRemoteDescriptor)
     case bedroom(ServerUIBedroomDescriptor)
     case sprinkler(ServerUISprinklerDescriptor)
 
-    /// The document's model id for this provider, such as `media-remote-config@1`.
+    /// The document's model id for this provider, such as a published model id.
     public var model: String {
         switch self {
-        case .remote: "media-remote-config@1"
         case .bedroom: "bedroom-config@1"
         case .sprinkler: "sprinkler-controller@1"
         }
@@ -20,54 +18,10 @@ public enum ServerUIDeviceProviderDescriptor: Equatable, Sendable {
     static func decode(model: String, data: Data) throws -> Self {
         let decoder = JSONDecoder()
         switch model {
-        case "media-remote-config@1": return try .remote(decoder.decode(ServerUIRemoteDescriptor.self, from: data))
         case "bedroom-config@1": return try .bedroom(decoder.decode(ServerUIBedroomDescriptor.self, from: ServerUIBedroomDescriptor.withoutRoleTargets(data)))
         case "sprinkler-controller@1": return try .sprinkler(decoder.decode(ServerUISprinklerDescriptor.self, from: data))
         default: throw ServerUICompositionError(.unknownVariant, "/model")
         }
-    }
-}
-
-/// Page cards share a remote's action session without appearing in its authored Devices tab.
-public struct ServerUIRemoteDescriptor: Codable, Equatable, Sendable {
-    /// A page card that reuses the remote's session.
-    public struct Card: Codable, Equatable, Sendable {
-        /// The key page nodes use to find this card; it replaces the card's visible title for controller lookup.
-        public let key: String
-        /// The card's device tile, whose commands are checked like a Devices-tab tile.
-        public let configuration: MediaRemoteDevice
-    }
-    /// The remote's pad, apps and devices.
-    public let configuration: MediaRemoteConfig
-    /// Page cards that share this remote's session without joining its Devices tab.
-    public let cards: [Card]
-    private enum CodingKeys: String, CodingKey { case cards }
-    /// Creates a descriptor from a remote and its page cards.
-    public init(configuration: MediaRemoteConfig, cards: [Card]) {
-        self.configuration = configuration
-        self.cards = cards
-    }
-    /// Decodes the remote's configuration and its cards from one object.
-    public init(from decoder: any Decoder) throws {
-        configuration = try MediaRemoteConfig(from: decoder)
-        cards = try decoder.container(keyedBy: CodingKeys.self).decode([Card].self, forKey: .cards)
-    }
-    /// Encodes the configuration and the cards into one object.
-    public func encode(to encoder: any Encoder) throws {
-        try configuration.encode(to: encoder)
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(cards, forKey: .cards)
-    }
-    /// The configuration a controller is built from: the Devices tab plus the cards, each card titled by its key.
-    public var controllerConfiguration: MediaRemoteConfig {
-        var config = configuration
-        config.devices += cards.map {
-            var device = $0.configuration
-            // Controller lookup identity is separate from the authored node's visible title.
-            device.title = $0.key
-            return device
-        }
-        return config
     }
 }
 

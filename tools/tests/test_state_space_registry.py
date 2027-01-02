@@ -13,7 +13,6 @@ KINDS = json.loads((ROOT / "tools/state_space/kinds.json").read_text(encoding="u
 HA = json.loads((ROOT / "tools/state_space/ha-states-2026.11.0.json").read_text(encoding="utf-8"))
 SHAPE = ROOT / "apple/Sources/HassCore/ServerUIComposition/ServerUICompositionShape.swift"
 STYLES = ROOT / "apple/Tests/HassCoreTests/TileActions/StateStyleFixtures.swift"
-ROOM = ROOT / "apple/Sources/HassCore/ServerUIComposition/ServerUIRemoteFamily.swift"
 GOLDEN = ROOT / "apple/Tests/HassCoreTests/StateGolden/state-golden.json"
 SPACE = ROOT / "apple/Tests/HassCoreTests/StateGolden/state-space.json"
 
@@ -41,19 +40,6 @@ class RegistryAgainstSchemaTests(unittest.TestCase):
         named = {t for k in KINDS["kinds"] for t in k["node_types"]}
         self.assertEqual(named & set(KINDS["node_types_unregistered"]), set())
 
-    def test_room_card_kinds_match_the_native_enum(self):
-        text = ROOM.read_text(encoding="utf-8")
-        enum = re.search(r"enum ServerUIRemoteFamily[^{]*\{(.*?)\n\}", text, re.S)
-        self.assertIsNotNone(enum)
-        native = set()
-        for line in re.findall(r"^\s*case\s+(.+)$", enum.group(1), re.M):
-            for case in line.split(","):
-                match = re.fullmatch(r"\s*(\w+)(?:\s*=\s*\"([^\"]+)\")?\s*", case)
-                self.assertIsNotNone(match, case)
-                native.add(match.group(2) or match.group(1))
-        registry = {k["room_kind"] for k in KINDS["kinds"] if k.get("room_kind")}
-        self.assertEqual(registry, native)
-
     def test_state_style_kinds_match_the_generic_style_fixtures(self):
         fixtures = set(re.findall(r'StateStyle\(\s*id: "([a-z-]+)"', STYLES.read_text(encoding="utf-8")))
         registry = {k["style"] for k in KINDS["kinds"] if k["family"] == "state-style"}
@@ -69,7 +55,7 @@ class RegistryAgainstStatesTests(unittest.TestCase):
     def test_kind_ids_are_unique_and_evaluators_known(self):
         ids = [k["id"] for k in KINDS["kinds"]]
         self.assertEqual(len(ids), len(set(ids)))
-        self.assertLessEqual({k["evaluator"] for k in KINDS["kinds"]}, {"room-text", "style", "remote-device"})
+        self.assertLessEqual({k["evaluator"] for k in KINDS["kinds"]}, {"room-text", "style"})
 
     def test_a_free_text_helper_is_a_demo_name(self):
         for kind in KINDS["kinds"]:

@@ -51,21 +51,21 @@ final class UKServerUIPreview: UIViewController {
              assets: ServerUIStagedAssets, backdrop: HouseBackdropStore, renderDirectory: URL,
              cameraPool: StreamPool = .shared, fixtures: UKServerUIPreviewFixtures? = nil, live: UKServerUIPreviewLiveProviders.Supply? = nil) throws {
             try fixtures?.prepare(publication, backdrop: backdrop)
-             let collections = try live?.collections ?? fixtures?.collections(for: publication.document) ?? [:]
-             let records = live?.records ?? fixtures?.records ?? .init()
-             let localState = try fixtures?.localState(for: publication.document)
-             let settings = live?.settings ?? fixtures?.settings ?? [:]
-             let shellHeader = live?.shellHeader ?? fixtures?.header
-             let account: (any UKServerUIAccountProvider)? = live?.account ?? fixtures
-             let responder = live?.responder ?? fixtures?.caller
+            let collections = try live?.collections ?? fixtures?.collections(for: publication.document) ?? [:]
+            let records = live?.records ?? fixtures?.records ?? .init()
+            let localState = try fixtures?.localState(for: publication.document)
+            let settings = live?.settings ?? fixtures?.settings ?? [:]
+            let shellHeader = live?.shellHeader ?? fixtures?.header
+            let account: (any UKServerUIAccountProvider)? = live?.account ?? fixtures
+            let responder = live?.responder ?? fixtures?.caller
             renderer = try UKServerUIRenderer(publication: publication, context: context, backdrop: backdrop,
-                 collections: collections, records: records, localState: localState,
-                bedroomProviders: live?.bedrooms ?? [:], remoteProviders: live?.remotes ?? [:],
-                 deviceResponder: responder,
+                collections: collections, records: records, localState: localState,
+                bedroomProviders: live?.bedrooms ?? [:],
+                deviceResponder: responder,
                 canEditBedroom: live?.canEditBedroom ?? (fixtures?.configuration.administrator == true),
                 stagedAssetURL: { [assets] id in assets.assets.first { $0.id == id }?.fileURL },
                 viewerResidentId: { live?.viewerResidentId() ?? fixtures?.viewerKey },
-                 cameraPool: cameraPool, accountProvider: account, settingsProviders: settings, shellHeader: shellHeader)
+                cameraPool: cameraPool, accountProvider: account, settingsProviders: settings, shellHeader: shellHeader)
             renderer.scopedCollection = { [weak renderer, weak fixtures] source, presentation, frame in
                 guard let renderer, let fixtures, let value = renderer.navigation.snapshot.presentations.first(where: { $0.id == presentation }) else { return nil }
                 return fixtures.scopedCollection(source, document: renderer.publication.document, presentation: presentation, frame: frame,

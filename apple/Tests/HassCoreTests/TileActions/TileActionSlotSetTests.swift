@@ -6,17 +6,7 @@ import Testing
 @Suite(.demoHouse)
 struct TileActionSlotSetTests {
     private func playing() -> [TileActionSpec] {
-        let config = MediaRemotes.config(id: "living-room-streamer")!
-        return MediaTransportActions(config: config).actions(for: EntityState(entityId: config.mediaEntityId, state: "playing"))
-    }
-
-    @Test func valueChangesKeepTheSameSet() {
-        let config = MediaRemotes.config(id: "living-room-streamer")!
-        let paused = MediaTransportActions(config: config).actions(for: EntityState(entityId: config.mediaEntityId, state: "paused"))
-        // Different verb, symbol, emphasis and call on play_pause; the same shape.
-        #expect(TileActionSlotSet(playing()) == TileActionSlotSet(paused))
-        let dimmed = playing().map { $0.with(phase: .unavailable) }
-        #expect(TileActionSlotSet(playing()) == TileActionSlotSet(dimmed))
+        ["previous", "play", "next"].map { TileActionSpec(id: $0, verb: $0, symbol: "play", isOn: false, phase: .ready, feedback: .momentary, call: ServiceCall("script", "demo_action")) }
     }
 
     @Test func lockStatesAreOneSet() {
@@ -32,13 +22,6 @@ struct TileActionSlotSetTests {
             TileActionSlotSet(StateStyleActions(.garageDoor, entityId: "cover.demo_a").actions(for: EntityState(entityId: "cover.demo_a", state: $0, attributes: attributes)))
         }
         #expect(states.allSatisfy { $0 == states[0] } && states[0].ids == ["door"])
-    }
-
-    @Test func offRemoteToPlayingRemoteChangesShape() {
-        let config = MediaRemotes.config(id: "living-room-streamer")!
-        let off = MediaTransportActions(config: config).actions(for: EntityState(entityId: config.mediaEntityId, state: "off"))
-        #expect(TileActionSlotSet(off) != TileActionSlotSet(playing()))
-        #expect(TileActionSlotSet(off).count == 1 && TileActionSlotSet(playing()).count == 3)
     }
 
     @Test func orderCountAndCustomMatter() {

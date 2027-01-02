@@ -220,48 +220,6 @@ public extension HouseConfig {
         public var vehicleTiles: [HouseholdSettingsConfig.Tile]
     }
 
-    /// A media source-select remote's role constants and action graphs (`MediaRemotes.MusicRoom`): the ids, option names and timings
-    /// the source tiles, the power buttons and the controller read by role. Keys are role names; values are the
-    /// house's entity ids, options and seconds.
-    struct SourceSelectRemote: Codable, Hashable, Sendable {
-        /// Entity ids by role: `control`, `console`, `remote`, `volume`, `mediaSource`, `activeMediaSource`,
-        /// `consoleHdmiStatus`, `syncPower`, `syncLightSync`, `syncBrightness`, `syncHdmiInput`, `syncMode`,
-        /// `syncIntensity`.
-        public var entityIds: [String: String]
-        /// The sync box's HDMI status sensors, in port order.
-        public var syncHdmiStatusEntityIds: [String]
-        /// The source-select options by role: `launcher`, `off`, `server`, `tv`, `pc`, `console`.
-        public var sources: [String: String]
-        /// How long each optimistic value holds before reverting, in seconds, by role: `launcher`, `server`, `tv`,
-        /// `pc`, `console`, `consoleOff`, `sync`.
-        public var revertSeconds: [String: Double]
-        /// How long the console keeps showing active after its live state drops, in seconds.
-        public var activeHoldSeconds: Double
-        /// Console states that count as active.
-        public var activeStates: [String]
-        /// The state the console's HDMI port reports while linked.
-        public var linkedState: String
-        /// The id of the remote (`media.remotes[].id`) these roles belong to. Optional: absent leaves it empty.
-        public var remoteId: String?
-        /// The scripts that choose a source, by role: `tvOn`, `tvOff`, `consoleOn`, `consoleOff`, `serverOn`, `pcOn`, `launcher`.
-        public var commands: [String: MediaRemoteCommand]
-        /// The tile actions built from those scripts and the source state, by role: `tvToggle`, `consoleToggle`,
-        /// `consoleSourceToggle`, `serverToggle`, `pcToggle`, `launcher`.
-        public var actions: [String: MediaRemoteAction]
-    }
-
-    /// The Media page and its remotes (`MediaPageConfig`, `MediaRemotes`).
-    struct MediaSection: Codable, Hashable, Sendable {
-        /// The Media page's rooms.
-        public var pageSections: [MediaPageConfig.Section]
-        /// Every remote.
-        public var remotes: [MediaRemoteConfig]
-        /// Which remote each media player opens.
-        public var remoteIdByMediaPlayer: [String: String]
-        /// The source-select remote's role constants.
-        public var sourceSelect: SourceSelectRemote
-    }
-
     /// Room devices (`BathroomFanConfig`, `GrillConfig`).
     struct RoomDevicesSection: Codable, Hashable, Sendable {
         /// Bathroom fans.

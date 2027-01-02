@@ -28,8 +28,8 @@
 | Kind | Folder | Count |
 |---|---|---|
 | Pages | [pages/](pages/README.md) | 30 |
-| Modals | [modals/](modals/README.md) | 58 |
-| Components | [components/](components/README.md) | 87 |
+| Modals | [modals/](modals/README.md) | 57 |
+| Components | [components/](components/README.md) | 85 |
 | Flows | [flows/](flows/README.md) | 14 |
 
 In flight (decided, not on `main` yet): none

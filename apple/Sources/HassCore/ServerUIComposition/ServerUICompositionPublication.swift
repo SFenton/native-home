@@ -75,6 +75,7 @@ public struct ServerUICompositionPublication: Equatable, Sendable {
     /// Additional strictly negotiated extensions understood by the pure compiler.
     public static let supportedCapabilities = firstSliceCapabilities + [
         "sh.stream@1", "sh.video@1", "sh.player-action@1", "sh.overlay-content@1", "sh.stack-single-pane@1", "sh.control-tile-parts@1", "sh.component-stream-source@1", "sh.dynamic-artwork@1", "sh.image-refresh@1",
+        "sh.control-key@1", "sh.static-artwork@1",
         "sh.supporting-text-styles@1",
         "sh.section-title@1",
         "sh.surface-title-source@1",
@@ -99,19 +100,14 @@ public struct ServerUICompositionPublication: Equatable, Sendable {
         "sh.climate-status@1", "sh.climate-hub@1",
         "sh.todo-counts@1", "sh.settings-link@1", "sh.room-power-icon@1",
         "sh.bathroom-fan@1",
-        "sh.grill@1",
-        "sh.media-remote@1", "sh.remote-keys@1", "sh.remote-volume@1",
-        "sh.remote-keyboard@1", "sh.remote-app@1", "sh.remote-device@1",
-        "sh.remote-hue-toggle@1", "sh.remote-hue-choice@1", "sh.remote-hue-brightness@1",
-        "sh.remote-hue-input@1", "sh.remote-card@1", "sh.sprinkler-state@1",
+        "sh.grill@1", "sh.sprinkler-state@1",
         "sh.vacuum@1", "sh.vacuum-map@1", "sh.vacuum-controls@1", "sh.vacuum-auto-clean@1",
         "sh.vacuum-outcomes@1", "sh.vacuum-area@1", "sh.inventory-list@1",
         "sh.household-away-status@1", "sh.profile-account@1", "sh.settings-controls@1",
 
         "sh.bootstrap-policy@1", "sh.bootstrap-message@1",
         "sh.bootstrap-notifications@1", "sh.activity-presentation@1", "sh.native-extensions@1", "sh.route-links@1",
-        "sh.media-remote-config@1", "sh.bedroom-config@1", "sh.sprinkler-controller@1",
-        "sh.remote-speaker-targets@1",
+        "sh.bedroom-config@1", "sh.sprinkler-controller@1",
         // Generic actions, bound controls and per-node rules: a document requires them only when it uses them.
         "sh.call-service@1", "sh.bound-control@1", "sh.visible-when@1", "sh.selected-when@1", "sh.operands@1",
         // The record pages house configuration used to define; a document requires it only when it declares one.

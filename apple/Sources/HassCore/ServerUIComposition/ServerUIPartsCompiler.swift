@@ -39,6 +39,7 @@ extension ServerUICompositionCompiler {
         let asRow = kind == .toggle && surface == .row
         let check = props.value["face"] == .string("check")
         for key in ["subtitle", "hint", "metrics", "failureText", "glyph"] where props.value[key] != nil {
+            if surface == .key { continue }
             if key == "subtitle" && surface == .tile && (kind == .toggle || kind == .button) { require("control-tile-parts"); continue }
             require("bound-row-parts")
             if !asRow || (check && key != "hint" && key != "failureText") { add(.invalidCombination, props.path(key)) }
@@ -58,6 +59,7 @@ extension ServerUICompositionCompiler {
         if props.value["face"] != nil {
             let face: ServerUIRowParts.Face = try props.e("face")
             parts.face = face
+            if surface == .key { return parts }
             if face == .dropdown || face == .segmented {
                 if kind != .choice { add(.invalidCombination, props.path("face")) }
             } else {

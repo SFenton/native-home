@@ -203,7 +203,6 @@ final class ServerUIPreviewLiveProvidersTests: XCTestCase {
         XCTAssertTrue(supply.records.collections.keys.contains { $0.hasPrefix("records-inventory-") }, "Inventory")
         XCTAssertNotNil(supply.records.collections["records-recipes"], "Recipes")
         XCTAssertTrue(supply.collections.keys.contains { $0.hasPrefix("performance-") }, "Performance rows")
-        XCTAssertEqual(Set(supply.remotes.keys), Set(house.media.remotes.map(\.id)), "Media remotes")
         let room = house.bedroom
         XCTAssertEqual(Set(supply.bedrooms.keys), Set([room.wakeLight.id] + room.beds.map(\.id)), "Bedroom")
         XCTAssertFalse(supply.canEditBedroom)
@@ -658,15 +657,6 @@ final class ServerUIPreviewLiveProvidersTests: XCTestCase {
             await FeatureHost.settleAsync(0.3)
             XCTAssertFalse(wake.hasPendingCommands, "\(rig.family): the wake light's pending flag clears")
             await rig.assertNoWrite("bed side")
-        }
-    }
-
-    func testMediaRemoteProvidersRefuseTheirWritesAndSendNothing() async throws {
-        try await drive { rig in
-            let remote = try XCTUnwrap(rig.supply.remotes.values.first, rig.family)
-            remote.controller.press(remote.controller.config.power)
-            await remote.controller.waitForCalls()
-            await rig.assertRefused(1, "remote button")
         }
     }
 

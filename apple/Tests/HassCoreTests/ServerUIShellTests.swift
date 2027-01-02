@@ -8,6 +8,75 @@ import Testing
     private typealias P = ServerUICompositionPublication
     private typealias E = ServerUICompositionError
 
+    private func w17(_ node: JSONValue, extra: [String], local: Bool = false) throws -> P {
+        guard case .object(var root) = try fixture("ServerUICompositionFixture.json"), case .object(var document)? = root["document"],
+              case .array(var pages)? = document["pages"], case .object(var page) = pages[2] else { throw E(.invalidValue, "") }
+        page["components"] = .array([node]); pages[2] = .object(page); document["pages"] = .array(pages)
+        if local { document["localState"] = .array([.object(["id": .string("key"), "type": .string("boolean"), "initial": .bool(false)])]) }
+        root["document"] = .object(document)
+        root["capabilities"] = .array((P.firstSliceCapabilities + extra).sorted().map(JSONValue.string))
+        return try P.decode(JSONEncoder().encode(JSONValue.object(root)))
+    }
+
+    private func keyNode(_ kind: String = "button", action: String = "call-service") -> JSONValue {
+        let icon = JSONValue.object(["type": .string("sf-symbol"), "name": .string("power"), "rendering": .string("canonical"), "unavailable": .string("fallback")])
+        let call = JSONValue.object(["type": .string("call-service"), "domain": .string("script"), "service": .string("demo")])
+        let local = JSONValue.object(["type": .string("set-local"), "stateId": .string("key"), "value": .object(["type": .string("boolean"), "value": .bool(true)])])
+        let chosen = action == "set-local" ? local : call
+        var node: [String: JSONValue] = ["id": .string("key"), "title": .string("Key"), "type": .string("bound-control"), "layout": .object(["span": .number(1)]), "icon": icon,
+            "props": .object(["kind": .string(kind), "surface": .string("key"), "key": .object(["size": .string("compact")]), "unavailableText": .string("Unavailable")])]
+        if kind == "toggle" {
+            node["onAction"] = chosen; node["offAction"] = chosen
+            node["props"] = .object(["kind": .string(kind), "surface": .string("key"), "key": .object(["size": .string("compact")]), "unavailableText": .string("Unavailable"),
+                "isOn": .object(["type": .string("exists"), "value": .object(["type": .string("literal"), "value": .bool(true)])])])
+        } else { node["action"] = chosen }
+        return .object(node)
+    }
+
+    @Test func w17KeyCompilesAndLocalActionsReachContract() throws {
+        let button = try w17(keyNode(), extra: ["sh.bound-control@1", "sh.call-service@1", "sh.control-key@1"])
+        guard case .boundControl(let key) = button.document.pages[2].surface.components[0] else { Issue.record("key missing"); return }
+        #expect(key.surface == .key && key.key?.size == .compact)
+        let local = try w17(keyNode("toggle", action: "set-local"), extra: ["sh.bound-control@1", "sh.control-key@1", "sh.local-state@1", "sh.operands@1", "sh.conditions@1"], local: true)
+        #expect(local.document.pages[2].surface.components[0].ownActions.contains { if case .setLocal = $0 { true } else { false } })
+    }
+
+    @Test func w17KeyRefusesMissingIconAndInvalidActionPlacement() throws {
+        guard case .object(var node) = keyNode() else { return }
+        node["icon"] = nil
+        #expect(throws: E(.missingRequired, "/document/pages/2/components/0/icon")) { try w17(.object(node), extra: ["sh.bound-control@1", "sh.call-service@1", "sh.control-key@1"]) }
+        #expect(throws: E.self) { try w17(keyNode("toggle", action: "set-local"), extra: ["sh.bound-control@1", "sh.control-key@1", "sh.local-state@1", "sh.operands@1", "sh.conditions@1"]) }
+    }
+
+    @Test func w17TargetRevertBoundsAreFiniteIntegers() {
+        for (value, expected) in [(JSONValue.number(100), nil), (.number(300_000), nil), (.number(99), E.Code.limitExceeded), (.number(300_001), .limitExceeded), (.number(100.5), .invalidValue), (.string("100"), .invalidValue)] {
+            var parser = ServerUIExpressionParser()
+            parser.validateRevertMs(value, at: "/revertMs")
+            #expect(parser.issues.first?.code == expected)
+        }
+    }
+
+    @Test func w17StaticArtworkCompilesAndRefusesBadSegments() throws {
+        guard case .object(var root) = try fixture("ServerUICompositionFixture.json"), case .object(var document)? = root["document"],
+              case .array(var pages)? = document["pages"], let rawComponents = pages[0]["components"]?.array,
+              case .object(var grid) = rawComponents[0], let rawChildren = grid["children"]?.array, case .object(var tile) = rawChildren[0] else { return }
+        var components: [JSONValue] = rawComponents, children: [JSONValue] = rawChildren
+        tile["props"] = .object(["artwork": .object(["type": .string("static-path"), "path": .string("/local/images/example.png")])])
+        children[0] = .object(tile); grid["children"] = .array(children); components[0] = .object(grid)
+        guard case .object(var page) = pages[0] else { return }
+        page["components"] = .array(components); pages[0] = .object(page); document["pages"] = .array(pages); root["document"] = .object(document)
+        root["capabilities"] = .array((P.firstSliceCapabilities + ["sh.tile-artwork@1", "sh.static-artwork@1"]).sorted().map(JSONValue.string))
+        let plan = try P.decode(JSONEncoder().encode(JSONValue.object(root)))
+        guard case .grid(let decoded) = plan.document.pages[0].surface.components[0], case .stateTile(let state) = decoded.children[0] else { Issue.record("tile"); return }
+        #expect(state.artwork?.source == .staticPath("/local/images/example.png"))
+        for path in ["/local/../x", "/local//x", "//host/x", "/local/x\n"] {
+            tile["props"] = .object(["artwork": .object(["type": .string("static-path"), "path": .string(path)])])
+            children[0] = .object(tile); grid["children"] = .array(children); components[0] = .object(grid); page["components"] = .array(components)
+            pages[0] = .object(page); document["pages"] = .array(pages); root["document"] = .object(document)
+            #expect(throws: E(.invalidValue, "/document/pages/0/components/0/children/0/props/artwork/path")) { try P.decode(JSONEncoder().encode(JSONValue.object(root))) }
+        }
+    }
+
     private func fixture(_ name: String) throws -> JSONValue {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent(name)
         return try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url))

@@ -359,22 +359,6 @@ struct HouseConfigStoreTests {
         #expect(await eventually { store.status == .ready && store.hash == "h3" })
     }
 
-    @Test func aDocumentMissingARequiredRoleIsInvalid() async throws {
-        var object = try #require(JSONSerialization.jsonObject(with: HouseReply.document(DemoHouse.config)) as? [String: Any])
-        var config = try #require(object["config"] as? [String: Any])
-        var media = try #require(config["media"] as? [String: Any])
-        var select = try #require(media["sourceSelect"] as? [String: Any])
-        select["sources"] = ["off": "Off"]
-        media["sourceSelect"] = select
-        config["media"] = media
-        object["config"] = config
-        transport.initial = .success(try JSONSerialization.data(withJSONObject: object))
-        let store = makeStore()
-        store.start()
-        #expect(await eventually { store.status == .invalid })
-        #expect(store.current == nil)
-    }
-
     @Test func anOtherFetchErrorIsInvalidNotUnknownCommand() async {
         transport.initial = .failure(HAError.internal(debugDescription: "boom"))
         let store = makeStore()

@@ -35,7 +35,6 @@ final class UKServerUIPreviewLiveProviders: UKServerUIAccountProvider {
         let records: UKServerUIRecords
         let collections: [String: ServerUIRowCollection]
         let bedrooms: [String: UKServerUIBedroomProvider]
-        let remotes: [String: ServerUIRemoteSession]
         let canEditBedroom: Bool
         let responder: any HassServiceResponding
         let account: any UKServerUIAccountProvider
@@ -60,7 +59,6 @@ final class UKServerUIPreviewLiveProviders: UKServerUIAccountProvider {
     private let window = UUID()
     private let flows = UKServerUIFlowWindows()
     private var settings: [String: any UKServerUISettingsProvider] = [:]
-    private var remotes: [String: ServerUIRemoteSession] = [:]
     private var bedrooms: [String: UKServerUIBedroomProvider] = [:]
     private var configured: HouseConfig?
     private var recordProviders: UKServerUIRecordProviders?
@@ -225,9 +223,6 @@ final class UKServerUIPreviewLiveProviders: UKServerUIAccountProvider {
         guard let configuration = houseConfig.current else { throw Self.pending }
         let store = live.connection.store
         if configuration != configured {
-            remotes = Dictionary(uniqueKeysWithValues: configuration.media.remotes.map {
-                ($0.id, UKServerUIProductionProviders.remoteSession($0, store: store, caller: services))
-            })
             bedrooms = UKServerUIProductionProviders.bedroomProviders(configuration.bedroom, store: store, caller: services,
                                                                       canEdit: user?.isAdmin == true)
             settings = settings.filter { ![.household, .away, .profile].contains($0.value.definition.domain) }
@@ -241,9 +236,9 @@ final class UKServerUIPreviewLiveProviders: UKServerUIAccountProvider {
             flowHost(entitySources: entities)
         }
         try UKServerUIProductionProviders.addPerformanceCollections(from: settings, to: &collections)
-        let supplied = UKServerUIProductionProviders.supplementalProviders(for: publication, bedrooms: bedrooms, remotes: remotes)
-        return Supply(settings: settings, records: records, collections: collections, bedrooms: supplied.bedrooms,
-                      remotes: supplied.remotes, canEditBedroom: user?.isAdmin == true, responder: services,
+        let supplied = UKServerUIProductionProviders.supplementalProviders(for: publication, bedrooms: bedrooms)
+        return Supply(settings: settings, records: records, collections: collections, bedrooms: supplied,
+                      canEditBedroom: user?.isAdmin == true, responder: services,
                       account: self, shellHeader: shellHeader, viewerResidentId: { [weak self] in self?.roomResidentID })
     }
 

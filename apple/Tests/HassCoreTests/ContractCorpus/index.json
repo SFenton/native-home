@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "description": "Shared Studio and app publication corpus. Accept files must decode; reject files must fail with exactly the first issue (code, pointer, capability), sorted by pointer then code. houseScripts lists the script service names the house document declares for its remotes.",
+  "description": "Shared Studio and app publication corpus. Accept files must decode; reject files must fail with exactly the first issue (code, pointer, capability), sorted by pointer then code.",
   "cases": [
     {
       "file": "accept/schedule-editor-basic.json",
@@ -91,11 +91,6 @@
     },
     {
       "file": "accept/fixture-home-primitives.json",
-      "outcome": "accept",
-      "note": "Shared fixture, byte-identical to the app test fixture."
-    },
-    {
-      "file": "accept/fixture-remote-composition.json",
       "outcome": "accept",
       "note": "Shared fixture, byte-identical to the app test fixture."
     },
@@ -389,22 +384,9 @@
       "note": "Captured from a document the Studio test suite compiles; the app compiler accepts it."
     },
     {
-      "file": "accept/device-media-remote-config.json",
-      "outcome": "accept",
-      "note": "A remote that uses every slot with only commands its slot allows, including speaker targets."
-    },
-    {
       "file": "accept/device-bedroom-config.json",
       "outcome": "accept",
       "note": "A two-bed bedroom config with no scripts or topics; those resolve from the house document by role."
-    },
-    {
-      "file": "accept/device-remote-house-script.json",
-      "outcome": "accept",
-      "note": "A remote script call is accepted only when the house document declares that script.",
-      "houseScripts": [
-        "demo_power"
-      ]
     },
     {
       "file": "accept/family-modal-handoff.json",
@@ -485,73 +467,12 @@
       }
     },
     {
-      "file": "accept/remote-button-service-outside-slot.json",
-      "outcome": "accept",
-      "note": "Any service is accepted since the full-control actions decision (was rejected by the closed per-slot vocabulary: play_media is not a pad-button service)."
-    },
-    {
-      "file": "accept/remote-button-switch-select.json",
-      "outcome": "accept",
-      "note": "Any service is accepted since the full-control actions decision (was rejected by the closed per-slot vocabulary: select.select_option is not a pad-button service)."
-    },
-    {
-      "file": "accept/remote-app-volume-service.json",
-      "outcome": "accept",
-      "note": "Any service is accepted since the full-control actions decision (was rejected by the closed per-slot vocabulary: media_player.volume_up is not an app-tile service)."
-    },
-    {
-      "file": "accept/remote-app-switch-domain.json",
-      "outcome": "accept",
-      "note": "Any service is accepted since the full-control actions decision (was rejected by the closed per-slot vocabulary: switch is not an app-tile domain)."
-    },
-    {
-      "file": "accept/remote-device-play-media.json",
-      "outcome": "accept",
-      "note": "Any service is accepted since the full-control actions decision (was rejected by the closed per-slot vocabulary: play_media is not a device-tile service)."
-    },
-    {
-      "file": "accept/remote-card-out-of-vocabulary.json",
-      "outcome": "accept",
-      "note": "Any service is accepted since the full-control actions decision (was rejected by the closed per-slot vocabulary: A page-card command is checked as a device tile)."
-    },
-    {
-      "file": "reject/remote-target-domain-mismatch.json",
-      "outcome": "reject",
-      "note": "A target must belong to the called domain.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/dataSources/0/inputs/power"
-      }
-    },
-    {
-      "file": "reject/remote-script-with-target.json",
-      "outcome": "reject",
-      "note": "A script call carries no target.",
-      "houseScripts": [
-        "demo_power"
-      ],
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/dataSources/0/inputs/power"
-      }
-    },
-    {
-      "file": "accept/remote-script-not-in-house.json",
-      "outcome": "accept",
-      "note": "Any service is accepted since the full-control actions decision (was rejected by the closed per-slot vocabulary: A script the house document does not declare is rejected)."
-    },
-    {
-      "file": "accept/remote-state-action-case-out-of-vocabulary.json",
-      "outcome": "accept",
-      "note": "Any service is accepted since the full-control actions decision (was rejected by the closed per-slot vocabulary: Every command of a state action is checked, including conditional cases)."
-    },
-    {
       "file": "reject/capability-unknown.json",
       "outcome": "reject",
       "note": "A declared capability the app does not know is rejected before any other mismatch.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/9",
+        "pointer": "/capabilities/7",
         "capability": "sh.future-capability@1"
       }
     },
@@ -17515,6 +17436,214 @@
       "issue": {
         "code": "binding_type",
         "pointer": "/document/modals/0/layout/ground/preset"
+      }
+    },
+    {
+      "file": "accept/bound-control-key-surface.json",
+      "outcome": "accept",
+      "note": "W17 bound control key surface."
+    },
+    {
+      "file": "accept/tile-artwork-static-path.json",
+      "outcome": "accept",
+      "note": "W17 tile artwork static path."
+    },
+    {
+      "file": "reject/deleted-remote-control.json",
+      "outcome": "reject",
+      "note": "W17 deleted remote control.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/0/components/0/type"
+      }
+    },
+    {
+      "file": "reject/deleted-media-remote-source.json",
+      "outcome": "reject",
+      "note": "W17 deleted media remote source.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/dataSources/1/model"
+      }
+    },
+    {
+      "file": "reject/key-invalid-kind.json",
+      "outcome": "reject",
+      "note": "W17 key invalid kind.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/surface"
+      }
+    },
+    {
+      "file": "reject/key-missing-icon.json",
+      "outcome": "reject",
+      "note": "W17 key missing icon.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/0/components/0/icon"
+      }
+    },
+    {
+      "file": "reject/key-on-row.json",
+      "outcome": "reject",
+      "note": "W17 key on row.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/key"
+      }
+    },
+    {
+      "file": "reject/key-button-active.json",
+      "outcome": "reject",
+      "note": "W17 key button active.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/key/activeLabel"
+      }
+    },
+    {
+      "file": "reject/key-button-active-icon.json",
+      "outcome": "reject",
+      "note": "W17 key button active icon.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/key/activeIcon"
+      }
+    },
+    {
+      "file": "reject/key-button-active-fill.json",
+      "outcome": "reject",
+      "note": "W17 key button active fill.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/key/activeFill"
+      }
+    },
+    {
+      "file": "reject/key-local-on-row.json",
+      "outcome": "reject",
+      "note": "W17 key local on row.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/action/type"
+      }
+    },
+    {
+      "file": "reject/key-local-missing.json",
+      "outcome": "reject",
+      "note": "W17 key local missing.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/0/components/0/action/stateId"
+      }
+    },
+    {
+      "file": "reject/key-local-wrong.json",
+      "outcome": "reject",
+      "note": "W17 key local wrong.",
+      "issue": {
+        "code": "binding_type",
+        "pointer": "/document/pages/0/components/0/action/value"
+      }
+    },
+    {
+      "file": "reject/key-hold-player.json",
+      "outcome": "reject",
+      "note": "W17 key hold player.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/holdRepeat"
+      }
+    },
+    {
+      "file": "reject/key-row-parts.json",
+      "outcome": "reject",
+      "note": "W17 key row parts.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/subtitle"
+      }
+    },
+    {
+      "file": "reject/key-module-list.json",
+      "outcome": "reject",
+      "note": "W17 key module list.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/children/0/type"
+      }
+    },
+    {
+      "file": "reject/static-path-dotdot.json",
+      "outcome": "reject",
+      "note": "W17 static path dotdot.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/0/components/0/props/artwork/path"
+      }
+    },
+    {
+      "file": "reject/static-path-empty.json",
+      "outcome": "reject",
+      "note": "W17 static path empty.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/0/components/0/props/artwork/path"
+      }
+    },
+    {
+      "file": "reject/static-path-host.json",
+      "outcome": "reject",
+      "note": "W17 static path host.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/0/components/0/props/artwork/path"
+      }
+    },
+    {
+      "file": "reject/static-path-newline.json",
+      "outcome": "reject",
+      "note": "W17 static path newline.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/0/components/0/props/artwork/path"
+      }
+    },
+    {
+      "file": "reject/static-path-refresh.json",
+      "outcome": "reject",
+      "note": "W17 static path refresh.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/0/components/0/props/artwork/refreshSeconds"
+      }
+    },
+    {
+      "file": "reject/optimistic-revert-low.json",
+      "outcome": "reject",
+      "note": "W17 optimistic revert low.",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/pages/0/components/0/action/optimistic/0/revertMs"
+      }
+    },
+    {
+      "file": "reject/optimistic-revert-high.json",
+      "outcome": "reject",
+      "note": "W17 optimistic revert high.",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/pages/0/components/0/action/optimistic/0/revertMs"
+      }
+    },
+    {
+      "file": "reject/optimistic-revert-fraction.json",
+      "outcome": "reject",
+      "note": "W17 optimistic revert fraction.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/0/components/0/action/optimistic/0/revertMs"
       }
     }
   ]

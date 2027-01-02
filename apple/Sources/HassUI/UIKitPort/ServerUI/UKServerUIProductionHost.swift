@@ -189,8 +189,8 @@ final class UKServerUIProductionHost: UIViewController {
                                      records: records,
                                      formFlowHost: runtime.providers.formFlowHost(records: records, window: sceneID),
                                      settingsProviders: settings,
-                                     bedroomProviders: supplied.bedrooms,
-                                     remoteProviders: supplied.remotes, canEditBedroom: runtime.providers.canEditBedroom)
+                                     bedroomProviders: supplied,
+                                     canEditBedroom: runtime.providers.canEditBedroom)
     }
 
     func preferredBlurPercent(fallback: Int) -> Int { runtime.providers.preferredBlurPercent(fallback: fallback) }
@@ -217,12 +217,12 @@ final class UKServerUIProductionHost: UIViewController {
         let localState = try renderer?.localState ?? ServerUILocalState(fields: publication.document.localState)
         let collections = try runtime.providers.presentationCollections(settings, for: publication, sceneID: sceneID, appState: appState, localState: localState)
         let formFlowHost = runtime.providers.formFlowHost(records: records, window: sceneID)
-        let (bedrooms, remotes) = runtime.providers.supplementalProviders(for: publication)
+        let bedrooms = runtime.providers.supplementalProviders(for: publication)
         let canEditBedroom = runtime.providers.canEditBedroom
         if let renderer {
             try renderer.validateUpdate(publication, collections: collections, records: records,
                                         formFlowHost: formFlowHost, settingsProviders: settings,
-                                        bedroomProviders: bedrooms, remoteProviders: remotes,
+                                        bedroomProviders: bedrooms,
                                         canEditBedroom: canEditBedroom)
             next = renderer
         } else {
@@ -239,7 +239,7 @@ final class UKServerUIProductionHost: UIViewController {
             context.shell = environment
             next = try UKServerUIRenderer(publication: publication, context: context, backdrop: backdrop,
                 collections: collections, records: records, localState: localState, formFlowHost: formFlowHost,
-                bedroomProviders: bedrooms, remoteProviders: remotes,
+                bedroomProviders: bedrooms,
                 deviceResponder: runtime.providers.caller,
                 canEditBedroom: canEditBedroom,
                 stagedAssetURL: { [assets = prepared.assets] id in assets.assets.first { $0.id == id }?.fileURL },
@@ -274,7 +274,7 @@ final class UKServerUIProductionHost: UIViewController {
             if previous != nil {
                 try next.validateUpdate(publication, collections: collections, records: records,
                                         formFlowHost: formFlowHost, settingsProviders: settings,
-                                        bedroomProviders: bedrooms, remoteProviders: remotes,
+                                        bedroomProviders: bedrooms,
                                         canEditBedroom: canEditBedroom)
             }
         }, apply: { [weak self] in
@@ -282,7 +282,7 @@ final class UKServerUIProductionHost: UIViewController {
             let attaching = renderer == nil
             if !attaching {
                 try next.apply(publication: publication, backdrop: backdrop, collections: collections, records: records,
-                               formFlowHost: formFlowHost, settingsProviders: settings, bedroomProviders: bedrooms, remoteProviders: remotes,
+                               formFlowHost: formFlowHost, settingsProviders: settings, bedroomProviders: bedrooms,
                                canEditBedroom: canEditBedroom)
             } else {
                 addChild(next)
