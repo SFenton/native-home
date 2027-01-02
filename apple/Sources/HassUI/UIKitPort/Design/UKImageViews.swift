@@ -18,6 +18,10 @@ final class UKCachedImageView: UIView {
     private var refreshKey: String?
     private lazy var monitor = OnScreenMonitor(view: self) { [weak self] _ in self?.scheduleRefresh() }
     var url: URL? { didSet { if url != oldValue { urlChanged() } } }
+    var revision: String? { didSet {
+        guard revision != oldValue, revision != nil, window != nil, let url, pixelSize > 0 else { return }
+        refreshInPlace(url)
+    } }
     var pipeline: ImagePipeline = .shared
     override var contentMode: UIView.ContentMode { didSet { imageView.contentMode = contentMode } }
     /// Called once when nothing loads (callers switch to a fallback URL).
@@ -148,6 +152,7 @@ final class UKCachedImageView: UIView {
                 yielded = true
                 show(UIImage(cgImage: next, scale: traitCollection.displayScale, orientation: .up), key: pipeline.cacheKey(for: url))
             }
+
             guard let self, !Task.isCancelled else { return }
             if !yielded {
                 failed = true
@@ -158,8 +163,17 @@ final class UKCachedImageView: UIView {
         }
     }
 
-    /// A first image fades in; a replacement for a different URL cross-fades; a same-size refresh of the image already shown swaps
-    /// without animation.
+    private func refreshInPlace(_ url: URL) {
+        let pixels = pixelSize
+        Task { @MainActor [weak self, pipeline] in
+            for await image in pipeline.refresh(url, maxPixel: pixels) {
+                guard let self, self.url == url else { return }
+                self.show(UIImage(cgImage: image, scale: self.traitCollection.displayScale, orientation: .up), key: pipeline.cacheKey(for: url))
+            }
+        }
+    }
+
+    /// A replacement fades only when the URL changes.
     private func show(_ image: UIImage, key: String) {
         let fades = key != shownKey && window != nil
         failed = false

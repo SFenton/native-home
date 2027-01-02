@@ -1,0 +1,30 @@
+#if os(iOS)
+import UIKit
+import UIKit.UIGestureRecognizerSubclass
+
+@MainActor
+final class UKSurfaceDragRecognizer: UIGestureRecognizer {
+    private var tracked: UITouch?
+    var onStart: ((CGPoint) -> Void)?
+    var onChange: ((CGPoint) -> Void)?
+    var onEnd: (() -> Void)?
+    var onCancel: (() -> Void)?
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard tracked == nil, let touch = touches.first else { return }
+        tracked = touch; state = .began; onStart?(touch.location(in: view))
+    }
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard let tracked, touches.contains(tracked) else { return }
+        state = .changed; onChange?(tracked.location(in: view))
+    }
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard let tracked, touches.contains(tracked) else { return }
+        self.tracked = nil; state = .ended; onEnd?()
+    }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard let tracked, touches.contains(tracked) else { return }
+        self.tracked = nil; state = .cancelled; onCancel?()
+    }
+    override func reset() { super.reset(); tracked = nil }
+}
+#endif

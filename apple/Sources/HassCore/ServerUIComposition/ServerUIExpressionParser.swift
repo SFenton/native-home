@@ -202,7 +202,7 @@ struct ServerUIExpressionParser {
                 guard let from = fields(object["from"] ?? .null, pointer + "/from", ["type", "stateId"]),
                       let id = identifier(from["stateId"], pointer + "/from/stateId", pattern: "^[A-Za-z_][A-Za-z0-9_-]{0,63}$"),
                       let raw = object["as"]?.string, let kind = ServerUICompositionDocument.ScalarKind(rawValue: raw) else { return nil }
-                if kind == .list { add(.invalidCombination, pointer + "/as") }
+                if kind == .list { needs.insert("local-state-list") }
                 return .localState(stateId: id, as: kind)
             }
             if !formFlow, rawFromType.map({ !flowReadTypes.contains($0) }) ?? true {
@@ -282,7 +282,7 @@ struct ServerUIExpressionParser {
             needs.insert("pipeline-operands")
             guard let object = fields(json, pointer, ["type", "path"]) else { return nil }
             var itemShape: ServerUIFlowShape?
-            if flow || formFlow {
+            if flow || (formFlow && !action) {
                 // A flow's own scope.
                 if formFlow, !formFlowStructureOnly { add(.invalidCombination, pointer) }
             } else if inLambda {

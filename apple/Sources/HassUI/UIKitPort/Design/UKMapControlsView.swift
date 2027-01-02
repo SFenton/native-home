@@ -273,10 +273,10 @@ extension UKMapControlsView {
                 if !item.isEnabled { accessibilityTraits.insert(.notEnabled) }
                 iconView.alpha = item.isEnabled ? 1 : 0.4
             case .more(_, let corner):
-                accessibilityLabel = "More Map Controls"
+                accessibilityLabel = "More Surface Controls"
                 accessibilityHint = "Shows the rest of the buttons in this corner."
                 accessibilityIdentifier = "map.controls.more.\(corner.rawValue)"
-                largeContentTitle = "More Map Controls"
+                largeContentTitle = "More Surface Controls"
                 largeContentImage = Self.image("ellipsis")
             }
         }

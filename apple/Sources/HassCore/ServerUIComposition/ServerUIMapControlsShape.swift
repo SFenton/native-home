@@ -4,18 +4,18 @@ import Foundation
 
 extension ServerUICompositionShape {
     /// `inputs.orientation` of a vacuum source: both flips, written (`sh.surface-orientation@1`). A rotation is the source's own `mapRotationDegrees`.
-    static let surfaceOrientation: Shape = object(["flipHorizontal": .bool, "flipVertical": .bool])
+    static let surfaceOrientation: Shape = object(["rotationDegrees": .number(0, 270, integer: true), "flipHorizontal": .bool, "flipVertical": .bool])
 
     /// What a map button does: the surface's Locate, a command of the source, a service call, or navigation. Not a power toggle, a local
     /// state change, a back or a dismiss.
     static let mapControlAction: Shape = {
         var variants: [String: Shape] = [
-            "map": object(["type": fixed("map"), "command": .choice(["locate"])]),
-            "source-command": object(["type": fixed("source-command"), "command": .pattern("^[a-zA-Z]{2,24}$", 24)]),
+            "surface": object(["type": fixed("surface"), "command": .choice(ServerUIPictureSurface.SurfaceCommand.allCases.map(\.rawValue))]),
+            "sequence": .json, "set-local": object(["type": fixed("set-local"), "stateId": id, "value": localValue]), "http-request": object(["type": fixed("http-request"), "requestId": httpID, "params": httpParams, "body": .optional(.operand)]),
             "call-service": .callService
         ]
         if case .variant(_, let navigation) = navigationAction {
-            for (name, shape) in navigation where name != "set-local" { variants[name] = shape }
+            for (name, shape) in navigation where !["back", "dismiss", "set-local"].contains(name) { variants[name] = name == "present" ? presentAction(allowReplace: false) : shape }
         }
         return .closedVariant("type", variants)
     }()

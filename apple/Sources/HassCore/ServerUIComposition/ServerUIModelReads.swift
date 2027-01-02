@@ -65,7 +65,6 @@ enum ServerUIModelReads {
             ["status": .string, "mode": .string, "phase": .string, "batteryPercent": .number, "batteryLow": .boolean,
              "fault": .boolean, "hubConnected": .boolean, "watering": .boolean, "available": .boolean, "rainDelay": .boolean,
              "smartWatering": .boolean]
-        case .vacuum: ["stateText": .string, "batteryText": .string, "phase": .string]
         case .householdAwayStatus: ["mode": .string, "state": .string, "phase": .string]
         case .stream: ["phase": .string, "transport": .string, "delayed": .boolean, "muted": .boolean, "pipActive": .boolean, "pipAvailable": .boolean, "snapshotState": .string]
         case .appState(_, let topic): ServerUIAppState.fields(topic)

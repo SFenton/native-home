@@ -102,12 +102,6 @@
 | [Vacation (chooser)](vacation/vacation-chooser/vacation-chooser.html) | `vacation-chooser` | shipped | iphone, duo, ipad | from `settings` |
 | [Vacation Mode](vacation/vacation-mode/vacation-mode.html) | `vacation-mode` | shipped | iphone, duo, ipad | opens `vacation-confirmation-sheet`, `vacation-disable-alert` |
 
-## vacuums (1)
-
-| Mockup | Id | Status | Surfaces | Relations |
-|---|---|---|---|---|
-| [Vacuums](vacuums/vacuums/vacuums.html) | `vacuums` | shipped | iphone, duo, ipad | opens `vacuum-sheet` |
-
 ## watch (1)
 
 | Mockup | Id | Status | Surfaces | Relations |

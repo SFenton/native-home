@@ -278,58 +278,6 @@ struct FanRailActionsTests {
     }
 }
 
-// MARK: - Vacuum
-
-@Suite(.demoHouse)
-struct VacuumActionsTests {
-    let id = "vacuum.demo_v"
-    private func specs(_ state: String?) -> [TileActionSpec] {
-        let result = VacuumActions(entityId: id).actions(for: state.map { entity(id, $0) })
-        assertContract(result)
-        #expect(result.map(\.id) == ["start_pause", "dock"], "the set never changes shape")
-        return result
-    }
-
-    @Test func cleaningPausesAndDocks() {
-        let s = specs("cleaning")
-        #expect(s[0].verb == "Pause" && s[0].symbol == "pause.fill" && s[0].feedback == .optimistic && s[0].phase == .ready)
-        #expect(s[0].call == ServiceCall("vacuum", "pause", target: id) && s[0].optimistic == [OptimisticIntent(id, value: "paused")])
-        #expect(s[1].verb == "Dock" && s[1].feedback == .momentary && s[1].phase == .ready)
-        #expect(s[1].call == ServiceCall("vacuum", "return_to_base", target: id))
-    }
-
-    @Test func pausedResumes() {
-        let s = specs("paused")
-        #expect(s[0].verb == "Resume" && s[0].symbol == "play.fill" && s[0].call?.service == "start")
-        #expect(s[0].optimistic == [OptimisticIntent(id, value: "cleaning")] && s[1].phase == .ready)
-    }
-
-    @Test func dockedStartsAndCannotDock() {
-        let s = specs("docked")
-        #expect(s[0].verb == "Start" && s[0].phase == .ready && s[1].phase == .unavailable)
-    }
-
-    @Test func idleStartsAndDocks() {
-        let s = specs("idle")
-        #expect(s[0].phase == .ready && s[1].phase == .ready)
-    }
-
-    @Test func returningPausesButAlreadyDocking() {
-        let s = specs("returning")
-        #expect(s[0].verb == "Pause" && s[1].phase == .unavailable)
-    }
-
-    @Test func errorOnlyDocks() {
-        let s = specs("error")
-        #expect(s[0].phase == .unavailable && s[1].phase == .ready)
-    }
-
-    @Test(arguments: [nil, "unavailable", "unknown"] as [String?])
-    func unavailableDimsBoth(_ state: String?) {
-        #expect(specs(state).allSatisfy { $0.phase == .unavailable })
-    }
-}
-
 // MARK: - Cross-provider
 
 @Suite(.demoHouse)
@@ -337,7 +285,6 @@ struct TileActionContractTests {
     @Test func nobodyEverToggles() {
         let providers: [(any TileActionProviding, String)] = [
             (StateStyleActions(.lock, entityId: "lock.demo_a"), "lock.demo_a"), (StateStyleActions(.garageDoor, entityId: "cover.demo_a"), "cover.demo_a"),
-            (VacuumActions(entityId: "vacuum.demo_a"), "vacuum.demo_a"),
             (FanRailActions(config: BathroomFanConfig.all[1], lockState: nil), BathroomFanConfig.all[1].powerEntityId),
         ]
         let states = ["on", "off", "locked", "unlocked", "locking", "unlocking", "jammed", "open", "closed", "opening", "closing",

@@ -56,7 +56,6 @@ struct HouseLayoutColdLaunchTests {
             #expect(RoomsConfig.pages == demo.rooms.pages && !RoomsConfig.pages.isEmpty)
             #expect(RoomNavigation.items == demo.rooms.grid.items)
             #expect(MediaRemotes.all == demo.media.remotes)
-            #expect(Vacuums.all == demo.vacuums.vacuums)
             #expect(ChoresConfig.pages == demo.chores.pages)
             #expect(SprinklersConfig.controllers == demo.sprinklers.controllers)
             #expect(MasterBedroom.beds == demo.bedroom.beds)

@@ -4,7 +4,7 @@ import Foundation
 
 extension ServerUICompositionDocument.Component {
     /// The component with `transform` applied to every descendant first and then to itself, so a pass that rebuilds a kind
-    /// (``ServerUIVacuumLowering``) reaches it wherever a container holds it.
+    /// reaches it wherever a container holds it.
     ///
     /// The containers are the ones ``childComponents`` walks: grids, sections, paged rows, pinned actions, status rails, room
     /// sections, local tabs (their tabs and areas), overlays, stacks and repeats.

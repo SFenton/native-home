@@ -48,38 +48,60 @@
  "rules": [
   {
    "prefix": "apple/Sources/HassCore/Schedules/ScheduleEntriesDocument.swift",
-   "swift": ["ServerUIFormInputsTests", "GenericScheduleTests", "ServerUIScheduleEditorTests"],
+   "swift": [
+    "ServerUIFormInputsTests",
+    "GenericScheduleTests",
+    "ServerUIScheduleEditorTests"
+   ],
    "journeys": [],
-   "hosted": ["ServerUIScheduleEditorHostedTests"]
+   "hosted": [
+    "ServerUIScheduleEditorHostedTests"
+   ]
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKValueSliderRow.swift",
-   "swift": ["ServerUIFormInputsTests"],
+   "swift": [
+    "ServerUIFormInputsTests"
+   ],
    "journeys": [],
-   "hosted": ["UKHostedBoundSliderTests"]
+   "hosted": [
+    "UKHostedBoundSliderTests"
+   ]
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKRecordCollectionController",
    "swift": [],
-   "hosted": ["UKHostedRepeatCollectionTests", "UKHostedRepeatCollectionPerformanceTests"],
+   "hosted": [
+    "UKHostedRepeatCollectionTests",
+    "UKHostedRepeatCollectionPerformanceTests"
+   ],
    "journeys": []
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKCheckControl",
    "swift": [],
-   "hosted": ["UKHostedRepeatCollectionTests"],
+   "hosted": [
+    "UKHostedRepeatCollectionTests"
+   ],
    "journeys": []
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUINodeBuilder",
    "swift": [],
-   "hosted": ["UKHostedRepeatCollectionTests"],
+   "hosted": [
+    "UKHostedRepeatCollectionTests"
+   ],
    "journeys": []
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIRepeat",
-   "swift": ["ServerUIRepeatCollectionTests"],
-   "hosted": ["UKHostedRepeatCollectionTests", "UKHostedRepeatCollectionPerformanceTests"],
+   "swift": [
+    "ServerUIRepeatCollectionTests"
+   ],
+   "hosted": [
+    "UKHostedRepeatCollectionTests",
+    "UKHostedRepeatCollectionPerformanceTests"
+   ],
    "journeys": []
   },
   {
@@ -1192,46 +1214,6 @@
    "journeys": []
   },
   {
-   "prefix": "apple/Sources/HassUI/Features/Vacuums",
-   "swift": [
-    "Vacuum"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Vacuums/VacuumSheet",
-   "swift": [
-    "Vacuum"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Vacuums/VacuumComponents",
-   "swift": [
-    "Vacuum"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Vacuums/VacuumMapPanel",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Vacuums/ValetudoMapView",
-   "swift": [
-    "ValetudoMap"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Vacuums/VacuumAreaEditor",
-   "swift": [
-    "MapAreaEdit"
-   ],
-   "journeys": []
-  },
-  {
    "prefix": "apple/Sources/HassCore/Bedroom",
    "swift": [
     "Bedroom"
@@ -1439,14 +1421,6 @@
     "TodoList",
     "TodoItem",
     "TodoServicing"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Vacuums",
-   "swift": [
-    "Vacuum",
-    "ValetudoMap"
    ],
    "journeys": []
   },
@@ -1744,13 +1718,6 @@
    "journeys": []
   },
   {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Vacuums/",
-   "swift": [
-    "Vacuum"
-   ],
-   "journeys": []
-  },
-  {
    "prefix": "apple/Sources/HassUI/UIKitPort/Features/Streams/",
    "swift": [
     "CameraUpgrade"
@@ -1795,37 +1762,6 @@
     "UKHostedStateTileViewTests",
     "UKHostedTileActionTests"
    ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Vacuums/UKVacuumTabs",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Vacuums/UKVacuumComponents",
-   "swift": [
-    "Vacuum"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Vacuums/UKVacuumMapPanel",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Vacuums/UKValetudoMapView",
-   "swift": [
-    "ValetudoMap"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Vacuums/UKVacuumAreaEditor",
-   "swift": [
-    "MapAreaEdit"
-   ],
-   "journeys": []
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/App/Shell/UKStackMotion",
@@ -2043,15 +1979,21 @@
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKActionToast",
-   "hosted": ["UKActionToastHostedTests"]
+   "hosted": [
+    "UKActionToastHostedTests"
+   ]
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKNoticeCard",
-   "hosted": ["UKActionToastHostedTests"]
+   "hosted": [
+    "UKActionToastHostedTests"
+   ]
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Gallery/UKActionEngineGallery",
-   "journeys": ["ActionEngineJourneyTests"]
+   "journeys": [
+    "ActionEngineJourneyTests"
+   ]
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKTile",
@@ -2400,12 +2342,6 @@
    ]
   },
   {
-   "prefix": "apple/Apps/iOSTests/VacuumsByPosition",
-   "hosted": [
-    "UKHostedVacuum*Tests"
-   ]
-  },
-  {
    "prefix": "apple/Apps/iOSTests/HostedWindow",
    "hosted": [
     "ServerUIBoundaryHostedTests",
@@ -2717,25 +2653,6 @@
    "journeys": []
   },
   {
-   "prefix": "apple/Sources/HassCore/ServerUIComposition/ServerUIVacuumLowering",
-   "swift": [
-    "ServerUIVacuum",
-    "VacuumLoweringSymbolTests"
-   ],
-   "hosted": [
-    "ServerUIConfiguredVacuumTests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Tests/HassCoreTests/ServerUIVacuumLoweringSupport.swift",
-   "swift": [
-    "ServerUIVacuum",
-    "VacuumLoweringSymbolTests"
-   ],
-   "journeys": []
-  },
-  {
    "prefix": "apple/Tests/HassCoreTests/ServerUIFlowInference.swift",
    "swift": [
     "ServerUIPipelineCorpusTests",
@@ -2754,17 +2671,28 @@
   },
   {
    "prefix": "apple/Sources/HassCore/ServerUIComposition/ServerUIAction",
-   "swift": ["ServerUIActionEngineTests", "ServerUIActionEvaluationTests", "ServerUIContractCorpusTests"],
+   "swift": [
+    "ServerUIActionEngineTests",
+    "ServerUIActionEvaluationTests",
+    "ServerUIContractCorpusTests"
+   ],
    "journeys": []
   },
   {
    "prefix": "apple/Sources/HassCore/Optimism/GenericOptimisticStore",
-   "swift": ["GenericOptimisticStoreTests", "ServerUIActionEvaluationTests", "OptimisticActionsTests", "OptimisticFailureTests"],
+   "swift": [
+    "GenericOptimisticStoreTests",
+    "ServerUIActionEvaluationTests",
+    "OptimisticActionsTests",
+    "OptimisticFailureTests"
+   ],
    "journeys": []
   },
   {
    "prefix": "apple/Tests/HassCoreTests/ContractCorpus/evaluation/action-engine-",
-   "swift": ["ServerUIActionEvaluationTests"],
+   "swift": [
+    "ServerUIActionEvaluationTests"
+   ],
    "journeys": []
   },
   {
@@ -2986,6 +2914,24 @@
    ],
    "hosted": [
     "UKServerUIFormFlowHostedTests"
+   ]
+  },
+  {
+   "prefix": "apple/Sources/HassCore/ServerUIComposition/ServerUIPictureSurface",
+   "swift": [
+    "PictureSurfaceGeometryTests",
+    "ServerUIPictureSurfaceTests",
+    "PictureSurfacePerformanceTests"
+   ],
+   "journeys": []
+  },
+  {
+   "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIPictureSurface",
+   "swift": [],
+   "hosted": [
+    "UKHostedPictureSurfaceTests",
+    "UKHostedPictureSurfaceShotsTests",
+    "UKHostedPictureSurfacePerformanceTests"
    ]
   }
  ],

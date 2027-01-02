@@ -132,7 +132,6 @@ struct HouseConfigSchemaV2Tests {
         #expect(resolvers.contains(MediaRemoteStateResolver.consoleState))
         #expect(demo.chores.pages.contains { $0.hasTaskForm })
         #expect(demo.chores.pages.contains { if case .assignedTask = $0.addAction { true } else { false } })
-        #expect(demo.vacuums.autoCleanControls.contains { $0.kind == .pause })
     }
 
     // MARK: - Odd documents

@@ -35,7 +35,6 @@ struct HouseConfigTests {
         try roundTrips(demo.roomDevices)
         try roundTrips(demo.sprinklers)
         try roundTrips(demo.vacation)
-        try roundTrips(demo.vacuums)
         try roundTrips(demo.bedroom)
         try roundTrips(demo.rooms)
     }
@@ -55,7 +54,6 @@ struct HouseConfigTests {
         #expect(demo.roomDevices.bathroomFans == BathroomFanConfig.all)
         #expect(demo.sprinklers.controllers == SprinklersConfig.controllers)
         #expect(demo.vacation.checklist == Vacation.checklist)
-        #expect(demo.vacuums.vacuums == Vacuums.all)
         #expect(demo.bedroom.beds == MasterBedroom.beds)
         #expect(demo.rooms.pages == RoomsConfig.pages)
         #expect(demo.rooms.grid.items == RoomNavigation.items)
@@ -68,7 +66,6 @@ struct HouseConfigTests {
         #expect(!demo.climate.rooms.isEmpty)
         #expect(!demo.chores.people.isEmpty && !demo.chores.quickLinks.isEmpty)
         #expect(!demo.media.remotes.isEmpty && !demo.media.remoteIdByMediaPlayer.isEmpty)
-        #expect(!demo.vacuums.vacuums.isEmpty && !demo.vacuums.outcomeReconciliations.isEmpty)
         #expect(!demo.rooms.lightGroups.isEmpty && !demo.rooms.pages.isEmpty)
     }
 
@@ -94,6 +91,11 @@ struct HouseConfigTests {
     private func demoObject() throws -> [String: Any] {
         let object = try JSONSerialization.jsonObject(with: DemoHouse.config.encoded())
         return try #require(object as? [String: Any])
+    }
+
+    @Test func testDecodeIgnoresLegacyVacuumsSectionUntilW23() throws {
+        var object = try demoObject(); object["vacuums"] = ["legacy": true]
+        #expect(try Config.decode(JSONSerialization.data(withJSONObject: object)) == DemoHouse.config)
     }
 
     @Test func unknownKeysAreIgnored() throws {

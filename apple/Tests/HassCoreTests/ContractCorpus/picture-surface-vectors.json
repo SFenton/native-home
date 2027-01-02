@@ -1,0 +1,897 @@
+{
+  "version": 1,
+  "vectors": [
+    {
+      "operation": "project",
+      "transform": {
+        "width": 400,
+        "height": 200,
+        "aspect": 2,
+        "scale": 2.5,
+        "pan": [
+          10,
+          -5
+        ],
+        "orientation": {
+          "rotationDegrees": 0,
+          "flipHorizontal": false,
+          "flipVertical": false
+        }
+      },
+      "point": [
+        0.2,
+        0.3
+      ],
+      "expected": [
+        -90,
+        -5
+      ]
+    },
+    {
+      "operation": "unproject",
+      "transform": {
+        "width": 400,
+        "height": 200,
+        "aspect": 2,
+        "scale": 2.5,
+        "pan": [
+          10,
+          -5
+        ],
+        "orientation": {
+          "rotationDegrees": 0,
+          "flipHorizontal": false,
+          "flipVertical": false
+        }
+      },
+      "point": [
+        -90,
+        -5
+      ],
+      "expected": [
+        0.2,
+        0.3
+      ]
+    },
+    {
+      "operation": "project",
+      "transform": {
+        "width": 400,
+        "height": 200,
+        "aspect": 2,
+        "scale": 2.5,
+        "pan": [
+          10,
+          -5
+        ],
+        "orientation": {
+          "rotationDegrees": 0,
+          "flipHorizontal": false,
+          "flipVertical": true
+        }
+      },
+      "point": [
+        0.2,
+        0.3
+      ],
+      "expected": [
+        -90,
+        195
+      ]
+    },
+    {
+      "operation": "unproject",
+      "transform": {
+        "width": 400,
+        "height": 200,
+        "aspect": 2,
+        "scale": 2.5,
+        "pan": [
+          10,
+          -5
+        ],
+        "orientation": {
+          "rotationDegrees": 0,
+          "flipHorizontal": false,
+          "flipVertical": true
+        }
+      },
+      "point": [
+        -90,
+        195
+      ],
+      "expected": [
+        0.2,
+        0.3
+      ]
+    },
+    {
+      "operation": "project",
+      "transform": {
+        "width": 400,
+        "height": 200,
+        "aspect": 2,
+        "scale": 2.5,
+        "pan": [
+          10,
+          -5
+        ],
+        "orientation": {
+          "rotationDegrees": 0,
+          "flipHorizontal": true,
+          "flipVertical": false
+        }
+      },
+      "point": [
+        0.2,
+        0.3
+      ],
+      "expected": [
+        510,
+        -5
+      ]
+    },
+    {
+      "operation": "unproject",
+      "transform": {
+        "width": 400,
+        "height": 200,
+        "aspect": 2,
+        "scale": 2.5,
+        "pan": [
+          10,
+          -5
+        ],
+        "orientation": {
+          "rotationDegrees": 0,
+          "flipHorizontal": true,
+          "flipVertical": false
+        }
+      },
+      "point": [
+        510,
+        -5
+      ],
+      "expected": [
+        0.2,
+        0.3
+      ]
+    },
+    {
+      "operation": "project",
+      "transform": {
+        "width": 400,
+        "height": 200,
+        "aspect": 2,
+        "scale": 2.5,
+        "pan": [
+          10,
+          -5
+        ],
+        "orientation": {
+          "rotationDegrees": 0,
+          "flipHorizontal": true,
+          "flipVertical": true
+        }
+      },
+      "point": [
+        0.2,
+        0.3
+      ],
+      "expected": [
+        510,
+        195
+      ]
+    },
+    {
+      "operation": "unproject",
+      "transform": {
+        "width": 400,
+        "height": 200,
+        "aspect": 2,
+        "scale": 2.5,
+        "pan": [
+          10,
+          -5
+        ],
+        "orientation": {
+          "rotationDegrees": 0,
+          "flipHorizontal": true,
+          "flipVertical": true
+        }
+      },
+      "point": [
+        510,
+        195
+      ],
+      "expected": [
+        0.2,
+        0.3
+      ]
+    },
+    {
+      "operation": "project",
+      "transform": {
+        "width": 400,
+        "height": 200,
+        "aspect": 2,
+        "scale": 2.5,
+        "pan": [
+          10,
+          -5
+        ],
+        "orientation": {
+          "rotationDegrees": 90,
+          "flipHorizontal": false,
+          "flipVertical": false
+        }
+      },
+      "point": [
+        0.2,
+        0.3
+      ],
+      "expected": [
+        260,
+        -55
+      ]
+    },
+    {
+      "operation": "unproject",
+      "transform": {
+        "width": 400,
+        "height": 200,
+        "aspect": 2,
+        "scale": 2.5,
+        "pan": [
+          10,
+          -5
+        ],
+        "orientation": {
+          "rotationDegrees": 90,
+          "flipHorizontal": false,
+          "flipVertical": false
+        }
+      },
+      "point": [
+        260,
+        -55
+      ],
+      "expected": [
+        0.2,
+        0.3
+      ]
+    },
+    {
+      "operation": "project",
+      "transform": {
+        "width": 400,
+        "height": 200,
+        "aspect": 2,
+        "scale": 2.5,
+        "pan": [
+          10,
+          -5
+        ],
+        "orientation": {
+          "rotationDegrees": 90,
+          "flipHorizontal": false,
+          "flipVertical": true
+        }
+      },
+      "point": [
+        0.2,
+        0.3
+      ],
+      "expected": [
+        260,
+        245
+      ]
+    },
+    {
+      "operation": "unproject",
+      "transform": {
+        "width": 400,
+        "height": 200,
+        "aspect": 2,
+        "scale": 2.5,
+        "pan": [
+          10,
+          -5
+        ],
+        "orientation": {
+          "rotationDegrees": 90,
+          "flipHorizontal": false,
+          "flipVertical": true
+        }
+      },
+      "point": [
+        260,
+        245
+      ],
+      "expected": [
+        0.2,
+        0.3
+      ]
+    },
+    {
+      "operation": "project",
+      "transform": {
+        "width": 400,
+        "height": 200,
+        "aspect": 2,
+        "scale": 2.5,
+        "pan": [
+          10,
+          -5
+        ],
+        "orientation": {
+          "rotationDegrees": 90,
+          "flipHorizontal": true,
+          "flipVertical": false
+        }
+      },
+      "point": [
+        0.2,
+        0.3
+      ],
+      "expected": [
+        160,
+        -55
+      ]
+    },
+    {
+      "operation": "unproject",
+      "transform": {
+        "width": 400,
+        "height": 200,
+        "aspect": 2,
+        "scale": 2.5,
+        "pan": [
+          10,
+          -5
+        ],
+        "orientation": {
+          "rotationDegrees": 90,
+          "flipHorizontal": true,
+          "flipVertical": false
+        }
+      },
+      "point": [
+        160,
+        -55
+      ],
+      "expected": [
+        0.2,
+        0.3
+      ]
+    },
+    {
+      "operation": "project",
+      "transform": {
+        "width": 400,
+        "height": 200,
+        "aspect": 2,
+        "scale": 2.5,
+        "pan": [
+          10,
+          -5
+        ],
+        "orientation": {
+          "rotationDegrees": 90,
+          "flipHorizontal": true,
+          "flipVertical": true
+        }
+      },
+      "point": [
+        0.2,
+        0.3
+      ],
+      "expected": [
+        160,
+        245
+      ]
+    },
+    {
+      "operation": "unproject",
+      "transform": {
+        "width": 400,
+        "height": 200,
+        "aspect": 2,
+        "scale": 2.5,
+        "pan": [
+          10,
+          -5
+        ],
+        "orientation": {
+          "rotationDegrees": 90,
+          "flipHorizontal": true,
+          "flipVertical": true
+        }
+      },
+      "point": [
+        160,
+        245
+      ],
+      "expected": [
+        0.2,
+        0.3
+      ]
+    },
+    {
+      "operation": "project",
+      "transform": {
+        "width": 400,
+        "height": 200,
+        "aspect": 2,
+        "scale": 2.5,
+        "pan": [
+          10,
+          -5
+        ],
+        "orientation": {
+          "rotationDegrees": 180,
+          "flipHorizontal": false,
+          "flipVertical": false
+        }
+      },
+      "point": [
+        0.2,
+        0.3
+      ],
+      "expected": [
+        510,
+        195
+      ]
+    },
+    {
+      "operation": "unproject",
+      "transform": {
+        "width": 400,
+        "height": 200,
+        "aspect": 2,
+        "scale": 2.5,
+        "pan": [
+          10,
+          -5
+        ],
+        "orientation": {
+          "rotationDegrees": 180,
+          "flipHorizontal": false,
+          "flipVertical": false
+        }
+      },
+      "point": [
+        510,
+        195
+      ],
+      "expected": [
+        0.2,
+        0.3
+      ]
+    },
+    {
+      "operation": "project",
+      "transform": {
+        "width": 400,
+        "height": 200,
+        "aspect": 2,
+        "scale": 2.5,
+        "pan": [
+          10,
+          -5
+        ],
+        "orientation": {
+          "rotationDegrees": 180,
+          "flipHorizontal": false,
+          "flipVertical": true
+        }
+      },
+      "point": [
+        0.2,
+        0.3
+      ],
+      "expected": [
+        510,
+        -5
+      ]
+    },
+    {
+      "operation": "unproject",
+      "transform": {
+        "width": 400,
+        "height": 200,
+        "aspect": 2,
+        "scale": 2.5,
+        "pan": [
+          10,
+          -5
+        ],
+        "orientation": {
+          "rotationDegrees": 180,
+          "flipHorizontal": false,
+          "flipVertical": true
+        }
+      },
+      "point": [
+        510,
+        -5
+      ],
+      "expected": [
+        0.2,
+        0.3
+      ]
+    },
+    {
+      "operation": "project",
+      "transform": {
+        "width": 400,
+        "height": 200,
+        "aspect": 2,
+        "scale": 2.5,
+        "pan": [
+          10,
+          -5
+        ],
+        "orientation": {
+          "rotationDegrees": 180,
+          "flipHorizontal": true,
+          "flipVertical": false
+        }
+      },
+      "point": [
+        0.2,
+        0.3
+      ],
+      "expected": [
+        -90,
+        195
+      ]
+    },
+    {
+      "operation": "unproject",
+      "transform": {
+        "width": 400,
+        "height": 200,
+        "aspect": 2,
+        "scale": 2.5,
+        "pan": [
+          10,
+          -5
+        ],
+        "orientation": {
+          "rotationDegrees": 180,
+          "flipHorizontal": true,
+          "flipVertical": false
+        }
+      },
+      "point": [
+        -90,
+        195
+      ],
+      "expected": [
+        0.2,
+        0.3
+      ]
+    },
+    {
+      "operation": "project",
+      "transform": {
+        "width": 400,
+        "height": 200,
+        "aspect": 2,
+        "scale": 2.5,
+        "pan": [
+          10,
+          -5
+        ],
+        "orientation": {
+          "rotationDegrees": 180,
+          "flipHorizontal": true,
+          "flipVertical": true
+        }
+      },
+      "point": [
+        0.2,
+        0.3
+      ],
+      "expected": [
+        -90,
+        -5
+      ]
+    },
+    {
+      "operation": "unproject",
+      "transform": {
+        "width": 400,
+        "height": 200,
+        "aspect": 2,
+        "scale": 2.5,
+        "pan": [
+          10,
+          -5
+        ],
+        "orientation": {
+          "rotationDegrees": 180,
+          "flipHorizontal": true,
+          "flipVertical": true
+        }
+      },
+      "point": [
+        -90,
+        -5
+      ],
+      "expected": [
+        0.2,
+        0.3
+      ]
+    },
+    {
+      "operation": "project",
+      "transform": {
+        "width": 400,
+        "height": 200,
+        "aspect": 2,
+        "scale": 2.5,
+        "pan": [
+          10,
+          -5
+        ],
+        "orientation": {
+          "rotationDegrees": 270,
+          "flipHorizontal": false,
+          "flipVertical": false
+        }
+      },
+      "point": [
+        0.2,
+        0.3
+      ],
+      "expected": [
+        160,
+        245
+      ]
+    },
+    {
+      "operation": "unproject",
+      "transform": {
+        "width": 400,
+        "height": 200,
+        "aspect": 2,
+        "scale": 2.5,
+        "pan": [
+          10,
+          -5
+        ],
+        "orientation": {
+          "rotationDegrees": 270,
+          "flipHorizontal": false,
+          "flipVertical": false
+        }
+      },
+      "point": [
+        160,
+        245
+      ],
+      "expected": [
+        0.2,
+        0.3
+      ]
+    },
+    {
+      "operation": "project",
+      "transform": {
+        "width": 400,
+        "height": 200,
+        "aspect": 2,
+        "scale": 2.5,
+        "pan": [
+          10,
+          -5
+        ],
+        "orientation": {
+          "rotationDegrees": 270,
+          "flipHorizontal": false,
+          "flipVertical": true
+        }
+      },
+      "point": [
+        0.2,
+        0.3
+      ],
+      "expected": [
+        160,
+        -55
+      ]
+    },
+    {
+      "operation": "unproject",
+      "transform": {
+        "width": 400,
+        "height": 200,
+        "aspect": 2,
+        "scale": 2.5,
+        "pan": [
+          10,
+          -5
+        ],
+        "orientation": {
+          "rotationDegrees": 270,
+          "flipHorizontal": false,
+          "flipVertical": true
+        }
+      },
+      "point": [
+        160,
+        -55
+      ],
+      "expected": [
+        0.2,
+        0.3
+      ]
+    },
+    {
+      "operation": "project",
+      "transform": {
+        "width": 400,
+        "height": 200,
+        "aspect": 2,
+        "scale": 2.5,
+        "pan": [
+          10,
+          -5
+        ],
+        "orientation": {
+          "rotationDegrees": 270,
+          "flipHorizontal": true,
+          "flipVertical": false
+        }
+      },
+      "point": [
+        0.2,
+        0.3
+      ],
+      "expected": [
+        260,
+        245
+      ]
+    },
+    {
+      "operation": "unproject",
+      "transform": {
+        "width": 400,
+        "height": 200,
+        "aspect": 2,
+        "scale": 2.5,
+        "pan": [
+          10,
+          -5
+        ],
+        "orientation": {
+          "rotationDegrees": 270,
+          "flipHorizontal": true,
+          "flipVertical": false
+        }
+      },
+      "point": [
+        260,
+        245
+      ],
+      "expected": [
+        0.2,
+        0.3
+      ]
+    },
+    {
+      "operation": "project",
+      "transform": {
+        "width": 400,
+        "height": 200,
+        "aspect": 2,
+        "scale": 2.5,
+        "pan": [
+          10,
+          -5
+        ],
+        "orientation": {
+          "rotationDegrees": 270,
+          "flipHorizontal": true,
+          "flipVertical": true
+        }
+      },
+      "point": [
+        0.2,
+        0.3
+      ],
+      "expected": [
+        260,
+        -55
+      ]
+    },
+    {
+      "operation": "unproject",
+      "transform": {
+        "width": 400,
+        "height": 200,
+        "aspect": 2,
+        "scale": 2.5,
+        "pan": [
+          10,
+          -5
+        ],
+        "orientation": {
+          "rotationDegrees": 270,
+          "flipHorizontal": true,
+          "flipVertical": true
+        }
+      },
+      "point": [
+        260,
+        -55
+      ],
+      "expected": [
+        0.2,
+        0.3
+      ]
+    },
+    {
+      "operation": "hit",
+      "expected": true
+    },
+    {
+      "operation": "commit",
+      "expected": [
+        0.1,
+        0.1,
+        0.3,
+        0.3
+      ]
+    },
+    {
+      "operation": "move",
+      "expected": [
+        0.2,
+        0.2,
+        0.4,
+        0.4
+      ]
+    },
+    {
+      "operation": "resize",
+      "expected": [
+        0.1,
+        0.1,
+        0.4,
+        0.4
+      ]
+    },
+    {
+      "operation": "nudge",
+      "expected": [
+        0.12000000000000001,
+        0.1,
+        0.32,
+        0.3
+      ]
+    },
+    {
+      "operation": "clampPan",
+      "expected": [
+        450,
+        225
+      ]
+    },
+    {
+      "operation": "zoomAt",
+      "expected": {
+        "width": 400,
+        "height": 200,
+        "aspect": 2,
+        "scale": 3,
+        "pan": [
+          12,
+          -6
+        ]
+      }
+    }
+  ]
+}

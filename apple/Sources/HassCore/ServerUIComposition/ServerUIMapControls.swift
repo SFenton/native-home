@@ -4,11 +4,7 @@ import Foundation
 
 /// What a map button does.
 public enum ServerUIMapControlAction: Equatable, Sendable {
-    /// The surface's own Locate: the robot plays a sound. It hides while the robot is unavailable.
-    case locate
-    /// A command of the vacuum, drawn with the state rules of its command tile: shown only when the command is offered, dimmed while it
-    /// is blocked, the reason spoken as the VoiceOver value.
-    case sourceCommand(VacuumController.Action.Kind)
+    case surface(ServerUIPictureSurface.SurfaceCommand)
     /// A service call or a navigation, run through the renderer like any other action.
     case perform(ServerUICompositionDocument.Action)
 }
@@ -33,7 +29,7 @@ public struct ServerUIMapControlButton: Equatable, Sendable {
     }
 
     /// The accessibility identifier: Locate keeps the one it has always had.
-    public var identifier: String { action == .locate ? "vacuum.locate" : "map.control.\(id)" }
+    public var identifier: String { "surface.control.\(id)" }
 }
 
 /// One corner's group: a row or a column of buttons in authored order.
@@ -58,27 +54,6 @@ public enum ServerUIMapControls {
     public static let maximumGroups = 4
     /// The most buttons in a group; the fit rule, not this limit, decides how many show.
     public static let maximumButtons = 8
-
-    /// The Locate button an unauthored map has today: a `scope` glyph, "Locate", the robot plays a sound.
-    public static let locateButton = ServerUIMapControlButton(
-        id: "locate", hint: "Asks the robot to play a sound.", action: .locate,
-        look: .init(id: "locate", icon: .init(name: "scope", rendering: .canonical, unavailable: .fallback), label: "Locate",
-                    action: .back, visibility: nil, enabledWhen: nil))
-
-    /// What a surface without `controls` draws: one column at top leading holding Locate when `locate` is true, else nothing.
-    public static func defaultGroups(locate: Bool) -> [ServerUIMapControlGroup] {
-        locate ? [.init(corner: .topLeading, axis: .column, buttons: [locateButton])] : []
-    }
-
-    /// The groups a map draws: the authored ones, or the default derived from `locate`.
-    public static func effective(locate: Bool, controls: [ServerUIMapControlGroup]?) -> [ServerUIMapControlGroup] {
-        controls ?? defaultGroups(locate: locate)
-    }
-
-    /// Whether any button is Locate: the truth `locate` must state when `controls` is authored.
-    public static func hasLocate(_ controls: [ServerUIMapControlGroup]) -> Bool {
-        controls.contains { $0.buttons.contains { $0.action == .locate } }
-    }
 
     /// The groups as the fit rule takes them.
     public static func fitGroups(_ groups: [ServerUIMapControlGroup]) -> [MapControlFit.Group] {

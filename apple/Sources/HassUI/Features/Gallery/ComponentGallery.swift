@@ -15,7 +15,6 @@ public struct ComponentGallery {
         case security
         case rooms
         case mediaPage = "media-page"
-        case vacuums
         case roomDevices = "room-devices"
         case householdSettings = "household-settings"
         case climate

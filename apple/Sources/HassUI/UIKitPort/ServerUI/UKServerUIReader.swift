@@ -155,6 +155,7 @@ struct UKServerUIReader: ServerUIReading {
                     case .string(let value): JSONValue.string(value)
                     case .boolean(let value): .bool(value)
                     case .number(let value): .number(value)
+                    case .list(let value): .array(value)
                     }
                 }
                 return value.map { .value($0) } ?? .unavailable

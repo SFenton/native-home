@@ -116,10 +116,10 @@ public final class ServerUIActionEngine {
     }
     public func nextGeneration(_ key: String) -> Int { (generations[key] ?? 0) + 1 }
     public func isPending(_ site: String, stateOnly: Bool = false) -> Bool { store.isPending(site, stateOnly: stateOnly) }
-    public func prepare(_ call: ServerUINormalizedCall, controlKey: String, visualSite: String, generation: Int) {
+    public func prepare(_ call: ServerUINormalizedCall, controlKey: String, visualSite: String, generation: Int, reading: (any ServerUIReading)? = nil) {
         generations[controlKey] = generation
         states[controlKey] = .running
-        for entry in call.optimistic { commit(entry, owner: .init(visualSite, controlKey, generation)) }
+        for entry in call.optimistic { commit(entry, owner: .init(visualSite, controlKey, generation), reading: reading) }
     }
     public func idempotent(_ id: String, key: String, data: JSONValue, fingerprint: String) -> JSONValue {
         guard case .object(var values) = data else { return data }
@@ -164,7 +164,7 @@ public final class ServerUIActionEngine {
         cancel(key); states[key] = .failed; failures[key] = message; host.notify()
     }
     public func call(_ call: ServerUINormalizedCall, controlKey: String? = nil, visualSite: String? = nil,
-                     policy: DuplicatePolicy? = nil, queue: Bool = false, generation supplied: Int? = nil, queueTicket: Int? = nil) async -> ServerUIActionOutcome {
+                     policy: DuplicatePolicy? = nil, queue: Bool = false, generation supplied: Int? = nil, queueTicket: Int? = nil, reading: (any ServerUIReading)? = nil) async -> ServerUIActionOutcome {
         let key = controlKey ?? call.id, site = visualSite ?? key, policy = policy ?? call.policy
         let fingerprint = call.fingerprint ?? Self.fingerprint(target: call.target, data: call.data, body: call.http?.body, upload: call.upload)
         if let current = inFlight[key] {
@@ -182,7 +182,7 @@ public final class ServerUIActionEngine {
             if let ticket = current.ticket { releaseReservation(ticket); releaseTicket(ticket) }
         }
         let ticket = queue ? (queueTicket ?? reserve()) : nil
-        let task = Task { @MainActor in await self.perform(call, key: key, owner: owner, fingerprint: fingerprint, queued: queue, ticket: ticket) }
+        let task = Task { @MainActor in await self.perform(call, key: key, owner: owner, fingerprint: fingerprint, queued: queue, ticket: ticket, reading: reading) }
         inFlight[key] = Attempt(generation: generation, fingerprint: fingerprint, ticket: ticket, task: task)
         host.notify()
         // The attempt is unstructured so callers can share it; cancelling its initiating caller must still release it.
@@ -197,7 +197,7 @@ public final class ServerUIActionEngine {
         }
     }
 
-    private func perform(_ call: ServerUINormalizedCall, key: String, owner: ServerUIOptimisticOwner, fingerprint: String, queued: Bool, ticket: Int?) async -> ServerUIActionOutcome {
+    private func perform(_ call: ServerUINormalizedCall, key: String, owner: ServerUIOptimisticOwner, fingerprint: String, queued: Bool, ticket: Int?, reading: (any ServerUIReading)?) async -> ServerUIActionOutcome {
         func settle(_ state: ServerUIActionState, _ result: JSONValue? = nil, _ message: String? = nil) -> ServerUIActionOutcome {
             if inFlight[key]?.generation == owner.generation { inFlight[key] = nil; releaseTimers[key]?.cancel(); releaseTimers[key] = nil }
             guard generations[key] == owner.generation else { store.reject(owner); return .init(.superseded) }
@@ -219,7 +219,7 @@ public final class ServerUIActionEngine {
         guard generations[key] == owner.generation else { if let ticket { releaseReservation(ticket) }; return settle(.superseded) }
         var sent = call; sent.data = data
         call.started?(sent)
-        for entry in call.optimistic { commit(entry, owner: owner) }
+        for entry in call.optimistic { commit(entry, owner: owner, reading: reading) }
         if call.timeoutMs == nil {
             let ms = max(15000, call.optimistic.compactMap(Self.revertMs).max() ?? 0)
             releaseTimers[key] = host.later(ms) { [weak self] in
@@ -364,7 +364,7 @@ public final class ServerUIActionEngine {
         if let value = entry["revertAfterSeconds"]?.number { return Int(value * 1000) }
         return nil
     }
-    private func commit(_ entry: JSONValue, owner: ServerUIOptimisticOwner) {
+    private func commit(_ entry: JSONValue, owner: ServerUIOptimisticOwner, reading: (any ServerUIReading)? = nil) {
         if let source = entry["sourceId"]?.string, let entity = host.target(source), let value = entry["value"]?.string {
             let live = host.liveEnvironment().map { $0.read(sourceId: source, path: ["state"]).json } ?? nil
             store.commit(.init(target: .entity(entity, ["state"]), owner: owner, value: .string(value), failsOnTimeout: entry["failsOnTimeout"]?.bool ?? false, revertMs: Self.revertMs(entry), holdMs: 1000), live: live)
@@ -373,17 +373,17 @@ public final class ServerUIActionEngine {
         guard let type = entry["target"]?["type"]?.string else { return }
         switch type {
         case "ha-entity":
-            guard let source = entry["target"]?["sourceId"]?.string, let entity = host.target(source), let path = entry["target"]?["path"]?.array?.compactMap(\.string), let value = entry["value"].flatMap({ evaluated($0) }) else { return }
+            guard let source = entry["target"]?["sourceId"]?.string, let entity = host.target(source), let path = entry["target"]?["path"]?.array?.compactMap(\.string), let value = entry["value"].flatMap({ evaluated($0, environment: reading) }) else { return }
             let live = host.liveEnvironment().map { $0.read(sourceId: source, path: path).json } ?? nil
             store.commit(.init(target: .entity(entity, path), owner: owner, value: value, clearOn: entry["clearOn"]?.string == "confirmation" ? .confirmation : .liveChange, failsOnTimeout: entry["failsOnTimeout"]?.bool ?? false, revertMs: Self.revertMs(entry), holdMs: entry["holdMs"]?.number.map(Int.init)), live: live)
         case "local-state":
-            guard let id = entry["target"]?["stateId"]?.string, let value = entry["value"].flatMap({ evaluated($0) }) else { return }
+            guard let id = entry["target"]?["stateId"]?.string, let value = entry["value"].flatMap({ evaluated($0, environment: reading) }) else { return }
             store.commit(.init(target: .local(id), owner: owner, value: value), live: host.localValue(id))
         case "pipeline-item":
-            guard let source = entry["target"]?["sourceId"]?.string, let field = entry["target"]?["key"]?["field"]?.string, let key = entry["target"]?["key"]?["value"].flatMap({ evaluated($0) }), let op = entry["op"]?.string else { return }
+            guard let source = entry["target"]?["sourceId"]?.string, let field = entry["target"]?["key"]?["field"]?.string, let key = entry["target"]?["key"]?["value"].flatMap({ evaluated($0, environment: reading) }), let op = entry["op"]?.string else { return }
             let value: JSONValue
             if op == "patch" { var fields: [String: JSONValue] = [:]; for (name, operand) in entry["fields"]?.object ?? [:] { if let val = evaluated(operand) { fields[name] = val } }; value = .object(fields) }
-            else if op == "insert", let val = entry["item"].flatMap({ evaluated($0) }) { value = val }
+            else if op == "insert", let val = entry["item"].flatMap({ evaluated($0, environment: reading) }) { value = val }
             else if op == "remove" { value = .null } else { return }
             let scoped = Self.origin?.pipelineKey(source) ?? host.pipelineKey(source)
             store.commit(.init(target: .pipeline(scoped, field, key), owner: owner, value: value, op: op, at: entry["at"]?.string, clearOn: entry["clearOn"]?.string == "confirmation" ? .confirmation : .liveChange, failsOnTimeout: entry["failsOnTimeout"]?.bool ?? false, revertMs: Self.revertMs(entry)), live: nil)
@@ -493,7 +493,7 @@ public final class ServerUIActionEngine {
                     call.timeoutMs = Int(step["timeoutSeconds"]?.number ?? 10) * 1000
                     call.failureText = step["failureText"].flatMap { evaluated($0, environment: reading)?.string }
                     operationStates[id] = .running
-                    let outcome = await self.call(call, controlKey: "\(controlKey)/\(id)", visualSite: site, policy: .replace)
+                    let outcome = await self.call(call, controlKey: "\(controlKey)/\(id)", visualSite: site, policy: .replace, reading: reading)
                     if let result = outcome.result { results[id] = result }
                     if outcome.state == .failed, let branch = step["onError"]?["steps"]?.array {
                         operationStates[id] = .failed
@@ -547,7 +547,7 @@ public final class ServerUIActionEngine {
                             return true
                         }
                     }
-                    let outcome = await self.call(call, controlKey: "\(controlKey)/\(id)", visualSite: site, policy: .replace)
+                    let outcome = await self.call(call, controlKey: "\(controlKey)/\(id)", visualSite: site, policy: .replace, reading: reading)
                     if let result = outcome.result { results[id] = result }
                     if outcome.state == .failed, let branch = step["onError"]?["steps"]?.array {
                         operationStates[id] = .failed
@@ -565,10 +565,10 @@ public final class ServerUIActionEngine {
                 case "set-local":
                     guard let id = step["stateId"]?.string, let value = step["value"].flatMap({ self.evaluated($0, environment: reading) }) else { return failure(step) }
                     let before = host.localValue(id); if !host.setLocal(id, value) { return failure(step) }
-                    if sequence.undo != nil, let before, before.string != nil || before.number != nil || before.bool != nil { store.snapshot(owner, state: id, before: before, after: value) }
+                    if sequence.undo != nil, let before, before.string != nil || before.number != nil || before.bool != nil || before.array != nil { store.snapshot(owner, state: id, before: before, after: value) }
                     operationStates[id] = .succeeded
                 case "show":
-                    for entry in step["optimistic"]?.array ?? [] where entry["target"]?["type"]?.string != "ha-entity" { commit(entry, owner: owner) }
+                    for entry in step["optimistic"]?.array ?? [] where entry["target"]?["type"]?.string != "ha-entity" { commit(entry, owner: owner, reading: reading) }
                     shown = true
                     operationStates[id] = .succeeded
                 case "capture":
