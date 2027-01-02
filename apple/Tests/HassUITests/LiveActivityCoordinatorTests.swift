@@ -24,8 +24,8 @@ private func json(_ request: URLRequest) -> [String: Any] {
     (request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]) ?? [:]
 }
 
-private let fan = HomeActivityAttributes(tag: "job.fan.demo_guest", title: "Guest Bath Fan", kind: "fan", symbol: "fan", tint: "air")
-private let fanState = HomeActivityState(value: ActivityValue(kind: .countdown, startTs: 1_792_248_900, endTs: 1_792_249_482),
+private let fan = HomeActivityAttributes(tag: "job.fan.demo_guest", title: "Guest Bath Fan", symbol: "fan.fill", tint: "air")
+private let fanState = HomeActivityState(value: ActivityValue(kind: .countdown, startAt: 1_792_248_900, endAt: 1_792_249_482),
                                          controls: [ActivityControl(id: "stop", title: "Stop")])
 
 /// The Live Activities for a session: tokens for Home Assistant, button presses, sign-out.
@@ -52,7 +52,7 @@ struct LiveActivityCoordinatorTests {
         coordinator.sessionStarted()
         #expect(await eventually { client.isWatching })
         client.startFromPush(attributes: fan, state: fanState)
-        client.startFromPush(attributes: HomeActivityAttributes(tag: "job.dryer", title: "Dryer", kind: "dryer"), state: fanState)
+        client.startFromPush(attributes: HomeActivityAttributes(tag: "job.dryer", title: "Dryer"), state: fanState)
         await coordinator.sessionEnded()
         #expect(client.activities.allSatisfy { $0.lifecycle == .dismissed })
         #expect(client.calls.count == 2)
@@ -153,9 +153,12 @@ struct LiveActivityRegistrationTests {
 struct LiveActivityLinkTests {
     @Test func aTapOnTheActivityOpensTheJobsPage() throws {
         let push = PushCoordinator.inert()
-        let state = try #require(HomeActivityFixtures.fixture("dishwasher", now: now)).state
+        push.sessionStarted(server: HassServer.example) { "token" }
+        var state = try #require(HomeActivityFixtures.fixture("countdown", now: now)).state
+        state.url = "/demo/home?path=kitchen"
         let url = try #require(ActivityDeepLink.url(for: state))
         #expect(push.openLiveActivity(url))
+        push.updateLinkPrefixes(["demo"])
         #expect(push.pendingRequest?.route == RouteRequest(path: "kitchen"))
         #expect(!push.openLiveActivity(URL(string: "https://example.com")!), "any other URL is not ours")
         #expect(!push.openLiveActivity(URL(string: "fentonhome://other")!))

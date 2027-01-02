@@ -3,6 +3,88 @@
   "description": "Shared Studio and app publication corpus. Accept files must decode; reject files must fail with exactly the first issue (code, pointer, capability), sorted by pointer then code.",
   "cases": [
     {
+      "file": "reject/native-extensions-media-duplicate.json",
+      "outcome": "reject",
+      "note": "Two media notifications may not name the same entity.",
+      "issue": {
+        "code": "duplicate_id",
+        "pointer": "/document/extensions/media/0/entityId"
+      }
+    },
+    {
+      "file": "reject/native-extensions-media-entity.json",
+      "outcome": "reject",
+      "note": "A media target must be an explicit HA entity ID.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/extensions/media/0/entityId"
+      }
+    },
+    {
+      "file": "reject/native-extensions-cameras.json",
+      "outcome": "reject",
+      "note": "The legacy cameras field is refused.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/extensions/cameras"
+      }
+    },
+    {
+      "file": "reject/activity-presentation-duplicate-job.json",
+      "outcome": "reject",
+      "note": "Two activities may not use the same job ID.",
+      "issue": {
+        "code": "duplicate_id",
+        "pointer": "/document/liveActivities/0/jobId"
+      }
+    },
+    {
+      "file": "reject/activity-presentation-tint-short.json",
+      "outcome": "reject",
+      "note": "A custom tint needs six hex digits.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/liveActivities/0/tint"
+      }
+    },
+    {
+      "file": "reject/activity-presentation-tint-domain.json",
+      "outcome": "reject",
+      "note": "Domain tint names are refused.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/liveActivities/0/tint"
+      }
+    },
+    {
+      "file": "reject/activity-presentation-symbol.json",
+      "outcome": "reject",
+      "note": "An activity symbol must use the SF Symbol name grammar.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/liveActivities/0/symbol"
+      }
+    },
+    {
+      "file": "reject/activity-presentation-glyph.json",
+      "outcome": "reject",
+      "note": "The legacy glyph field is refused.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/liveActivities/0/glyph"
+      }
+    },
+    {
+      "file": "accept/native-extensions-media.json",
+      "outcome": "accept",
+      "note": "Media notification targets can be camera or non-camera entities."
+    },
+    {
+      "file": "accept/activity-presentation-rgb.json",
+      "outcome": "accept",
+      "note": "A custom activity tint accepts mixed-case hex."
+    },
+    {
       "file": "accept/schedule-editor-basic.json",
       "outcome": "accept",
       "note": "A generic schedule editor with no custom fields."

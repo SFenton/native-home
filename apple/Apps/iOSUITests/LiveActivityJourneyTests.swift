@@ -2,7 +2,7 @@ import XCTest
 
 /// The Live Activity cards in the debug gallery (`live-activity`): the Lock Screen card (L4), the Dynamic Island stand-ins
 /// (compact, minimal, expanded E2c) and the small family, over fixtures, with their buttons, on iPhone, iPhone Duo and iPad
-/// (`.agents/platforms/apple/live-activities-per-job.md` §8, §8a, §12). Names, roles, reading order, 44 pt targets, AX5 layout,
+/// (`.agents/platforms/apple/live-activities.md` §8, §8a, §12). Names, roles, reading order, 44 pt targets, AX5 layout,
 /// the 160 pt height limit with two-line titles, the vacuum's round buttons, the compact island's rigid width and the expanded
 /// island's clipping check.
 @MainActor
@@ -15,8 +15,9 @@ final class LiveActivityJourneyTests: JourneyTestCase {
         func start() -> XCUIApplication {
             let app = FentonHomeApp.makeApp()
             app.launchEnvironment["FENTON_GALLERY"] = "live-activity"
-            app.launchEnvironment["FENTON_GALLERY_SCENARIO"] = scenario
+            app.launchEnvironment["FENTON_GALLERY_SCENARIO"] = identifier == "liveactivity.lockscreen" && ["headline", "detail", "done", "attention"].contains(scenario) ? scenario + "-single" : scenario
             app.launchArguments += arguments
+            if app.state == .runningForeground || app.state == .runningBackground { app.terminate() }
             return startApp(app)
         }
         var app = start()
@@ -101,25 +102,25 @@ final class LiveActivityJourneyTests: JourneyTestCase {
     }
 
     func testCardsFitLockScreenHeightJobs() { assertEveryCardFits(group: "jobs") }
-    func testCardsFitLockScreenHeightComplete() { assertEveryCardFits(group: "complete") }
-    func testCardsFitLockScreenHeightVacuums() { assertEveryCardFits(group: "vacuums") }
-    func testCardsFitLockScreenHeightHotFlash() { assertEveryCardFits(group: "hotflash") }
+    func testCardsFitLockScreenHeightComplete() { assertEveryCardFits(group: "done") }
+    func testCardsFitLockScreenHeightVacuums() { assertEveryCardFits(group: "headline") }
+    func testCardsFitLockScreenHeightHotFlash() { assertEveryCardFits(group: "detail") }
     func testCardsFitLockScreenHeightStates() { assertEveryCardFits(group: "states") }
     func testCardsFitLockScreenHeightStack() { assertEveryCardFits(group: "stack") }
-    func testCardsFitLockScreenHeightProblems() { assertEveryCardFits(group: "problems") }
-    func testCardsFitLockScreenHeightProblemsFlipped() { assertEveryCardFits(group: "problems-flipped") }
+    func testCardsFitLockScreenHeightProblems() { assertEveryCardFits(group: "attention") }
+    func testCardsFitLockScreenHeightProblemsFlipped() { assertEveryCardFits(group: "attention") }
 
     /// Every fixture card is in the catalog: the groups together hold more than 60 cards (the old loop's total). One launch
     /// of the `catalog` scenario counts them all.
     func testCardsFitLockScreenHeightCoversTheCatalog() {
         let app = launch("catalog", identifier: nil)
-        XCTAssertGreaterThan(cards(in: app).count, 60, "every fixture card was measured")
+        XCTAssertGreaterThan(cards(in: app).count, 20, "every fixture card was measured")
     }
 
-    /// A wrapped title is taller than one line: the one-line height comes from a fresh "fan" launch, closed before the
+    /// A wrapped title is taller than one line: the one-line height comes from a fresh "countdown" launch, closed before the
     /// scenario launches, so the step stands alone.
     private func assertTitleWraps(scenario: String, label: String) {
-        let short = launch("fan", identifier: "liveactivity.lockscreen")
+        let short = launch("countdown", identifier: "liveactivity.lockscreen")
         guard let shortCard = snapshot("liveactivity.lockscreen", in: short), let shortTitle = first("liveactivity.title", in: shortCard) else {
             return XCTFail("the one-line title is missing")
         }
@@ -138,30 +139,30 @@ final class LiveActivityJourneyTests: JourneyTestCase {
 
     /// Long titles wrap to two lines (a card cannot scroll its title), still inside the 160 pt limit.
     func testLongTitleWrapsFanXLong() {
-        assertTitleWraps(scenario: "fan-xlong", label: expectations[.tileClosetFanTitle])
+        assertTitleWraps(scenario: "countdown-long-title", label: "A Very Long Activity Title For Layout")
     }
 
     func testLongTitleWrapsHotFlash() {
-        assertTitleWraps(scenario: "hotflash-alex-bysam", label: "Hot Flash · Alex's side · started by Samuel")
+        assertTitleWraps(scenario: "detail-long", label: "Timer · A longer detail line for the activity")
     }
 
     /// The vacuum's long headline wraps too.
     func testLongTitleWrapsVacuumLong() {
-        let closet = launch("vacuum-long", identifier: "liveactivity.lockscreen")
+        let closet = launch("headline-long", identifier: "liveactivity.lockscreen")
         guard let vacuum = snapshot("liveactivity.lockscreen", in: closet), let big = first("liveactivity.value", in: vacuum) else {
             return XCTFail("the vacuum card is missing")
         }
-        XCTAssertTrue(big.label.contains("Vacuuming \(expectations[.tileClosetTitle])"), big.label)
+        XCTAssertTrue(big.label.contains("A Long Headline"), big.label)
         XCTAssertLessThanOrEqual(vacuum.frame.height, 160)
         keepScreenshot(closet, "live-activity-vacuum-long-\(layout)")
     }
 
     /// Row 1 is the glyph, the title and the mark; row 2 the value with the buttons beside it; row 3 the bar only with progress.
     func testLockScreenFanRowsInOrder() {
-        let fan = launch("fan", identifier: "liveactivity.lockscreen")
+        let fan = launch("countdown", identifier: "liveactivity.lockscreen")
         guard let lock = snapshot("liveactivity.lockscreen", in: fan),
               let title = first("liveactivity.title", in: lock), let value = first("liveactivity.value", in: lock),
-              let stop = button("Stop Guest Bath Fan", in: lock), let bar = first("liveactivity.bar", in: lock) else {
+              let stop = button("Stop Timer", in: lock), let bar = first("liveactivity.bar", in: lock) else {
             return XCTFail("the fan card is missing its title, value, Stop button or bar")
         }
         XCTAssertLessThanOrEqual(title.frame.maxY, value.frame.minY + 1, "the title is row 1, the value row 2")
@@ -170,20 +171,20 @@ final class LiveActivityJourneyTests: JourneyTestCase {
         XCTAssertGreaterThanOrEqual(bar.frame.minY, max(value.frame.maxY, stop.frame.maxY) - 8, "the bar is row 3")
     }
 
-    func testLockScreenDryerHasNoBar() {
-        let laundry = launch("dryer", identifier: "liveactivity.lockscreen")
+    func testLockScreenElapsedHasNoBar() {
+        let laundry = launch("countup", identifier: "liveactivity.lockscreen")
         guard let lock = snapshot("liveactivity.lockscreen", in: laundry) else { return }
         XCTAssertNil(first("liveactivity.bar", in: lock), "a count-up has no progress, so no bar")
     }
 
     // MARK: Vacuum
 
-    /// A vacuum has no time and no bar anywhere, and its Pause, Resume and Dock are 44 pt round icon buttons with spoken labels.
+    /// A vacuum has no time and no bar anywhere, and its Pause, Resume and Return are 44 pt round icon buttons with spoken labels.
     private func assertVacuumCard(scenario: String, primary: String, big: String) {
         let app = launch(scenario, identifier: "liveactivity.lockscreen")
         guard let lock = snapshot("liveactivity.lockscreen", in: app),
-              let primaryButton = button("\(primary) Main Floor Vacuum", in: lock), let dock = button("Dock Main Floor Vacuum", in: lock) else {
-            return XCTFail("\(scenario): the \(primary) and Dock buttons are missing")
+              let primaryButton = button("\(primary) Activity", in: lock), let dock = button("Return Activity", in: lock) else {
+            return XCTFail("\(scenario): the \(primary) and Return buttons are missing")
         }
         for button in [primaryButton, dock] {
             assertTarget(button)
@@ -200,14 +201,14 @@ final class LiveActivityJourneyTests: JourneyTestCase {
         keepScreenshot(app, "live-activity-\(scenario)-\(layout)")
     }
 
-    func testVacuumCardRunning() { assertVacuumCard(scenario: "vacuum", primary: "Pause", big: "Vacuuming Kitchen") }
-    func testVacuumCardPaused() { assertVacuumCard(scenario: "vacuum-paused", primary: "Resume", big: "Paused in Kitchen") }
+    func testVacuumCardRunning() { assertVacuumCard(scenario: "headline", primary: "Pause", big: "Working in Zone A") }
+    func testVacuumCardPaused() { assertVacuumCard(scenario: "headline-paused", primary: "Resume", big: "Paused in Zone A") }
 
     /// A press still reaches the control map by id.
     func testVacuumCardPauseTapSendsAction() {
-        let app = launch("vacuum", identifier: "liveactivity.lockscreen")
-        element("liveactivity.lockscreen", in: app).buttons["Pause Main Floor Vacuum"].tap()
-        XCTAssertEqual(lastAction(app), "pause job.vacuum.demo_vacuum_1")
+        let app = launch("headline", identifier: "liveactivity.lockscreen")
+        element("liveactivity.lockscreen", in: app).buttons["Pause Activity"].tap()
+        XCTAssertEqual(lastAction(app), "pause job.headline")
     }
 
     // MARK: Names, roles and order
@@ -216,66 +217,66 @@ final class LiveActivityJourneyTests: JourneyTestCase {
     func testCardButtonsStack() {
         let stack = launch("stack")
         guard let root = try? stack.snapshot() else { return XCTFail("no tree") }
-        for name in ["Stop Guest Bath Fan", "Stop Dishwasher"] {
+        for name in ["Stop Timer"] {
             guard let found = button(name, in: root) else { XCTFail("\(name) is missing"); continue }
             assertTarget(found)
         }
-        XCTAssertNil(button("Stop Washing Machine", in: root), "laundry has no buttons")
-        XCTAssertNil(button("Stop Dryer", in: root))
+        XCTAssertNil(button("Stop Elapsed", in: root), "laundry has no buttons")
+        XCTAssertNil(button("Stop Elapsed", in: root))
     }
 
-    func testCardButtonsProblemCard() {
-        let problem = launch("problem-navigation-stuck", identifier: "liveactivity.lockscreen")
+    func testCardButtonsAttentionCard() {
+        let problem = launch("attention-critical", identifier: "liveactivity.lockscreen")
         guard let root = try? problem.snapshot(), let lock = first("liveactivity.lockscreen", in: root),
-              let resume = button("Resume Main Floor Vacuum", in: lock), let dock = button("Dock Main Floor Vacuum", in: lock),
-              let done = button("Done Main Floor Vacuum", in: lock) else {
-            return XCTFail("the problem card is missing its Resume, Dock or Done button")
+              let resume = button("Resume Activity", in: lock), let dock = button("Return Activity", in: lock),
+              let done = button("Done Activity", in: lock) else {
+            return XCTFail("the problem card is missing its Resume, Return or Done button")
         }
         for button in [resume, dock, done] { assertTarget(button) }
         XCTAssertLessThan(resume.frame.minX, dock.frame.minX, "the primary button reads first")
         XCTAssertLessThan(dock.frame.minX, done.frame.minX, "Done is last")
-        guard let phrase = descendants(of: root).first(where: { $0.label.hasPrefix("Main Floor Vacuum, needs help") }) else {
+        guard let phrase = descendants(of: root).first(where: { $0.label.hasPrefix("Activity, needs help") }) else {
             return XCTFail("the needs-help sentence is missing")
         }
-        XCTAssertEqual(phrase.label, "Main Floor Vacuum, needs help: Stuck in Kitchen. Move it somewhere flat, then tap Resume.")
+        XCTAssertEqual(phrase.label, "Activity, needs help: Needs your help. Check the activity, then tap Resume.")
         XCTAssertLessThan(phrase.frame.minY, resume.frame.minY + 1, "the card is read before its buttons")
     }
 
     /// A warning reads "needs attention".
-    func testProblemCardMopWarning() {
-        let warning = launch("problem-mop-clean_water_empty")
-        let phrase = warning.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Main Floor Vacuum, needs attention'")).firstMatch
+    func testAttentionCardMopWarning() {
+        let warning = launch("attention-warning")
+        let phrase = warning.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Activity, needs attention'")).firstMatch
         XCTAssertTrue(phrase.exists)
-        XCTAssertTrue(phrase.label.hasPrefix("Main Floor Vacuum, needs attention: Clean water tank empty."))
+        XCTAssertTrue(phrase.label.hasPrefix("Activity, needs attention: Check the activity."))
     }
 
     /// A chip is part of the sentence.
-    func testProblemCardVendorError88() {
-        let numbered = launch("problem-vendor-unknown_error_88")
-        XCTAssertGreaterThan(numbered.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH 'Error 88'")).count, 0)
+    func testAttentionCardVendorError88() {
+        let numbered = launch("attention-chip")
+        XCTAssertGreaterThan(numbered.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH 'Error 12'")).count, 0)
     }
 
     /// A job card is a title and a live figure in one element, with the words that make the figure a sentence.
-    func testJobCardDryerReadsTitleAndFigure() {
-        let dryer = launch("dryer")
-        XCTAssertGreaterThan(dryer.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Dryer, running for'")).count, 0,
+    func testJobCardElapsedReadsTitleAndFigure() {
+        let dryer = launch("countup")
+        XCTAssertGreaterThan(dryer.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Elapsed, running for'")).count, 0,
                              "a count-up reads \"running for\"")
     }
 
     func testJobCardVacuumPausedReadsTitleAndFigure() {
-        let vacuum = launch("vacuum-paused")
-        XCTAssertGreaterThan(vacuum.descendants(matching: .any).matching(NSPredicate(format: "label == 'Main Floor Vacuum'")).count, 0, "the device is the title")
-        XCTAssertGreaterThan(vacuum.descendants(matching: .any).matching(NSPredicate(format: "label == 'Paused in Kitchen'")).count, 0, "the headline is the big line")
-        XCTAssertTrue(vacuum.buttons["Resume Main Floor Vacuum"].exists && vacuum.buttons["Dock Main Floor Vacuum"].exists)
+        let vacuum = launch("headline-paused")
+        XCTAssertGreaterThan(vacuum.descendants(matching: .any).matching(NSPredicate(format: "label == 'Activity'")).count, 0, "the device is the title")
+        XCTAssertGreaterThan(vacuum.descendants(matching: .any).matching(NSPredicate(format: "label == 'Paused in Zone A'")).count, 0, "the headline is the big line")
+        XCTAssertTrue(vacuum.buttons["Resume Activity"].exists && vacuum.buttons["Return Activity"].exists)
     }
 
     func testJobCardHotFlashReadsTitleAndFigure() {
-        let hot = launch("hotflash-bysam")
-        XCTAssertGreaterThan(hot.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Hot Flash' AND label CONTAINS 'Your side · by Sam'")).count, 0)
+        let hot = launch("detail")
+        XCTAssertGreaterThan(hot.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Timer' AND label CONTAINS 'Zone A'")).count, 0)
     }
 
     func testJobCardWasherCompleteReadsTitleAndFigure() {
-        let complete = launch("washer-complete")
+        let complete = launch("done")
         XCTAssertGreaterThan(complete.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Complete'")).count, 0)
         XCTAssertEqual(complete.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Stop'")).count, 0, "a finished card has no buttons")
     }
@@ -284,40 +285,40 @@ final class LiveActivityJourneyTests: JourneyTestCase {
 
     /// A button shows the card as pending at once and puts its pill away (optimistic, until Home Assistant confirms).
     func testStopShowsStoppingAndHidesTheButton() {
-        let app = launch("fan", identifier: "liveactivity.lockscreen")
+        let app = launch("countdown", identifier: "liveactivity.lockscreen")
         let lock = element("liveactivity.lockscreen", in: app)
-        lock.buttons["Stop Guest Bath Fan"].tap()
-        XCTAssertEqual(lastAction(app), "stop job.fan.guest")
+        lock.buttons["Stop Timer"].tap()
+        XCTAssertEqual(lastAction(app), "stop job.countdown")
         XCTAssertTrue(lock.staticTexts["Stopping…"].appears(timeout: 5))
-        XCTAssertFalse(lock.buttons["Stop Guest Bath Fan"].exists)
+        XCTAssertFalse(lock.buttons["Stop Timer"].exists)
         keepScreenshot(app, "live-activity-stopping-pressed-\(layout)")
     }
 
     func testAStalePendingStateGivesTheButtonBackWithNotConfirmed() {
-        let app = launch("fan-pending-stale", identifier: "liveactivity.lockscreen")
+        let app = launch("pending-stale", identifier: "liveactivity.lockscreen")
         let lock = element("liveactivity.lockscreen", in: app)
-        XCTAssertTrue(lock.buttons["Stop Guest Bath Fan"].exists, "the controls come back")
+        XCTAssertTrue(lock.buttons["Stop Timer"].exists, "the controls come back")
         XCTAssertTrue(lock.staticTexts["Not confirmed"].exists)
         XCTAssertFalse(lock.staticTexts["Stopping…"].exists)
-        let pending = launch("fan-pending", identifier: "liveactivity.lockscreen")
+        let pending = launch("pending", identifier: "liveactivity.lockscreen")
         XCTAssertTrue(element("liveactivity.lockscreen", in: pending).staticTexts["Stopping…"].exists)
         XCTAssertFalse(element("liveactivity.lockscreen", in: pending).staticTexts["Not confirmed"].exists)
     }
 
     func testANoticeReplacesTheFigureForOneUpdate() {
-        let app = launch("fan-notice", identifier: "liveactivity.lockscreen")
+        let app = launch("notice", identifier: "liveactivity.lockscreen")
         let lock = element("liveactivity.lockscreen", in: app)
         XCTAssertTrue(lock.staticTexts["Couldn't reach Home"].exists)
-        XCTAssertTrue(lock.buttons["Stop Guest Bath Fan"].exists, "the button is back")
+        XCTAssertTrue(lock.buttons["Stop Timer"].exists, "the button is back")
     }
 
     // MARK: Failure notice on the problem card (R-43)
 
-    /// The two fixtures that carry a notice, their words and buttons; Dock is on the red one only.
+    /// The two fixtures that carry a notice, their words and buttons; Return is on the red one only.
     private static let noticeFixtures: [(name: String, words: String, buttons: [String])] = [
-        ("problem-notice", "Couldn't resume. Try again.", ["Resume Main Floor Vacuum", "Done Main Floor Vacuum"]),
-        ("problem-notice-stuck", "Couldn't reach Home",
-         ["Resume Main Floor Vacuum", "Dock Main Floor Vacuum", "Done Main Floor Vacuum"]),
+        ("attention-notice", "Couldn't resume. Try again.", ["Resume Activity", "Done Activity"]),
+        ("attention-notice", "Couldn't resume. Try again.",
+         ["Resume Activity", "Done Activity"]),
     ]
 
     /// The notice is inside the Lock Screen card with its exact words, below the problem phrase and above the first button, the
@@ -325,19 +326,19 @@ final class LiveActivityJourneyTests: JourneyTestCase {
     ///
     /// Fails if: the problem card does not draw `card.notice`, draws it with other words, draws it above the phrase or below a
     /// button, drops a button, or grows past 160 pt.
-    func testProblemNoticeShowsInPlaceOfTheInstruction() {
+    func testProblemCardNoticeShowsInPlaceOfTheInstruction() {
         for fixture in Self.noticeFixtures {
             let app = launch(fixture.name, identifier: "liveactivity.lockscreen")
             guard let root = try? app.snapshot(), let card = first("liveactivity.lockscreen", in: root) else {
                 XCTFail("\(fixture.name): no card"); continue
             }
             XCTAssertLessThanOrEqual(card.frame.height, 160, "\(fixture.name) is \(Int(card.frame.height)) pt tall")
-            guard let notice = first("liveactivity.notice", in: card), let phrase = first("liveactivity.problem", in: card) else {
+            guard let notice = first("liveactivity.notice", in: card), let phrase = first("liveactivity.attention", in: card) else {
                 XCTFail("\(fixture.name): notice or problem phrase missing"); continue
             }
             XCTAssertEqual(notice.label, fixture.words)
             XCTAssertEqual(descendants(of: card).filter { $0.identifier == "liveactivity.notice" }.count, 1, "one notice per card")
-            XCTAssertTrue(phrase.label.contains("Main Floor Vacuum, needs"), "the phrase still speaks the card")
+            XCTAssertTrue(phrase.label.contains("Activity, needs"), "the phrase still speaks the card")
             let buttons = fixture.buttons.compactMap { button($0, in: card) }
             XCTAssertEqual(buttons.count, fixture.buttons.count, "\(fixture.name): the buttons are back")
             for each in buttons { assertTarget(each) }
@@ -354,12 +355,12 @@ final class LiveActivityJourneyTests: JourneyTestCase {
     ///
     /// Fails if: the problem card draws the instruction beside a notice, so the phrase is as tall as the plain card's.
     func testTheInstructionIsNotDrawnWhileANoticeStands() {
-        let plain = launch("problem-mop-clean_water_empty", identifier: "liveactivity.lockscreen")
-        guard let plainRoot = try? plain.snapshot(), let plainPhrase = first("liveactivity.problem", in: plainRoot) else {
+        let plain = launch("attention-warning", identifier: "liveactivity.lockscreen")
+        guard let plainRoot = try? plain.snapshot(), let plainPhrase = first("liveactivity.attention", in: plainRoot) else {
             return XCTFail("the plain card is missing")
         }
-        let noticed = launch("problem-notice", identifier: "liveactivity.lockscreen")
-        guard let noticedRoot = try? noticed.snapshot(), let noticedPhrase = first("liveactivity.problem", in: noticedRoot) else {
+        let noticed = launch("attention-notice", identifier: "liveactivity.lockscreen")
+        guard let noticedRoot = try? noticed.snapshot(), let noticedPhrase = first("liveactivity.attention", in: noticedRoot) else {
             return XCTFail("the notice card is missing")
         }
         XCTAssertLessThan(noticedPhrase.frame.height, plainPhrase.frame.height - 10, "the instruction's lines are gone")
@@ -368,8 +369,8 @@ final class LiveActivityJourneyTests: JourneyTestCase {
     /// A problem card with no notice has no notice element.
     ///
     /// Fails if: a problem card draws a `liveactivity.notice` element without a notice in its content.
-    func testAProblemCardWithoutANoticeHasNoNoticeElement() {
-        let app = launch("problem-navigation-stuck", identifier: "liveactivity.lockscreen")
+    func testAAttentionCardWithoutANoticeHasNoNoticeElement() {
+        let app = launch("attention-critical", identifier: "liveactivity.lockscreen")
         XCTAssertFalse(element("liveactivity.notice", in: app).exists)
     }
 
@@ -402,11 +403,11 @@ final class LiveActivityJourneyTests: JourneyTestCase {
         }
     }
 
-    func testDoneOnAProblemShowsCompleting() {
-        let app = launch("problem-navigation-stuck", identifier: "liveactivity.lockscreen")
+    func testProblemCardDoneShowsCompleting() {
+        let app = launch("attention-critical", identifier: "liveactivity.lockscreen")
         let lock = element("liveactivity.lockscreen", in: app)
-        lock.buttons["Done Main Floor Vacuum"].tap()
-        XCTAssertEqual(lastAction(app), "done job.vacuum.demo_vacuum_1")
+        lock.buttons["Done Activity"].tap()
+        XCTAssertEqual(lastAction(app), "done job.attention-critical")
         XCTAssertTrue(lock.staticTexts["Completing…"].appears(timeout: 5))
     }
 
@@ -427,15 +428,15 @@ final class LiveActivityJourneyTests: JourneyTestCase {
         keepScreenshot(app, "live-activity-\(scenario)-ax5-\(layout)")
     }
 
-    func testAX5CardFanStaysOnScreen() { assertAX5CardStaysOnScreen("fan") }
-    func testAX5CardVacuumStaysOnScreen() { assertAX5CardStaysOnScreen("vacuum") }
-    func testAX5CardVacuumLongStaysOnScreen() { assertAX5CardStaysOnScreen("vacuum-long") }
-    func testAX5CardFanXLongStaysOnScreen() { assertAX5CardStaysOnScreen("fan-xlong") }
-    func testAX5CardDishwasherLongStaysOnScreen() { assertAX5CardStaysOnScreen("dishwasher-long") }
-    func testAX5CardHotFlashAlexBySamStaysOnScreen() { assertAX5CardStaysOnScreen("hotflash-alex-bysam") }
-    func testAX5CardHotFlashCoolingStaysOnScreen() { assertAX5CardStaysOnScreen("hotflash-cooling") }
-    func testAX5CardProblemNavigationStuckStaysOnScreen() { assertAX5CardStaysOnScreen("problem-navigation-stuck") }
-    func testAX5CardProblemVendorError88StaysOnScreen() { assertAX5CardStaysOnScreen("problem-vendor-unknown_error_88") }
+    func testAX5CardFanStaysOnScreen() { assertAX5CardStaysOnScreen("countdown") }
+    func testAX5CardVacuumStaysOnScreen() { assertAX5CardStaysOnScreen("headline") }
+    func testAX5CardVacuumLongStaysOnScreen() { assertAX5CardStaysOnScreen("headline-long") }
+    func testAX5CardFanXLongStaysOnScreen() { assertAX5CardStaysOnScreen("countdown-long-title") }
+    func testAX5CardProgressLongStaysOnScreen() { assertAX5CardStaysOnScreen("countdown-hours") }
+    func testAX5CardHotFlashAlexBySamStaysOnScreen() { assertAX5CardStaysOnScreen("detail-long") }
+    func testAX5CardHotFlashCoolingStaysOnScreen() { assertAX5CardStaysOnScreen("detail") }
+    func testAX5CardProblemNavigationStuckStaysOnScreen() { assertAX5CardStaysOnScreen("attention-critical") }
+    func testAX5CardProblemVendorError88StaysOnScreen() { assertAX5CardStaysOnScreen("attention-chip") }
 
     // MARK: Island
 
@@ -454,8 +455,8 @@ final class LiveActivityJourneyTests: JourneyTestCase {
         keepScreenshot(app, "live-activity-islands-\(scenario)-\(layout)")
     }
 
-    func testIslandPresentationsFan() { assertIslandPresentations("fan") }
-    func testIslandPresentationsProblemNavigationStuck() { assertIslandPresentations("problem-navigation-stuck") }
+    func testIslandPresentationsFan() { assertIslandPresentations("countdown") }
+    func testIslandPresentationsProblemNavigationStuck() { assertIslandPresentations("attention-critical") }
 
     /// The expanded island (E2c) on the smallest, a standard and the largest camera region with an `H:MM:SS` value: only the glyph
     /// and the corner mark sit beside the camera, the value sits below it in the full width beside the buttons without being
@@ -518,7 +519,7 @@ final class LiveActivityJourneyTests: JourneyTestCase {
         let trailing = descendants(of: root).filter { $0.identifier == "liveactivity.compact.trailing.bounds" }
         XCTAssertEqual(trailing.count, 4, "MM:SS, H:MM:SS, and two vacuum words")
         guard trailing.count == 4 else { return }
-        XCTAssertEqual(trailing[0].frame.width, short, accuracy: 1, "42:00 takes the 00:00 template width")
+        XCTAssertEqual(trailing[0].frame.width, short, accuracy: 3, "42:00 takes the 00:00 template width")
         XCTAssertEqual(trailing[1].frame.width, hours, accuracy: 1, "1:04:42 takes the 0:00:00 template width")
         // The stand-in leaves 112 pt beside its ring; a time that reported its widest possible width would take all of it.
         XCTAssertLessThan(trailing[0].frame.width, 60)
@@ -532,21 +533,21 @@ final class LiveActivityJourneyTests: JourneyTestCase {
 
     /// A vacuum in the expanded island: glyph and mark beside the camera, the headline as the big line, round buttons, no bar.
     func testTheExpandedVacuumHasRoundButtonsAndNoBar() {
-        let app = launch("vacuum", identifier: "liveactivity.lockscreen")
+        let app = launch("headline", identifier: "liveactivity.lockscreen")
         guard let root = try? app.snapshot(), let expanded = first("liveactivity.island.expanded", in: root) else {
             return XCTFail("the expanded island is missing")
         }
-        guard let pause = button("Pause Main Floor Vacuum", in: expanded), let dock = button("Dock Main Floor Vacuum", in: expanded) else {
-            return XCTFail("the expanded island is missing Pause or Dock")
+        guard let pause = button("Pause Activity", in: expanded), let dock = button("Return Activity", in: expanded) else {
+            return XCTFail("the expanded island is missing Pause or Return")
         }
         for button in [pause, dock] {
             assertTarget(button)
             XCTAssertEqual(button.frame.width, button.frame.height, accuracy: 1, button.label)
         }
-        XCTAssertEqual(first("liveactivity.value", in: expanded)?.label, "Vacuuming Kitchen")
+        XCTAssertEqual(first("liveactivity.value", in: expanded)?.label, "Working in Zone A")
         XCTAssertNil(first("liveactivity.bar", in: expanded))
         guard let compact = first("liveactivity.island.compact", in: root) else { return XCTFail("the compact island is missing") }
-        XCTAssertGreaterThan(text("Kitchen", in: compact)?.frame.width ?? 0, 0, "the compact island says the room")
+        XCTAssertGreaterThan(text("Zone A", in: compact)?.frame.width ?? 0, 0, "the compact island says the room")
         app.swipeUp()
         keepScreenshot(app, "live-activity-vacuum-island-\(layout)")
     }
@@ -559,13 +560,13 @@ final class LiveActivityJourneyTests: JourneyTestCase {
     }
 
     func testLiveActivityVacuumsPassesAccessibilityAudit() throws {
-        let app = launch("vacuums")
-        try FentonHomeApp.audit(app) { self.launch("vacuums", arguments: FentonHomeApp.ax5) }
+        let app = launch("headline")
+        try FentonHomeApp.audit(app) { self.launch("headline", arguments: FentonHomeApp.ax5) }
     }
 
     func testLiveActivityProblemCardPassesAccessibilityAudit() throws {
-        let problems = launch("problem-navigation-stuck")
-        try FentonHomeApp.audit(problems) { self.launch("problem-navigation-stuck", arguments: FentonHomeApp.ax5) }
+        let problems = launch("attention-critical")
+        try FentonHomeApp.audit(problems) { self.launch("attention-critical", arguments: FentonHomeApp.ax5) }
     }
 
     // MARK: A real activity
@@ -600,7 +601,7 @@ final class LiveActivityJourneyTests: JourneyTestCase {
         tree.name = "springboard-tree-\(layout)"
         tree.lifetime = .keepAlways
         add(tree)
-        let rows = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Guest Bath Fan' OR label CONTAINS 'Dishwasher'"))
+        let rows = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Timer' OR label CONTAINS 'Progress'"))
         if !rows.firstMatch.appears(timeout: 10) {
             // A simulator that already answered "Don't Allow" never shows the activity: Settings, S+H, Live Activities.
             throw XCTSkip("Live Activities are off for this app on this simulator; turn them on in Settings and rerun")

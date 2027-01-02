@@ -56,7 +56,7 @@ struct MobileAppCoordinatorTests {
 
     @Test func publishesTheRegistrationAndClearsItOnSignOut() async {
         let store = InMemoryMobileAppRegistrationStore()
-        let transport = StubHTTPTransport([(404, ""), (404, ""), (201, #"{"webhook_id":"w1"}"#), (200, "{}")])
+        let transport = StubHTTPTransport([(404, ""), (201, #"{"webhook_id":"w1"}"#), (200, "{}")])
         let mobileApp = MobileAppCoordinator(device: device, store: store, transport: transport)
         var seen: [MobileAppRegistration?] = []
         mobileApp.onRegistrationChange { seen.append($0) }
@@ -153,7 +153,7 @@ struct MobileAppCoordinatorTests {
     }
 
     @Test func linksThePersonOncePerRegistrationAndRetriesWhileUnlinked() async {
-        let transport = StubHTTPTransport([(404, ""), (404, ""), (201, #"{"webhook_id":"w1"}"#), (200, "{}")])
+        let transport = StubHTTPTransport([(404, ""), (201, #"{"webhook_id":"w1"}"#), (200, "{}")])
         let mobileApp = MobileAppCoordinator(device: device, store: InMemoryMobileAppRegistrationStore(), transport: transport)
         let user = HassUser(id: "u1", name: "Alex", isOwner: false, isAdmin: true)
         let api = LinkAPI()
@@ -199,7 +199,7 @@ private final class LinkAPI: HassCommandSending {
 @MainActor
 struct PresenceLifecycleTests {
     @Test func withdrawnUnlinksAndRestoredRelinks() async {
-        let transport = StubHTTPTransport([(404, ""), (404, ""), (201, #"{"webhook_id":"w1"}"#)])
+        let transport = StubHTTPTransport([(404, ""), (201, #"{"webhook_id":"w1"}"#)])
         let mobileApp = MobileAppCoordinator(device: device, store: InMemoryMobileAppRegistrationStore(), transport: transport)
         let api = TrackerAPI()
         mobileApp.sessionStarted(server: server) { "t" }

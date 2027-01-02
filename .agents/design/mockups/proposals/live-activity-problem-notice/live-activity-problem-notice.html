@@ -77,9 +77,9 @@
   Mock.mount({
     kind: 'proposal', id: 'live-activity-problem-notice', title: 'Failure notice on the Live Activity problem card', area: 'proposals', status: 'proposed', frame: false,
     summary: 'A failed Resume on a problem card comes back to the buttons with no reason; the job card already shows a one-update notice. Two placements go to build and capture (B: in place of the instruction; C: its own line under a one-line instruction); A (beside the buttons) is drawn to show why it is not built. The Designer picks from the Verifier\'s captures (R-43); existing words only.',
-    source: ['apple/Sources/FentonActivityViews/ProblemCardView.swift', 'apple/Sources/FentonActivityViews/ActivityButtons.swift', 'apple/Sources/FentonActivityViews/ActivityValueLine.swift',
+    source: ['apple/Sources/FentonActivityViews/AttentionCardView.swift', 'apple/Sources/FentonActivityViews/ActivityButtons.swift', 'apple/Sources/FentonActivityViews/ActivityValueLine.swift',
       'apple/Sources/FentonActivityViews/HomeActivityIslandViews.swift', 'apple/Sources/FentonActivityModel/HomeActivityFixtures.swift'],
-    spec: ['.agents/platforms/apple/live-activities-per-job.md', '.agents/platforms/apple/live-activities.md'],
+    spec: ['.agents/platforms/apple/live-activities.md', '.agents/platforms/apple/live-activities.md'],
     patterns: [],
     hig: ['Live Activities'],
     entities: ['fenton_home content-state `notice` (spec section 3, section 7.3)'],
@@ -113,7 +113,7 @@
     },
     motion: [
       { id: 'resume-fails', what: 'Resume gives way to "Resuming…"; when the press fails the buttons return and the notice shows for that update (Option B drawn)', token: 'system content update (ActivityKit default)',
-        source: 'apple/Sources/FentonActivityViews/ProblemCardView.swift', reduce: 'No app animation; the system update transition applies.', state: 'option-b',
+        source: 'apple/Sources/FentonActivityViews/AttentionCardView.swift', reduce: 'No app animation; the system update transition applies.', state: 'option-b',
         play: function (stage) {
           var ctx = Mock.current;
           function swap(node) { var old = stage.querySelector('.la-card.problem'); if (old) old.parentNode.replaceChild(node, old); }
@@ -141,7 +141,7 @@
       ],
       swiftui: [
         { by: 'swiftui-pro skill', rule: 'accessibility.md: Dynamic Type reflows, never truncates', verdict: 'pass', note: 'The notice takes no line limit at accessibility sizes (the job card\'s lineLimit(2) is not copied).' },
-        { by: 'swiftui-pro skill', rule: 'design.md: semantic colors', verdict: 'departure', note: 'Fixed white on the always-dark severity gradient, as the rest of the card (ActivityStyle.primaryText; live-activities-per-job.md section 8).' },
+        { by: 'swiftui-pro skill', rule: 'design.md: semantic colors', verdict: 'departure', note: 'Fixed white on the always-dark severity gradient, as the rest of the card (ActivityStyle.primaryText; live-activities.md section 8).' },
       ],
     },
     notes: [

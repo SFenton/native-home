@@ -181,8 +181,8 @@
 
 | Mockup | Id | Status | Surfaces | Relations |
 |---|---|---|---|---|
-| [Camera notification expanded view](widgets/camera-notification-content/camera-notification-content.html) | `camera-notification-content` | shipped | iphone, duo |  |
 | [Home Live Activity widget configuration](widgets/home-live-activity-widget/home-live-activity-widget.html) | `home-live-activity-widget` | shipped | iphone, duo |  |
+| [Media notification expanded view](widgets/media-notification-content/media-notification-content.html) | `media-notification-content` | shipped | iphone, duo |  |
 | [S+H Home Integration notification banner](widgets/push-notification-banner/push-notification-banner.html) | `push-notification-banner` | shipped | iphone, duo |  |
 | [Spotlight results and App Shortcuts](widgets/spotlight-and-shortcuts/spotlight-and-shortcuts.html) | `spotlight-and-shortcuts` | shipped | iphone, duo |  |
 

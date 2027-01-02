@@ -5,8 +5,8 @@ import SwiftUI
 /// (critical, red) is an octagon, like a stop sign, and one that carries on (warning, amber) is a rounded triangle.
 /// The file keeps its name from when both were circles.
 struct SeverityCircle: View {
-    let glyph: ActivityGlyph
-    let severity: ActivityProblem.Severity
+    let glyph: String
+    let severity: ActivityAttention.Severity
     var diameter: CGFloat
 
     var body: some View {
@@ -15,7 +15,7 @@ struct SeverityCircle: View {
             .dimsWhenAlwaysOn()
             .frame(width: diameter, height: diameter)
             .overlay {
-                ActivityGlyphImage(glyph: glyph, size: diameter * (severity == .critical ? 0.46 : 0.38), color: .white, weight: .bold)
+                ActivitySymbolImage(glyph: glyph, size: diameter * (severity == .critical ? 0.46 : 0.38), color: .white, weight: .bold, attention: true)
                     // A triangle's visual centre sits below its box's centre.
                     .offset(y: severity == .critical ? 0 : diameter * 0.09)
             }
@@ -25,7 +25,7 @@ struct SeverityCircle: View {
 
 /// The outline for a severity: a regular octagon (critical) or a triangle with rounded corners (warning).
 struct SeverityShape: Shape {
-    let severity: ActivityProblem.Severity
+    let severity: ActivityAttention.Severity
 
     func path(in rect: CGRect) -> Path {
         let side = min(rect.width, rect.height)

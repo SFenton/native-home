@@ -27,7 +27,7 @@ public struct PushCategory: Equatable, Sendable {
 
     /// The fixed category of camera notifications: the notification content extension shows them with a live view
     /// when expanded, and sets their buttons itself (an extension serves only categories it lists in advance).
-    public static let camera = "fenton.camera"
+    public static let media = "fenton.media"
 
     /// The category for a payload's buttons; nil when it has none.
     public init?(actions: [PushAction]) {
@@ -38,9 +38,9 @@ public struct PushCategory: Equatable, Sendable {
 
     /// The camera category with this notification's buttons (registered again for each camera notification, so
     /// the buttons also show where the content extension doesn't run).
-    public init(cameraActions actions: [PushAction]) {
+    public init(mediaActions actions: [PushAction]) {
         self.actions = Array(actions.prefix(Self.maxActions))
-        identifier = Self.camera
+        identifier = Self.media
     }
 
     /// Category ids to register: every existing one, this one, and at most ``limit`` built ones (the oldest built

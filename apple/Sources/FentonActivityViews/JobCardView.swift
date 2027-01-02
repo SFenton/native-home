@@ -1,7 +1,7 @@
 import FentonActivityModel
 import SwiftUI
 
-/// The job card, Lock Screen layout L4 (`.agents/platforms/apple/live-activities-per-job.md` §8a): no ring.
+/// The job card, Lock Screen layout L4 (`.agents/platforms/apple/live-activities.md` §8a): no ring.
 ///
 /// - **Row 1:** the glyph (22 pt, in the job's tint), the title (17 pt semibold, wraps to two lines, then an ellipsis) and the
 ///   corner mark (24 pt) top-right. The hot flash puts its `detail` here ("Hot Flash · Your side").

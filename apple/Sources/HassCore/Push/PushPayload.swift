@@ -3,7 +3,7 @@ import Foundation
 /// The `fenton` block of a notification's `userInfo` (contract v1, rule 3).
 public struct PushPayload: Equatable, Sendable {
     /// The payload version this app understands.
-    public static let version = 1
+    public static let version = 2
     /// The `userInfo` key holding the block.
     public static let key = "fenton"
     /// The placeholder category the relay sends; the service extension replaces it with ``PushCategory``.
@@ -17,14 +17,8 @@ public struct PushPayload: Equatable, Sendable {
     public var url: String?
     /// Buttons.
     public var actions: [PushAction]
-    /// A camera whose snapshot the extension attaches.
-    public var entityID: String?
-    /// An image URL, absolute or a Home Assistant path.
-    public var image: String?
-    /// A video URL.
-    public var video: String?
-    /// A generic attachment URL.
-    public var attachmentURL: String?
+    /// The relay-selected media.
+    public var media: PushMedia?
     /// A silent command, for background pushes.
     public var command: PushCommand?
     /// The automation's own `data.fenton` block (category, screen, layout); passed through for later versions.
@@ -34,16 +28,13 @@ public struct PushPayload: Equatable, Sendable {
 
     /// Creates a payload.
     public init(tag: String? = nil, group: String? = nil, url: String? = nil, actions: [PushAction] = [],
-                entityID: String? = nil, image: String? = nil, video: String? = nil, attachmentURL: String? = nil,
+                media: PushMedia? = nil,
                 command: PushCommand? = nil, ext: JSONValue? = nil, extra: JSONValue? = nil) {
         self.tag = tag
         self.group = group
         self.url = url
         self.actions = actions
-        self.entityID = entityID
-        self.image = image
-        self.video = video
-        self.attachmentURL = attachmentURL
+        self.media = media
         self.command = command
         self.ext = ext
         self.extra = extra
@@ -84,7 +75,7 @@ public struct PushPayload: Equatable, Sendable {
     /// Reads the block from JSON.
     public init?(json: JSONValue) {
         guard case .object = json else { return nil }
-        if let version = json["v"]?.number, Int(version) > Self.version { return nil }
+        if let version = json["v"]?.number, Int(version) > (json["command"]?.string == nil ? Self.version : 1) { return nil }
         let text = { (key: String) in json[key]?.string.flatMap { $0.isEmpty ? nil : $0 } }
         let tag = text("tag")
         let command = text("command").map { Self.command(named: $0, tag: tag) }
@@ -93,10 +84,7 @@ public struct PushPayload: Equatable, Sendable {
             group: text("group"),
             url: text("url"),
             actions: json["actions"]?.array?.compactMap(PushAction.init(json:)) ?? [],
-            entityID: text("entity_id"),
-            image: text("image"),
-            video: text("video"),
-            attachmentURL: json["attachment"]?["url"]?.string,
+            media: json["media"].flatMap(PushMedia.init(json:)),
             command: command,
             ext: json["ext"],
             extra: json["extra"]

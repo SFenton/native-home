@@ -1,7 +1,7 @@
 import FentonActivityModel
 import SwiftUI
 
-/// The Dynamic Island's regions for one activity (`.agents/platforms/apple/live-activities-per-job.md` §8a). The widget
+/// The Dynamic Island's regions for one activity (`.agents/platforms/apple/live-activities.md` §8a). The widget
 /// extension places each in `DynamicIsland { ... }`; the gallery and the tests draw them in a black capsule.
 ///
 /// **Expanded (E2c).** Beside the camera sit two small things only, with **no fixed frames**: the job glyph (24 pt) on the left
@@ -22,8 +22,8 @@ public enum HomeActivityIsland {
 
         public var body: some View {
             Group {
-                if let problem = card.problem {
-                    SeverityCircle(glyph: problem.glyph, severity: problem.severity, diameter: 24)
+                if let problem = card.attention {
+                    SeverityCircle(glyph: problem.symbol, severity: problem.severity, diameter: 24)
                 } else if card.showsRing {
                     ActivityRing(card: card, diameter: 24)
                 } else {
@@ -31,7 +31,7 @@ public enum HomeActivityIsland {
                 }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(card.problem == nil ? card.title : card.spokenSummary)
+            .accessibilityLabel(card.attention == nil ? card.title : card.spokenSummary)
             .activityPresentationPrivacy(card)
         }
     }
@@ -76,10 +76,10 @@ public enum HomeActivityIsland {
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .frame(maxWidth: ActivityCard.compactLabelWidth, alignment: .trailing)
-            case let .problem(word):
+            case let .attention(word):
                 Text(word)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(card.problem.map { ActivityStyle.severity($0.severity).lightText } ?? accent)
+                    .foregroundStyle(card.attention.map { ActivityStyle.severity($0.severity).lightText } ?? accent)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             case .complete:
@@ -126,8 +126,8 @@ public enum HomeActivityIsland {
 
         public var body: some View {
             Group {
-                if let problem = card.problem {
-                    SeverityCircle(glyph: problem.glyph, severity: problem.severity, diameter: 24)
+                if let problem = card.attention {
+                    SeverityCircle(glyph: problem.symbol, severity: problem.severity, diameter: 24)
                 } else if card.showsRing {
                     ActivityRing(card: card, diameter: 24)
                 } else {
@@ -135,7 +135,7 @@ public enum HomeActivityIsland {
                 }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(card.problem == nil ? card.title : card.spokenSummary)
+            .accessibilityLabel(card.attention == nil ? card.title : card.spokenSummary)
             .activityPresentationPrivacy(card)
         }
     }
@@ -148,8 +148,8 @@ public enum HomeActivityIsland {
 
         public var body: some View {
             Group {
-                if let problem = card.problem {
-                    SeverityCircle(glyph: problem.glyph, severity: problem.severity, diameter: 28)
+                if let problem = card.attention {
+                    SeverityCircle(glyph: problem.symbol, severity: problem.severity, diameter: 28)
                 } else {
                     ActivityHeaderGlyph(card: card, size: ActivityStyle.islandGlyphSize)
                 }
@@ -185,7 +185,7 @@ public enum HomeActivityIsland {
 
         public var body: some View {
             Group {
-                if let problem = card.problem {
+                if let problem = card.attention {
                     problemBlock(problem)
                 } else {
                     jobBlock
@@ -217,7 +217,7 @@ public enum HomeActivityIsland {
             }
         }
 
-        private func problemBlock(_ problem: ActivityProblem) -> some View {
+        private func problemBlock(_ problem: ActivityAttention) -> some View {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(card.deviceTitle)
@@ -227,7 +227,7 @@ public enum HomeActivityIsland {
                         // compact presentations stay one line.
                         .lineLimit(2)
                         .truncationMode(.tail)
-                    Text(problem.problem)
+                    Text(problem.title)
                         .font(.footnote)
                         .foregroundStyle(ActivityStyle.severity(problem.severity).lightText)
                         .lineLimit(2)

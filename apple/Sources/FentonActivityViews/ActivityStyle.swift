@@ -1,24 +1,24 @@
 import FentonActivityModel
-import HassDesign
+
 import SwiftUI
 
 /// Direction G for the Live Activity (`.agents/design/direction-g.md`, Colour families): a card's ring, glyph and
 /// figure take its device family's colour, on the activity's dark ground, and a problem takes its severity's colour
-/// (`.agents/platforms/apple/live-activities-per-job.md` §8).
+/// (`.agents/platforms/apple/live-activities.md` §8).
 ///
 /// The Lock Screen background is a dark tint and the Dynamic Island is always black, so these use the dark values
 /// of the family (never `ColorFamily.glyph`, which adapts to the appearance of a page or sheet).
 public struct ActivityStyle: Sendable, Equatable {
     /// The family.
-    public let family: ColorFamily
+    public let family: ActivityTint
 
     /// The style for a card's `tint` name (a `ColorFamily` raw value; unknown names read neutral).
     public init(tint: String) {
-        family = ColorFamily(rawValue: tint) ?? .neutral
+        family = ActivityTint(rawValue: tint)
     }
 
     /// The ring, glyph and Complete accent on the dark ground (at least 6.4:1 on black for every family, so the compact island's 15 pt semibold text clears 4.5:1; pinned by `ActivityStyleTests`).
-    public var accent: Color { Color(rgb: family.spec.glyph) }
+    public var accent: Color { Color(.sRGB, red: family.rgb.0 / 255, green: family.rgb.1 / 255, blue: family.rgb.2 / 255) }
 
     /// The ring's track: the accent's family at a low opacity.
     public static let track = Color.white.opacity(0.14)
@@ -87,13 +87,13 @@ public struct ActivityStyle: Sendable, Equatable {
         circleRGB: 0xFF9F0A, lightTextRGB: 0xFFD59A)
 
     /// The colours for a severity.
-    public static func severity(_ severity: ActivityProblem.Severity) -> Severity {
+    public static func severity(_ severity: ActivityAttention.Severity) -> Severity {
         severity == .critical ? critical : warning
     }
 
     /// The system's background tint for a card.
     public static func ground(for card: ActivityCard) -> Color {
-        if case let .problem(level) = card.style { return severity(level).ground }
+        if case let .attention(level) = card.style { return severity(level).ground }
         return cardFill
     }
 

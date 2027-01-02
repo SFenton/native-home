@@ -88,7 +88,7 @@ final class ServerUIBootstrapHostedTests: XCTestCase {
         XCTAssertEqual(boundary(adoptionFailed: true), rejected, "A saved copy that cannot be drawn reads like any other bad layout")
         XCTAssertEqual(boundary(storeMissing: true), rejected)
         XCTAssertTrue(UKServerUIRendererError(code: .interactionBlocked, pointer: "/document").isDeferred)
-        XCTAssertFalse(UKServerUIRendererError(code: .symbolUnavailable, pointer: "/document").isDeferred)
+        XCTAssertFalse(UKServerUIRendererError(code:.symbolUnavailable, pointer: "/document").isDeferred)
         XCTAssertTrue(SetupCoordinator.ConfigurationError.interactionPending.isDeferred)
     }
 
@@ -570,7 +570,7 @@ final class ServerUIBootstrapHostedTests: XCTestCase {
         let tabID = try XCTUnwrap(document["navigation"]?["tabs"]?.array?.first?["id"]?.string)
         let modalID = try XCTUnwrap(document["modals"]?.array?.first?["id"]?.string)
         let targets: JSONValue = .object([
-            "type": .string("native-extensions@1"), "watch": .string("stub@1"), "cameras": .array([]),
+            "type": .string("native-extensions@1"), "watch": .string("stub@1"), "media": .array([]),
             "routes": .array([.object([
                 "id": .string("home-link"), "path": .string("home"), "pageId": .string(pageID), "tabId": .string(tabID),
                 "title": .string("Home"), "summary": .string("Your house"), "icon": .string("house.fill"),
@@ -624,7 +624,7 @@ final class ServerUIBootstrapHostedTests: XCTestCase {
         let tabID = try XCTUnwrap(document["navigation"]?["tabs"]?.array?.first?["id"]?.string)
         let modalID = try XCTUnwrap(document["modals"]?.array?.first?["id"]?.string)
         var json = try ServerUIRendererFixture.changing(solid.json, path: "/document/extensions", to: .object([
-            "type": "native-extensions@1", "watch": "stub@1", "cameras": .array([]),
+            "type": "native-extensions@1", "watch": "stub@1", "media": .array([]),
             "linkPrefixes": .array(["my-dash"]),
             "routes": .array([.object([
                 "id": "home-link", "path": "home", "pageId": .string(pageID), "tabId": .string(tabID),
@@ -709,7 +709,7 @@ final class ServerUIBootstrapHostedTests: XCTestCase {
     }
 
     /// The accepted publication's `linkPrefixes` decide which links are the dashboard's, and a later publication without them
-    /// returns to the migration default; the saved route catalog is account-scoped and removed at sign-out.
+    /// does not infer a dashboard prefix; the saved route catalog is account-scoped and removed at sign-out.
     func testAcceptingAPublicationSavesTheCatalogAndTheLinkPrefixesAndSignOutClearsThem() async throws {
         let directory = URL.temporaryDirectory.appendingPathComponent("route-catalog-hosted-\(UUID())")
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -726,9 +726,9 @@ final class ServerUIBootstrapHostedTests: XCTestCase {
         defer { session.signOut() }
         XCTAssertNil(routesStore.read())
         let routed = try routedPublication()
-        // A link made before the publication is read by the migration slugs; the publication then names its own.
+        // A link made before the publication is held; the publication then names its own.
         session.push.open(link: "/sfenton-react-dash/home?path=overview")
-        XCTAssertNotNil(session.push.pendingRequest?.link)
+        XCTAssertNil(session.push.pendingRequest?.link)
         try session.deliverExtensions(routed.publication)
         XCTAssertEqual(session.push.linkPrefixes, ["my-dash"])
         XCTAssertNil(session.push.pendingRequest, "the pending link is read again: its slug is now an ordinary Home Assistant page")

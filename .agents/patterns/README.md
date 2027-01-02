@@ -83,6 +83,7 @@ The 99% Studio rule: compose and configure generic ServerUI primitives; hardcode
 | [avatar.md](avatar.md) | `HassCore/Profile/PersonAvatars.swift` | none (native only; Home Assistant `person.*` `entity_picture`) |
 | [telemetry.md](telemetry.md) | `HassTelemetry/Telemetry.swift` | none (native only) |
 | [video-player.md](video-player.md) | `HassUI/Features/Streams/StreamPool.swift`, `HassUI/Features/Streams/StreamLiveModel.swift`, `HassCore/Streams/StreamState.swift`, `HassUI/UIKitPort/Features/Streams/UKStreamVideoView.swift`, `HassUI/UIKitPort/Features/Streams/UKStreamVideoView.swift` | `go2rtc` `www/stream-manager.js`, `rtcStreamRetention.ts` |
+| [live-activities.md](live-activities.md) | `FentonActivityModel/HomeActivityAttributes.swift`, `ActivityCard.swift`, `ActivityControl.swift` | none (native) |
 | [routes.md](routes.md) | `HassCore/Routes/RouteRequest.swift`, `HassCore/Push/PushLink.swift`, `FentonActivityModel/RouteCatalog.swift`, `Apps/iOS/RouteEntity.swift` | none (native; authored by the Studio) |
 | [resume-lifecycle.md](resume-lifecycle.md) | `HassTelemetry/ResourceCensus.swift`, `HassUI/Diagnostics/ResourceCensusProbe.swift`, `HassUI/UIKitPort/Design/UKPaging.swift` | none (native only) |
 | [motion.md](motion.md) | `HassDesign/Motion/MotionTokens.swift` | none (native; rules in `design/motion.md`) |

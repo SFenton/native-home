@@ -18,7 +18,7 @@ import Testing
             "routes": [["id": "authored-home", "path": "home", "pageId": page, "tabId": tab,
                         "title": "Home", "summary": "Your house", "icon": "house.fill",
                         "anchors": [["fragment": "details", "modalId": modal]]]],
-            "cameras": [["entityId": "camera.demo_unit", "title": "Entry", "liveLabel": "Live", "unavailableLabel": "Stream unavailable"]],
+            "media": [["entityId": "camera.demo_unit", "title": "Entry", "liveLabel": "Live", "unavailableLabel": "Stream unavailable"]],
         ]
         try change(&targets)
         document["extensions"] = targets
